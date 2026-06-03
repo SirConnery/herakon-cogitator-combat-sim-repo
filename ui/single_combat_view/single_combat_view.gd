@@ -225,7 +225,6 @@ func _on_defender_units_toggle_changed(_pressed: bool) -> void:
 func _populate_card_dropdown(dropdown: OptionButton, faction_id: int, active_deck: Array) -> void:
 	if sim == null: return
 	dropdown.clear()
-	#  REMOVED: Redundant [ Clear Deck Selections ] entry
 	
 	var raw_factions = FactionRegistry.get_database()
 	if not raw_factions.has(faction_id): return
@@ -235,7 +234,8 @@ func _populate_card_dropdown(dropdown: OptionButton, faction_id: int, active_dec
 		var card_name: String = sim.get_card_metadata(card_id, "card_name")
 		var count_in_deck = active_deck.count(card_id)
 		dropdown.add_item("%s (Selected: %d)" % [card_name, count_in_deck], card_id)
-		
+	
+	dropdown.selected = -1
 	dropdown.text = "Draft Cards (%d/10)" % active_deck.size()
 
 
@@ -257,6 +257,7 @@ func _populate_unit_dropdown(dropdown: OptionButton, faction_id: int, active_uni
 		
 		dropdown.add_item("%s [T%d] (Selected: %d)" % [unit_name, tier_val, count_selected], tier_val)
 		
+	dropdown.selected = -1
 	dropdown.text = "Draft Units (%d/5)" % active_units.size()
 
 

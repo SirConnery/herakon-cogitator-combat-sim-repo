@@ -875,6 +875,17 @@ static func _has_any_unrouted_units(side_data: Dictionary) -> bool:
 				return true
 	return false
 
+static func has_routed_unit_of_specific_tier(side_data: Dictionary, tier_value: int) -> bool:
+	for squad in side_data.get("squads", []):
+		# Pulls the primitive integer tier (0, 1, 2, 3) directly from the squad definition
+		var squad_tier = int(squad.get("tier", -1))
+		
+		if squad_tier == tier_value:
+			for i in range(squad["alive_figures"].size()):
+				if squad["alive_figures"][i] > 0 and squad["figures_routed"][i]:
+					return true
+	return false
+
 static func _has_reached_max_dice(side_data: Dictionary) -> bool:
 	var side_dice: int = side_data[Stat.OFFENCE] + side_data[Stat.DEFENCE] + side_data[Stat.MORALE]
 	return side_dice >= 8
@@ -1691,7 +1702,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN: _execute_spawn_reinforcement_token,
 	
 	CardData.EffectType.DESTROY_LOWEST_TIER: _execute_destroy_lowest_tier,
-	CardData.EffectType.DESTROY_HIGHEST_TIER_ROUTED_UNIT: _execute_destroy_highest_tier_routed_unit,
+	CardData.EffectType.DESTROY_HIGHEST_TIER: _execute_destroy_highest_tier,
 	
 	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
 	
@@ -1939,6 +1950,10 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = is_damage_immunity_active(side_data)
 		CardData.ConditionType.HAS_MORE_TIER_0_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_tier_0_units_than_opponent(side_data, opp_side_data)
+		CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS:
+			condition_passed = has_routed_unit_of_specific_tier(opp_side_data, 0)
+		CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS_OR_ROUTED_TIER_1_UNITS:
+			condition_passed = has_routed_unit_of_specific_tier(opp_side_data, 0) or has_routed_unit_of_specific_tier(opp_side_data, 1)
 		
 		_:
 			condition_passed = true
@@ -2984,18 +2999,18 @@ static func _execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side_da
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "fast_forward_icon"])
 
 
-static func _execute_destroy_highest_tier_routed_unit(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
-	var target_type: int = fx[1] if fx.size() > 1 else 1 # 0 = Self, 1 = Opponent
-	var count_to_destroy: int = fx[2] if fx.size() > 2 else 1
+static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var count_to_destroy: int = fx[2]
+	var target_mode: int = fx[8] if fx.size() > 8 else CardData.DestructionMode.ANY
 
-	# --- 1. SYSTEM SIDE ROUTING ---
+	# --- 1. LEAN SYSTEM ROUTING ---
 	var target_side_data := side_data
 	var target_role := role
 	
-	if target_type != 0: 
-		target_role = "Defender" if role.to_lower() == "attacker" else "Attacker"
-		var opp_side = SimCombatEngine.Side.DEFENDER if role.to_lower() == "attacker" else SimCombatEngine.Side.ATTACKER
-		target_side_data = side_data.get("parent_state", {}).get(opp_side, {})
+	if target_type != 0: # 0 = Self, anything else = Opponent
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
 		
 	if target_side_data.is_empty():
 		return
@@ -3005,29 +3020,48 @@ static func _execute_destroy_highest_tier_routed_unit(fx: Array, _token_pools: A
 	var victim_names: Array[String] = []
 
 	while destroyed_count < count_to_destroy:
-		# Dynamically look up the current highest-tier routed unit
-		var target_info := _find_highest_tier_routed_unit(target_side_data.get("squads", []))
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		var highest_tier: int = -1 # 🚨 FIXED: Start at absolute minimum to find max values
 		
-		if not target_info.is_empty():
-			var target_squad: Dictionary = target_info["squad"]
-			var target_fig_idx: int = target_info["index"]
+		for squad in target_side_data["squads"]:
+			var squad_tier: int = squad.get("tier", 0)
 			
-			victim_names.append(target_squad.get("name", "Unknown"))
+			for i in range(squad["alive_figures"].size()):
+				if squad["alive_figures"][i] <= 0:
+					continue
+					
+				# Tight filter screens: drop out early if status conditions mismatch
+				var is_routed: bool = squad["figures_routed"][i]
+				if target_mode == CardData.DestructionMode.ROUTED and not is_routed: continue
+				if target_mode == CardData.DestructionMode.UNROUTED and is_routed: continue
+					
+				# 🚨 FIXED: Found a strictly higher tier unit -> Instant target upgrade
+				if squad_tier > highest_tier:
+					highest_tier = squad_tier
+					target_squad = squad
+					target_fig_idx = i
+				
+				# 🚨 FIXED: Tier Tie-Breaker -> Prioritize routed if highest tiers match
+				elif squad_tier == highest_tier and target_mode == CardData.DestructionMode.ANY:
+					var current_target_routed: bool = target_squad["figures_routed"][target_fig_idx]
+					if is_routed and not current_target_routed:
+						target_squad = squad
+						target_fig_idx = i
+						
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			victim_names.append(target_squad["name"])
 			_destroy_figure(target_squad, target_fig_idx, target_role, on_event)
 			destroyed_count += 1
 		else:
-			break # Exit cleanly if no routed targets remain mid-loop
+			break # Loop breaks safely on its own if no valid targets match criteria
 
 	# --- 3. CONSOLIDATED TELEMETRY PASS ---
 	if on_event.is_valid():
 		if not victim_names.is_empty():
 			var list_string := ", ".join(victim_names)
-			on_event.call("ability_triggered", [card_id, " Destroyed %s highest-tier routed unit(s): [%s]" % [target_role, list_string], "skull_icon"])
-			
-			var parent_state: Dictionary = side_data.get("parent_state", {})
-			if not parent_state.is_empty():
-				log_current_army_statuses(parent_state, on_event, "damage_step")
-		else:
+			on_event.call("ability_triggered", [card_id, " Destroyed %s highest-tier unit(s): [%s]" % [target_role, list_string], "skull_icon"])
+		elif target_mode == CardData.DestructionMode.ROUTED:
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "fast_forward_icon"])
 
 #endregion

@@ -76,6 +76,8 @@ enum CardID {
 	IG_OGRYN_SHOCK_TROOPS        = 5007,
 	IG_BULLGRYN_BULWARK          = 5008,
 	IG_MECHANISED_COMBAT_GROUP   = 5009,
+	IG_WYVERN_SUPPRESSION_FIRE   = 5010,
+	
 	
 	
 	
@@ -1220,9 +1222,10 @@ static func get_database() -> Dictionary:
 	gate_1.condition_type = CardData.ConditionType.OPPONENT_HAS_ROUTED_UNITS
 	
 	fx_u_2 = CardEffect.new()
-	fx_u_2.effect_type = CardData.EffectType.DESTROY_HIGHEST_TIER_ROUTED_UNIT
+	fx_u_2.effect_type = CardData.EffectType.DESTROY_HIGHEST_TIER
 	fx_u_2.target_type = CardData.TargetType.OPPONENT
 	fx_u_2.value = 1
+	fx_u_2.destruction_mode = CardData.DestructionMode.ROUTED
 	
 	gate_1.choices.append(fx_u_2)
 	fx_u_1.choices.append(gate_1)
@@ -2653,6 +2656,51 @@ static func get_database() -> Dictionary:
 	# Pack the sub-effects straight into the delay's choices track
 	fx_1.choices = [branch_true, branch_else]
 	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5010: Wyvern Suppression Fire ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_WYVERN_SUPPRESSION_FIRE
+	card.card_name = "Wyvern Suppression Fire"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 2
+	card.required_unit_types = [
+		CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, 
+		CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS
+	]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_MORE_TIER_0_UNITS_THAN_OPPONENT
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.ROUT_LOWEST_TIER
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = 1  
+	
+	fx_1.choices = [branch_true]
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS_OR_ROUTED_TIER_1_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.DESTROY_LOWEST_TIER
+	node.target_type = CardData.TargetType.OPPONENT
+	node.value = 1
+	node.destruction_mode = CardData.DestructionMode.ROUTED
+	
+	fx_u_1.choices = [node]
+	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
 	
