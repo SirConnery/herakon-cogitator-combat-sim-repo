@@ -513,6 +513,16 @@ static func _log_current_token_pools(on_event: Callable, token_pools: Array, pha
 
 #region Helper Functions
 
+static func _has_any_dice(side_data: Dictionary, pool_type: int, amount: int = 1) -> bool:
+	if side_data.is_empty(): return false
+	
+	# Wildcard: If any single pool's max value can afford it, return true
+	if pool_type == 0:
+		return max(side_data.get(Stat.OFFENCE, 0), side_data.get(Stat.DEFENCE, 0), side_data.get(Stat.MORALE, 0)) >= amount
+		
+	var stat_map := {1: Stat.OFFENCE, 2: Stat.DEFENCE, 3: Stat.MORALE}
+	return side_data.get(stat_map.get(pool_type), 0) >= amount
+
 static func _has_specific_dice(side_data: Dictionary, pool_type: int, amount: int) -> bool:
 	if side_data.is_empty():
 		return false
@@ -572,11 +582,15 @@ static func _get_live_card_icons(side_data: Dictionary, card_db: Dictionary, _up
 			
 	return totals
 
-static func _perform_rout_or_spend_tax(opp_side_data: Dictionary, opp_role: String, target_stat: int, target_label: String, penalty_amount: int, card_id: int, parent_state: Dictionary, on_event: Callable) -> void:
-	if opp_side_data[target_stat] >= penalty_amount:
+static func _perform_rout_or_spend_tax(opp_side_data: Dictionary, opp_role: String, target_stat: int, penalty_amount: int, card_id: int, parent_state: Dictionary, on_event: Callable) -> void:
+	if opp_side_data.get(target_stat, 0) >= penalty_amount:
 		opp_side_data[target_stat] -= penalty_amount
+		
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, "Tax Paid: %s spent %d %s dice to prevent unit routing." % [opp_role, penalty_amount, target_label], "rally_icon"])
+			# Pure plain-text strings without the deprecated icon characters
+			var target_label := "Offence" if target_stat == Stat.OFFENCE else ("Defence" if target_stat == Stat.DEFENCE else "Morale")
+			
+			on_event.call("ability_triggered", [card_id, "Tax Paid: %s spent %d %s dice to prevent unit routing." % [opp_role, penalty_amount, target_label], "tax_icon"])
 			on_event.call("dice_updated", [opp_role, opp_side_data[Stat.OFFENCE], opp_side_data[Stat.DEFENCE], opp_side_data[Stat.MORALE]])
 	else:
 		var target_unit := _find_lowest_tier_unrouted_unit(opp_side_data["squads"])
@@ -798,6 +812,20 @@ static func _count_unrouted_units(side_data: Dictionary) -> int:
 static func _has_more_unrouted_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
 	return _count_unrouted_units(side_data) > _count_unrouted_units(opp_side_data)
 
+static func _has_more_tier_0_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
+	return _count_tier_0_units(side_data) > _count_tier_0_units(opp_side_data)
+
+static func _count_tier_0_units(side_data: Dictionary) -> int:
+	var count := 0
+	for squad in side_data.get("squads", []):
+		# Checks against your CardTier enum registry (adjust key string if squad data maps differently)
+		var squad_tier = squad.get("tier", squad.get("unit_tier", -1))
+		if int(squad_tier) == CardData.CardTier.TIER_0:
+			for hp in squad.get("alive_figures", []):
+				if hp > 0:
+					count += 1
+	return count
+
 static func _calculate_current_morale_from_units(player_state: Dictionary) -> int:
 	var total: int = 0
 	for squad in player_state["squads"]:
@@ -932,6 +960,18 @@ static func get_specific_unit_amount_in_this_combat(side_data: Dictionary, unit_
 		if int(squad.get("unit_type", -1)) == unit_type:
 			for hp in squad.get("alive_figures", []):
 				if hp > 0:
+					count += 1
+	return count
+
+static func get_specific_unrouted_unit_amount_in_this_combat(side_data: Dictionary, unit_type: int) -> int:
+	var count := 0
+	for squad in side_data.get("squads", []):
+		if int(squad.get("unit_type", -1)) == unit_type:
+			var alive_figs: Array = squad.get("alive_figures", [])
+			var routed_figs: Array = squad.get("figures_routed", [])
+			
+			for i in range(alive_figs.size()):
+				if alive_figs[i] > 0 and not routed_figs[i]:
 					count += 1
 	return count
 
@@ -1088,6 +1128,24 @@ static func _process_delayed_effects_start_of_damage_step(state: Dictionary) -> 
 				item["has_valid_units"], 
 				item["on_event"]
 			)
+
+static func count_unrouted_units_of_different_tier(side_data: Dictionary) -> int:
+	var unique_tiers := []
+	for squad in side_data.get("squads", []):
+		var squad_tier: int = int(squad.get("tier", 0))
+		if unique_tiers.has(squad_tier):
+			continue
+			
+		for i in range(squad["alive_figures"].size()):
+			if squad["alive_figures"][i] > 0 and not squad["figures_routed"][i]:
+				unique_tiers.append(squad_tier)
+				break
+	return unique_tiers.size()
+
+static func has_tokens(token_pools: Array, role: String) -> bool:
+	var base_idx := 0 if role == "Attacker" else 2
+	# Returns true if either their Offense (base_idx) or Defense (base_idx + 1) pool has tokens
+	return int(token_pools[base_idx]) > 0 or int(token_pools[base_idx + 1]) > 0
 
 #endregion
 
@@ -1606,9 +1664,14 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.REROLL_SPECIFIC_DICE_FOR_EACH_UNIT: _execute_reroll_specific_dice_for_each_unit,
 	CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS: _execute_spend_specific_dice_to_gain_tokens,
 	
+	CardData.EffectType.GAIN_DICE_PER_DIFFERENT_TIER_UNIT: _execute_gain_dice_per_different_tier_unit,
+	
 	CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS: _execute_gain_or_lose_combat_tokens,
 	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_DICE: _execute_gain_token_per_specific_dice,
 	CardData.EffectType.GAIN_TOKEN_PER_UNROUTED_UNIT: _execute_gain_token_per_unrouted_unit,
+	
+	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS: _execute_gain_token_per_specific_unrouted_units,
+	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNIT: _execute_gain_token_per_different_tier_unit,
 	
 	CardData.EffectType.RALLY: _execute_rally, 
 	CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS: _execute_rally_all_friendly_units,
@@ -1649,6 +1712,9 @@ static var EFFECT_RESOLVERS = {
 	# Eldar
 	CardData.EffectType.PREVENT_OPPONENT_GAINING_DEFENSE_TOKENS_THIS_ROUND: _execute_prevent_opponent_gaining_defense_tokens_this_round,
 	CardData.EffectType.ALL_UNITS_GAIN_DAMAGE_IMMUNITY_THIS_ROUND: _execute_all_units_gain_damage_immunity_this_round,
+	
+	# IG
+	CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR: _execute_opponent_loses_tokens_per_specific_unit_pair,
 }
 
 #endregion
@@ -1806,6 +1872,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = _has_specific_dice(side_data, 3, 1)
 		CardData.ConditionType.HAS_NO_MORALE_DICE:
 			condition_passed = not _has_specific_dice(side_data, 3, 1)
+		CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE:
+			condition_passed = _has_specific_dice(side_data, 3, 2)
 			
 		# --- OPPONENT DICE POOL CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_OFFENCE_DICE:
@@ -1849,6 +1917,9 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 		CardData.ConditionType.HAS_TIER_0_UNITS:
 			condition_passed = has_tier_0_units(side_data)
 		
+		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
+			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
+		
 		# --- FACTION SPECIFIC ATOMIC CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_TWO_OR_MORE_DEFENSE_TOKENS:
 			condition_passed = get_token_amount(token_pools, opp_role, 2) >= 2
@@ -1866,6 +1937,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = not (_get_current_combat_round_index(side_data) == 0)
 		CardData.ConditionType.ALL_UNITS_HAVE_DAMAGE_IMMUNITY:
 			condition_passed = is_damage_immunity_active(side_data)
+		CardData.ConditionType.HAS_MORE_TIER_0_UNITS_THAN_OPPONENT:
+			condition_passed = _has_more_tier_0_units_than_opponent(side_data, opp_side_data)
 		
 		_:
 			condition_passed = true
@@ -2102,6 +2175,41 @@ static func _execute_reroll_specific_dice_for_each_unit(fx: Array, _token_pools:
 	# --- 2. PIPED THROUGH CENTRAL HELPER ---
 	_reroll_dice_in_pool(reroll_side_data, reroll_role, unit_count, pool_type, card_id, on_event)
 
+static func _execute_gain_dice_per_different_tier_unit(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 1
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
+	
+	# --- 1. SYSTEM ROUTING & GUARD CLAUSE ---
+	var target_side_data := side_data
+	var target_role := role
+	if target_type != 0:
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty(): 
+		return
+
+	# --- 2. DIVERSITY SCALING ANALYSIS ---
+	# Explicitly tracks the caster's ("your") unrouted unit diversity configuration
+	var unique_tier_count := count_unrouted_units_of_different_tier(side_data)
+	
+	if unique_tier_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero unrouted tiers found.", "x_icon"])
+		return
+		
+	# --- 3. PAYOUT & CAP CALCULATION ---
+	var dice_to_gain := unique_tier_count * multiplier
+	if max_cap > 0 and dice_to_gain > max_cap:
+		dice_to_gain = max_cap
+
+	# --- 4. ENGINE TELEMETRY & HANDOFF ---
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Diversity Scaling: Found %d unique unrouted command levels. Gaining %d dice." % [unique_tier_count, dice_to_gain], "dice_icon"])
+
+	_add_dice_to_pool(target_side_data, target_role, dice_to_gain, 0, card_id, side_data, on_event)
+
 #endregion
 
 
@@ -2283,21 +2391,21 @@ static func _execute_spend_specific_dice_to_gain_tokens(fx: Array, token_pools: 
 
 static func _execute_gain_token_per_unrouted_unit(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var multiplier: int = int(fx[2])
-	var token_type: int = int(fx[3])  # Maps directly to your type-safe CombatTokenType enum now
-	var filter_mode: int = int(fx[4]) # Extracted from card effect configuration
+	var token_type: int = int(fx[3])  
+	var filter_mode: int = int(fx[4]) 
 	
-	# Safe extraction: Reads allowed types from payload array slot 5 if available
 	var allowed_unit_types: Array = fx[5] if fx.size() > 5 and fx[5] is Array else []
+	
+	# Look at Index 11 for our explicit cap now
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
 	
 	var matching_unit_count := 0
 	var counted_names: Array[String] = []
 	
-	# 1. Loop through side assets and find matching unrouted figures
 	for squad in side_data.get("squads", []):
 		var squad_type: int = int(squad.get("unit_type", 0))
 		var squad_tier: int = int(squad.get("tier", 0))
 		
-		# Evaluate matching rule explicitly using the enum configuration
 		var is_match := false
 		match filter_mode:
 			CardData.UnitFilterMode.REQUIRED_TYPES:
@@ -2320,21 +2428,22 @@ static func _execute_gain_token_per_unrouted_unit(fx: Array, token_pools: Array,
 					if not counted_names.has(squad["name"]):
 						counted_names.append(squad["name"])
 						
-	# 2. Hard exit block if no qualified units exist on the dynamic field state
 	if matching_unit_count <= 0:
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero qualified unrouted units found on battlefield.", "x_icon"])
 		return
 		
-	# 3. Process payouts and calculate scratchpad target slot updates
 	var tokens_to_gain = matching_unit_count * multiplier
+	
+	# Clean restriction check
+	if max_cap > 0 and tokens_to_gain > max_cap:
+		tokens_to_gain = max_cap
+		
 	var base_idx := 0 if role == "Attacker" else 2
 	
-	# 🛡️ Forward side state context down to intercept passive suppression blocks during unit scaling
 	var parent_state: Dictionary = side_data.get("parent_state", {})
 	_gain_or_lose_tokens(token_pools, role, token_type, tokens_to_gain, false, parent_state)
 	
-	# 4. Dispatch completely generic event logging without card-specific flavors
 	if on_event.is_valid():
 		var verified_token := _validate_token_type(token_type)
 		var pool_label := "Offence ⚔️" if verified_token == CardData.CombatTokenType.OFFENSE else "Defence 🛡️"
@@ -2342,6 +2451,94 @@ static func _execute_gain_token_per_unrouted_unit(fx: Array, token_pools: Array,
 		
 		on_event.call("ability_triggered", [card_id, " Scaling: Found %d unrouted figures (%s). Gained +%d %s tokens." % [matching_unit_count, units_list_string, tokens_to_gain, pool_label], "token_icon"])
 		on_event.call("tokens_updated", [role, token_pools[base_idx], token_pools[base_idx + 1]])
+
+static func _execute_gain_token_per_specific_unrouted_units(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = int(fx[1])
+	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 1
+	var token_type: int = int(fx[3])  
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
+	# 🌟 Clean native read from Index 12
+	var allowed_unit_types: Array = fx[12] if fx.size() > 12 and fx[12] is Array else []
+	
+	var is_attacker := (role == "Attacker")
+	var target_role := role if target_type == 0 else ("Defender" if is_attacker else "Attacker")
+	var target_side_data: Dictionary = side_data if target_type == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+	
+	if target_side_data.is_empty(): return
+					
+	# --- SUM FIGURES NATIVELY USING YOUR COMBAT HELPER ---
+	var matching_unit_count := 0
+	for ut in allowed_unit_types:
+		matching_unit_count += get_specific_unit_amount_in_this_combat(target_side_data, int(ut))
+		
+	if matching_unit_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero matching units found.", "x_icon"])
+		return
+		
+	var tokens_to_gain = matching_unit_count * multiplier
+	if max_cap > 0 and tokens_to_gain > max_cap:
+		tokens_to_gain = max_cap
+		
+	_gain_or_lose_tokens(token_pools, role, token_type, tokens_to_gain, target_type != 0, side_data.get("parent_state", {}))
+	
+	if on_event.is_valid():
+		var pool_label := "Offence" if _validate_token_type(token_type) == CardData.CombatTokenType.OFFENSE else "Defence"
+		on_event.call("ability_triggered", [card_id, " Scaling: Found %d figures. Gained +%d %s tokens for %s." % [matching_unit_count, tokens_to_gain, pool_label, target_role], "token_icon"])
+		
+		var target_base_idx := 0 if target_role == "Attacker" else 2
+		on_event.call("tokens_updated", [target_role, token_pools[target_base_idx], token_pools[target_base_idx + 1]])
+
+
+static func _execute_gain_token_per_different_tier_unit(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 1
+	var pool_type: int = int(fx[3])
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
+	
+	var is_attacker := (role == "Attacker")
+	var is_opponent := (target_type != 0)
+	
+	# --- 1. SYSTEM ROUTING & EARLY GUARD CLAUSE ---
+	var target_side_data := side_data
+	var target_role := role
+	if is_opponent:
+		target_role = "Defender" if is_attacker else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty(): 
+		return
+
+	# --- 2. DIVERSITY SCALING ANALYSIS ---
+	# Explicitly tracks the caster's ("your") unrouted unit diversity configuration
+	var unique_tier_count := count_unrouted_units_of_different_tier(side_data)
+	
+	if unique_tier_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero unrouted tiers found.", "x_icon"])
+		return
+		
+	# --- 3. PAYOUT & CAP CALCULATION ---
+	var tokens_to_gain := unique_tier_count * multiplier
+	if max_cap > 0 and tokens_to_gain > max_cap:
+		tokens_to_gain = max_cap
+		
+	# Type Validation: Align log outputs with strict CombatTokenType enum rules
+	var effective_token := _validate_token_type(pool_type)
+	var label := "Offence" if effective_token == CardData.CombatTokenType.OFFENSE else "Defence"
+	
+	# --- 4. EXECUTE TOKEN CONVERSION ---
+	var parent_state: Dictionary = side_data.get("parent_state", {})
+	_gain_or_lose_tokens(token_pools, role, effective_token, tokens_to_gain, is_opponent, parent_state)
+
+	# --- 5. ENGINE TELEMETRY PASS ---
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Diversity Scaling: Found %d unique unrouted command levels. Gained +%d %s Token(s) for %s." % [unique_tier_count, tokens_to_gain, label, target_role], "token_icon"])
+		
+		# Broadcast master state update to sync visual UI counters
+		var target_base_idx := 0 if target_role == "Attacker" else 2
+		on_event.call("tokens_updated", [target_role, token_pools[target_base_idx], token_pools[target_base_idx + 1]])
+
 
 
 #endregion
@@ -2491,8 +2688,7 @@ static func _execute_rout_highest_tier(_fx: Array, _token_pools: Array, side_dat
 
 static func _execute_rout_lowest_tier_or_spend_dice_unconditional(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var parent_state: Dictionary = side_data.get("parent_state", {})
-	if parent_state.is_empty():
-		return
+	if parent_state.is_empty(): return
 		
 	var is_attacker := (role == "Attacker")
 	var opp_role := "Defender" if is_attacker else "Attacker"
@@ -2502,16 +2698,23 @@ static func _execute_rout_lowest_tier_or_spend_dice_unconditional(fx: Array, _to
 	var pool_type: int = int(fx[3])
 	
 	var stat_map := {1: Stat.OFFENCE, 2: Stat.DEFENCE, 3: Stat.MORALE}
-	var labels := {1: "Offence ⚔️", 2: "Defence 🛡️", 3: "Morale 🎖️"}
 	
+	# Check dice availability first to handle wildcard resolution or routing fallbacks
+	if not _has_any_dice(opp_side_data, pool_type, penalty_amount):
+		if pool_type == 0:
+			pool_type = 1 # Force valid key to bypass false engine error flag when broke
+	else:
+		if pool_type == 0:
+			for p in stat_map:
+				if opp_side_data.get(stat_map[p], 0) >= penalty_amount:
+					pool_type = p
+					break
+					
 	if not pool_type in stat_map:
-		push_error("CRITICAL ENGINE ERROR: Card ID %d used ROUT_OR_SPEND_UNCONDITIONAL but has an invalid or missing pool_type index (%d)!" % [card_id, pool_type])
+		push_error("CRITICAL ENGINE ERROR: Card ID %d used ROUT_OR_SPEND_UNCONDITIONAL but has no matching pool!" % card_id)
 		return
 		
-	var target_stat = stat_map[pool_type]
-	var target_label = labels[pool_type]
-	
-	_perform_rout_or_spend_tax(opp_side_data, opp_role, target_stat, target_label, penalty_amount, card_id, parent_state, on_event)
+	_perform_rout_or_spend_tax(opp_side_data, opp_role, stat_map[pool_type], penalty_amount, card_id, parent_state, on_event)
 
 #endregion
 
@@ -3357,5 +3560,62 @@ static func _execute_all_units_gain_damage_immunity_this_round(fx: Array, token_
 	
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [card_id, " All units on both sides gain total damage immunity!", "shield_icon"])
+
+
+# IG Mechanised Combat Group
+static func _execute_opponent_loses_tokens_per_specific_unit_pair(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 3  
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
+	var allowed_unit_types: Array = fx[12] if fx.size() > 12 and fx[12] is Array else []
+	
+	var is_attacker := (role == "Attacker")
+	var opp_role := "Defender" if is_attacker else "Attacker"
+	var parent_state: Dictionary = side_data.get("parent_state", {})
+	
+	if parent_state.is_empty(): return
+		
+	# --- CALCULATE UNIQUE SYNERGY PAIRS ---
+	var pairs := 0
+	if allowed_unit_types.size() >= 2:
+		var count_a = get_specific_unit_amount_in_this_combat(side_data, int(allowed_unit_types[0]))
+		var count_b = get_specific_unit_amount_in_this_combat(side_data, int(allowed_unit_types[1]))
+		pairs = min(count_a, count_b) 
+		
+	if pairs <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: No matching unit pairs found.", "x_icon"])
+		return
+		
+	# --- USE HELPER TO VERIFY OPPONENT TOKENS ---
+	if not has_tokens(token_pools, opp_role):
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " opponent has no tokens to remove", "x_icon"])
+		return
+		
+	# --- DYNAMIC TARGET POOL SELECTION ---
+	var opp_base_idx := 0 if opp_role == "Attacker" else 2
+	var current_opp_offense: int = int(token_pools[opp_base_idx])
+	
+	var chosen_token_type: int = -1
+	var pool_label := ""
+	
+	# Since we already know they have tokens, if it's not offense, it must be defense
+	if current_opp_offense > 0:
+		chosen_token_type = CardData.CombatTokenType.OFFENSE
+		pool_label = "Offence"
+	else:
+		chosen_token_type = CardData.CombatTokenType.DEFENSE
+		pool_label = "Defence"
+		
+	# --- RESOLVE TOKEN LOSS IMPACT ---
+	var tokens_to_lose = pairs * multiplier
+	if max_cap > 0 and tokens_to_lose > max_cap:
+		tokens_to_lose = max_cap
+		
+	_gain_or_lose_tokens(token_pools, role, chosen_token_type, -tokens_to_lose, true, parent_state)
+	
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Synergy: Found %d pairs. Opponent lost -%d %s tokens." % [pairs, tokens_to_lose, pool_label], "token_icon"])
+		on_event.call("tokens_updated", [opp_role, token_pools[opp_base_idx], token_pools[opp_base_idx + 1]])
 
 #endregion

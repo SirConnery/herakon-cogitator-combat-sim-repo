@@ -67,7 +67,16 @@ enum CardID {
 	ELDAR_HOLOFIELD_EMITTER      = 4013,
 	ELDAR_PSYCHIC_LANCE          = 4014,
 	
-	IG_FIRE_SUPPORT              = 5001
+	IG_FIRE_SUPPORT              = 5001,
+	IG_FOR_THE_EMPEROR           = 5002,
+	IG_INCOMING                  = 5003,
+	IG_IRON_DISCIPLINE           = 5004,
+	IG_RATLING_MARKSMEN          = 5005,
+	IG_SENTINEL_RECONNAISSANCE   = 5006,
+	IG_OGRYN_SHOCK_TROOPS        = 5007,
+	IG_BULLGRYN_BULWARK          = 5008,
+	IG_MECHANISED_COMBAT_GROUP   = 5009,
+	
 	
 	
 	
@@ -2336,7 +2345,7 @@ static func get_database() -> Dictionary:
 	
 	# --- UNIT ABILITY ---
 	fx_u_1 = CardEffect.new()
-	fx_u_1.effect_type = CardData.EffectType.CONVERT_DICE_TO_RANDOM_DIFFERENT_DICE
+	fx_u_1.effect_type = CardData.EffectType.REROLL
 	fx_u_1.target_type = CardData.TargetType.SELF
 	fx_u_1.value = 1
 	fx_u_1.pool_type = CardData.DicePoolType.DEFENSE
@@ -2344,5 +2353,307 @@ static func get_database() -> Dictionary:
 	
 	db[card.card_id] = card
 	
+	# ==========================================================================
+	# --- CARD 5002: For the Emperor! ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_FOR_THE_EMPEROR
+	card.card_name = "For the Emperor!"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.REROLL
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1  # Multiplier payout per qualified figure
+	fx_u_1.pool_type = CardData.CombatTokenType.OFFENSE  # Target pool (Offense)
+	fx_u_1.max_value = 3  # Hard ceiling cap limit
+	fx_u_1.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5003: Incoming! ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_INCOMING
+	card.card_name = "Incoming!"
+	card.card_tier = CardData.CardTier.STARTER
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_u_1.max_value = 3
+	fx_u_1.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	
+	# ==========================================================================
+	# --- CARD 5004: Iron Discipline ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_IRON_DISCIPLINE
+	card.card_name = "Iron Discipline"
+	card.card_tier = CardData.CardTier.STARTER
+	card.morale_icons = 1
+	card.required_unit_types = [CardData.UnitType.GUARDSMEN,CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_DICE_PER_DIFFERENT_TIER_UNIT
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.RALLY
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5005: Ratling Marksmen ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_RATLING_MARKSMEN
+	card.card_name = "Ratling Marksmen"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.GUARDSMEN,CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	node.target_type = CardData.TargetType.OPPONENT
+	node.value = -2
+	node.pool_type = CardData.CombatTokenType.OFFENSE
+	
+	fx_1.choices = [node]
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_UNROUTED_UNITS
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	node.target_type = CardData.TargetType.OPPONENT
+	node.value = 1
+	node.pool_type = 0
+	
+	fx_u_1.choices = [node]
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5006: Sentinel Reconnaissance ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_SENTINEL_RECONNAISSANCE
+	card.card_name = "Sentinel Reconnaissance"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.OGRYNS,CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = 1
+	branch_true.pool_type = 3
+	
+	fx_1.choices = [branch_true]
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CHOICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 2
+	opt_1_a.pool_type = 1
+	
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 2
+	opt_1_b.pool_type = 3
+	
+	fx_u_1.choices = [opt_1_a, opt_1_b]
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5007: Ogryn Shock Troops ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_OGRYN_SHOCK_TROOPS
+	card.card_name = "Ogryn Shock Troops"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 2
+	card.required_unit_types = [CardData.UnitType.OGRYNS, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.REROLL
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.pool_type = CardData.DicePoolType.MORALE
+	fx_1.choices = [branch_true]
+	
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.REROLL
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 2
+	branch_else.pool_type = CardData.DicePoolType.DEFENSE
+	fx_1.else_choices = [branch_else] 
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_u_1.max_value = 3
+	
+	# Pass raw enums straight into your new native property array
+	fx_u_1.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5008: BULLGRYN BULWARK ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_BULLGRYN_BULWARK
+	card.card_name = "Bullgryn Bulwark"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.defence_icons = 2
+	card.required_unit_types = [CardData.UnitType.OGRYNS, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.REROLL
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.pool_type = CardData.DicePoolType.MORALE
+	fx_1.choices = [branch_true]
+	
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.REROLL
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 2
+	branch_else.pool_type = CardData.DicePoolType.OFFENSE
+	fx_1.else_choices = [branch_else] 
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.max_value = 3
+	
+	# Pass raw enums straight into your new native property array
+	fx_u_1.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.LUNAR_CLASS_CRUISERS]
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5009: Mechanised Combat Group ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_MECHANISED_COMBAT_GROUP
+	card.card_name = "Mechanised Combat Group"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.morale_icons = 1
+	
+	# --- GENERAL ABILITY WRAPPER ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	# --- PAIR 1: Guardsmen + Ogryns ---
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = 3  
+	branch_true.pool_type = CardData.CombatTokenType.OFFENSE
+	branch_true.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.OGRYNS]
+	
+	# --- PAIR 2: Cruisers + Battleships ---
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR
+	branch_else.target_type = CardData.TargetType.OPPONENT
+	branch_else.value = 3  
+	branch_else.pool_type = CardData.CombatTokenType.OFFENSE
+	branch_else.gain_per_unit_type = [CardData.UnitType.LUNAR_CLASS_CRUISERS, CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS]
+	
+	# Pack the sub-effects straight into the delay's choices track
+	fx_1.choices = [branch_true, branch_else]
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
 	
 	return db

@@ -24,7 +24,8 @@ const SAVED_FROM_DESTRUCTION = preload("uid://gnlrlamg1kuo")
 const SCAN = preload("uid://cqcwgny2oqivw")
 const SHIELD = preload("uid://bnr4nvio4fy5f")
 const SKULL = preload("uid://bbthodxg0r8d2")
-const TOKEN = preload("uid://cruigmoxlb8r0")
+const TAX = preload("uid://t0mh2p7pfps0")
+const TOKEN = preload("uid://dpl2tnt44r511")
 const WARNING = preload("uid://eoi5qeurd3od")
 const WAVING_WHITE_FLAG = preload("uid://cdxydf02sdra5")
 const X = preload("uid://b8f60ffd8wqla")
@@ -56,6 +57,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 @onready var IMG_SHIELD: String = "[img=18]" + SHIELD.get_path() + "[/img]"
 @onready var IMG_SKULL: String = "[img=18]" + SKULL.get_path() + "[/img]"
 @onready var IMG_SWORD: String = "[img=18]" + CROSSED_SWORDS.get_path() + "[/img]"
+@onready var IMG_TAX: String = "[img=18]" + TAX.get_path() + "[/img]"
 @onready var IMG_TOKEN: String = "[img=18]" + TOKEN.get_path() + "[/img]"
 @onready var IMG_WARNING: String = "[img=18]" + WARNING.get_path() + "[/img]"
 @onready var IMG_X: String = "[img=18]" + X.get_path() + "[/img]"
@@ -88,6 +90,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 	"shield_icon": IMG_SHIELD,
 	"skull_icon": IMG_SKULL,
 	"sword_icon": IMG_SWORD,
+	"tax_icon": IMG_TAX,
 	"token_icon": IMG_TOKEN,
 	"warning_icon": IMG_WARNING,
 	"x_icon": IMG_X,
@@ -224,13 +227,6 @@ func engine_callback(event_type: String, data: Array) -> void:
 				var phase_context: String = data[4]
 				current_panel.update_dice_displays(is_attacker, data[1], data[2], data[3], phase_context)
 		
-		"assess_dmg_step_dice_amounts":
-			print("🎲 Modified assessment pools -> %s: %d ⚔️ | %d 🛡️ | %d 🎖️" % [data[0], data[1], data[2], data[3]])
-			
-			if current_panel:
-				var is_attacker: bool = (data[0] == "Attacker")
-				current_panel.update_dice_displays(is_attacker, data[1], data[2], data[3], "damage_step")
-		
 		"bonus_dice_rolled":
 			print("🎲 -> %s dice results: +%d ⚔️ | +%d 🛡️ | +%d 🎖️" % [data[0], data[1], data[2], data[3]])
 			
@@ -243,13 +239,6 @@ func engine_callback(event_type: String, data: Array) -> void:
 			
 			if current_panel:
 				var msg := "%s -%d %s -%d %s -%d %s" % [IMG_DICE, data[1], IMG_SWORD, data[2], IMG_SHIELD, data[3], IMG_MEDAL]
-				current_panel.append_console_log(msg)
-		
-		"dice_rerolled_log":
-			print("🔄 [%s] Reroll: Lost 1 %s die -> Gained 1 %s die" % [data[0], data[1], data[2]])
-			
-			if current_panel:
-				var msg := "%s -1 %s +1 %s" % [IMG_REROLL, str(data[1]), str(data[2])]
 				current_panel.append_console_log(msg)
 		
 		"dice_converted":
@@ -514,7 +503,7 @@ func engine_callback(event_type: String, data: Array) -> void:
 
 			print("🤝 %s rallied '%s' (%d HP) via %s" % [data[0], data[1], data[2], card_name])
 			if current_panel:
-				var message := "%s %d %s %s" % [str(data[1]), data[2], str(card_name), IMG_RALLY]
+				var message := "%s %s %s %d health" % [str(card_name),IMG_RALLY,  str(data[1]), data[2]]
 				current_panel.append_console_log(message)
 
 
