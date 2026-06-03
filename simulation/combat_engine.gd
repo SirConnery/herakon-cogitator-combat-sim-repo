@@ -236,6 +236,11 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 			
 		_log_phase_telemetry("damage_step", state, card_db, round_index, on_event, token_pools, atk_card_icons, def_card_icons)
 
+	# --- PROCESS DELAYED EFFECTS ---
+	# Process effects delayed until the start of the damage assessment pass
+	if pass_index == 0:
+		_process_delayed_effects_start_of_damage_step(state)
+
 	# 3. Compile tactical attribute modifications 
 	var atk_ex: Array = atk.get("extra_icons", [0, 0, 0])
 	var def_ex: Array = def.get("extra_icons", [0, 0, 0])
@@ -1047,7 +1052,42 @@ static func has_tier_0_units(side_data: Dictionary) -> bool:
 							return true #  SHORT-CIRCUIT: Found an alive figure, stop checking!
 	return false
 
+static func queue_delayed_effect_until_start_of_damage_step(state: Dictionary, fx: Array, token_pools: Array, side_data: Dictionary, role_label: String, active_card_id: int, has_valid_units: bool, on_event: Callable) -> void:
+	if not state.has("delayed_effects_start_of_damage_step"):
+		state["delayed_effects_start_of_damage_step"] = []
+	
+	state["delayed_effects_start_of_damage_step"].append({
+		"fx": fx,
+		"token_pools": token_pools,
+		"side_data": side_data,
+		"role_label": role_label,
+		"active_card_id": active_card_id,
+		"has_valid_units": has_valid_units,
+		"on_event": on_event
+	})
 
+
+static func _process_delayed_effects_start_of_damage_step(state: Dictionary) -> void:
+	if not state.has("delayed_effects_start_of_damage_step") or state["delayed_effects_start_of_damage_step"].is_empty():
+		return
+		
+	var execution_queue: Array = state["delayed_effects_start_of_damage_step"].duplicate()
+	state["delayed_effects_start_of_damage_step"].clear()
+	
+	for item in execution_queue:
+		var fx: Array = item["fx"]
+		var effect_type: int = fx[0] # Index 0: effect_type
+		
+		if EFFECT_RESOLVERS.has(effect_type):
+			EFFECT_RESOLVERS[effect_type].call(
+				fx, 
+				item["token_pools"], 
+				item["side_data"], 
+				item["role_label"], 
+				item["active_card_id"], 
+				item["has_valid_units"], 
+				item["on_event"]
+			)
 
 #endregion
 
@@ -1225,7 +1265,7 @@ static func _remove_dice_from_pool(target_side_data: Dictionary, target_role: St
 			log_current_dice_pools(on_event, atk_side, def_side, "Dice Loss")
 
 
-static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: String, max_to_convert: int, target_pool_type: int, _card_id: int, original_side_data: Dictionary, on_event: Callable, source_pool_type: int = -1) -> void:
+static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: String, max_to_convert: int, target_pool_type: int, card_id: int, original_side_data: Dictionary, on_event: Callable, source_pool_type: int = -1) -> void:
 	var stat_map := {1: Stat.OFFENCE, 2: Stat.DEFENCE, 3: Stat.MORALE}
 	if not target_pool_type in stat_map:
 		return
@@ -1273,6 +1313,7 @@ static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: Str
 			var amount_converted: int = stripped_counts[stat_key]
 			if amount_converted > 0:
 				on_event.call("dice_converted", [
+					card_id,
 					target_role, 
 					amount_converted, 
 					labels[stat_key], 
@@ -1334,6 +1375,7 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 			var gained_count: int = added_counts[stat_key]
 			if gained_count > 0:
 				on_event.call("dice_converted", [
+					card_id,
 					target_role, 
 					gained_count, 
 					labels[source_stat], 
@@ -1582,12 +1624,13 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DISCARD_STEAL_ICONS: _execute_discard_steal_icons,
 	CardData.EffectType.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES: _execute_play_random_card_do_not_resolve_abilities,
 	
-	
 	CardData.EffectType.SPAWN_UNIT: _execute_spawn_unit,
 	CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN: _execute_spawn_reinforcement_token,
 	
 	CardData.EffectType.DESTROY_LOWEST_TIER: _execute_destroy_lowest_tier,
 	CardData.EffectType.DESTROY_HIGHEST_TIER_ROUTED_UNIT: _execute_destroy_highest_tier_routed_unit,
+	
+	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
 	
 	
 	# SM
@@ -2925,6 +2968,30 @@ static func _find_lethal_sacrifice_target(squads: Array, total_damage: int, roun
 							sacrifice_target = {"squad": squad, "index": i}
 							
 	return sacrifice_target
+
+#endregion
+
+#region Generic Delay abilities
+
+static func _execute_delay_until_damage_step(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty():
+		return
+
+	# Index 2 holds the nested serialized effect arrays (value_slot / choices payload)
+	var nested_effects: Array = fx[2]
+	
+	for nested_fx in nested_effects:
+		queue_delayed_effect_until_start_of_damage_step(
+			state,
+			nested_fx,
+			token_pools,
+			side_data,
+			role,
+			card_id,
+			units_valid,
+			on_event
+		)
 
 #endregion
 

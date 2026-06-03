@@ -253,7 +253,6 @@ func engine_callback(event_type: String, data: Array) -> void:
 				current_panel.append_console_log(msg)
 		
 		"dice_converted":
-			# Multi-type map ensures compatibility whether engine passes text, indices, or emojis
 			var stat_icons := {
 				"Offense": IMG_SWORD, "OFFENCE": IMG_SWORD, 1: IMG_SWORD,
 				"Defense": IMG_SHIELD, "DEFENCE": IMG_SHIELD, 2: IMG_SHIELD,
@@ -265,23 +264,41 @@ func engine_callback(event_type: String, data: Array) -> void:
 				"Morale": "🎖️", "MORALE": "🎖️", 3: "🎖️"
 			}
 			
-			var role: String = data[0]
-			var from_count: int = data[1]
-			var from_stat = data[2]
-			var to_count: int = data[3]
-			var to_stat = data[4]
+			var card_id: int = data[0]
+			var role: String = data[1]
+			var from_count: int = data[2]
+			var from_stat = data[3]
+			var to_count: int = data[4]
+			var to_stat = data[5]
 			
-			var src_icon: String = stat_icons.get(from_stat, IMG_DICE)
-			var tgt_icon: String = stat_icons.get(to_stat, IMG_DICE)
 			var src_emo: String = stat_emojis.get(from_stat, "🎲")
 			var tgt_emo: String = stat_emojis.get(to_stat, "🎲")
 			
-			print("🎲 -> %s converted dice: %d %s into %d %s" % [role, from_count, src_emo, to_count, tgt_emo])
+			# Standard Terminal Output
+			print("🎲 Dice Converted %s: %d %s into %d %s" % [
+				role, from_count, src_emo, to_count, tgt_emo
+			])
 			
 			if current_panel:
-				# Formats cleanly as: [Reroll] 2 [Sword] [Fast-Forward] +2 [Shield]
-				var msg := "%s %d %s %s +%d %s" % [IMG_REROLL, from_count, src_icon, IMG_FAST_FORWARD, to_count, tgt_icon]
-				current_panel.append_console_log(msg)
+				var card_name := "Card #" + str(card_id)
+				var controller = context.get("controller_ref")
+				if controller:
+					var fetched_name = controller.get_card_metadata(card_id, "card_name")
+					if fetched_name != null and str(fetched_name) != "":
+						card_name = str(fetched_name)
+						
+				var src_icon: String = stat_icons.get(from_stat, IMG_DICE)
+				var tgt_icon: String = stat_icons.get(to_stat, IMG_DICE)
+				
+				# Formatted BBCode console message using rich inline image tags
+				var summary_msg := "%s, %s %s converted %d %s into +%d %s" % [
+					card_name,
+					IMG_DICE,
+					role,
+					from_count, src_icon,
+					to_count, tgt_icon
+				]
+				current_panel.append_console_log(summary_msg)
 		
 		"batch_dice_roll":
 			var card_id: int = data[0]

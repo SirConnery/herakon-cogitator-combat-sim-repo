@@ -67,6 +67,8 @@ enum CardID {
 	ELDAR_HOLOFIELD_EMITTER      = 4013,
 	ELDAR_PSYCHIC_LANCE          = 4014,
 	
+	IG_FIRE_SUPPORT              = 5001
+	
 	
 	
 	
@@ -1942,11 +1944,7 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_0
 	card.offence_icons = 1
 	card.morale_icons = 1
-	card.required_unit_types = [
-		CardData.UnitType.WRAITHGUARDS, 
-		CardData.UnitType.HELLEBORE_FRIGATES, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.WRAITHGUARDS, CardData.UnitType.HELLEBORE_FRIGATES, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
@@ -2014,11 +2012,7 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_0
 	card.defence_icons = 1
 	card.morale_icons = 1
-	card.required_unit_types = [
-		CardData.UnitType.WRAITHGUARDS, 
-		CardData.UnitType.HELLEBORE_FRIGATES, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.WRAITHGUARDS, CardData.UnitType.HELLEBORE_FRIGATES, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
@@ -2082,10 +2076,7 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_2
 	card.offence_icons = 2
 	card.defence_icons = 1
-	card.required_unit_types = [
-		CardData.UnitType.FALCONS, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.FALCONS, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
@@ -2130,10 +2121,7 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_2
 	card.offence_icons = 1
 	card.defence_icons = 2
-	card.required_unit_types = [
-		CardData.UnitType.FALCONS, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.FALCONS, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
@@ -2219,10 +2207,7 @@ static func get_database() -> Dictionary:
 	card.offence_icons = 1
 	card.defence_icons = 2
 	card.morale_icons = 1
-	card.required_unit_types = [
-		CardData.UnitType.WARLOCK_TITANS, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.WARLOCK_TITANS, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
@@ -2255,10 +2240,7 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_3
 	card.offence_icons = 2
 	card.defence_icons = 1
-	card.required_unit_types = [
-		CardData.UnitType.WARLOCK_TITANS, 
-		CardData.UnitType.VOID_STALKERS
-	]
+	card.required_unit_types = [CardData.UnitType.WARLOCK_TITANS, CardData.UnitType.VOID_STALKERS]
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
@@ -2305,5 +2287,62 @@ static func get_database() -> Dictionary:
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5001: Fire Support ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_FIRE_SUPPORT
+	card.card_name = "Fire Support"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [
+		CardData.UnitType.GUARDSMEN,
+		CardData.UnitType.LUNAR_CLASS_CRUISERS
+	]
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	gate_1 = CardEffect.new()
+	gate_1.effect_type = CardData.EffectType.CONDITIONAL
+	gate_1.condition_type = CardData.ConditionType.IS_ATTACKING
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = -2
+	branch_true.pool_type = CardData.CombatTokenType.DEFENSE
+	
+	gate_1.choices = [branch_true]
+	fx_1.choices = [gate_1]
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.CONDITIONAL
+	fx_2.condition_type = CardData.ConditionType.IS_DEFENDING
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	node.target_type = CardData.TargetType.SELF
+	node.value = 2
+	node.pool_type = CardData.CombatTokenType.DEFENSE
+	
+	fx_2.choices = [node]
+	card.general_ability.append(fx_2)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONVERT_DICE_TO_RANDOM_DIFFERENT_DICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.DicePoolType.DEFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
 	
 	return db

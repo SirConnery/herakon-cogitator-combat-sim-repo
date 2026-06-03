@@ -9,6 +9,7 @@ enum FactionID {
 	CHAOS_SPACE_MARINES,
 	ORKS,
 	ELDAR,
+	IMPERIAL_GUARD
 }
 
 static func get_database() -> Dictionary:
@@ -40,7 +41,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.CHAOS_SPACE_MARINES] = {
 		"name": "Chaos",
-		"debug_deck": [],
+		"debug_deck": [2007],
 		"upgrade_deck": [2006,2007,2008,2009,2010,2011,2012,2013,2014],
 		"starting_combat_deck": [2001,2001,2002,2002,2003,2003,2004,2004,2005,2005],
 		"combat_deck": [],
@@ -97,7 +98,29 @@ static func get_database() -> Dictionary:
 			{"unit_type": CardData.UnitType.VOID_STALKERS, "unit_name": "Void Stalkers", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4}
 		]
 	}
-
+	
+	# =========================================================================
+	# --- IMPERIAL GUARD ---
+	# =========================================================================
+	db[FactionID.IMPERIAL_GUARD] = {
+		"name": "Imperial Guard",
+		"debug_deck": [5001],
+		"upgrade_deck": [],
+		"starting_combat_deck": [5001],
+		"combat_deck": [],
+		"units": [
+			# Ground Units 
+			{"unit_type": CardData.UnitType.GUARDSMEN, "unit_name": "Guardsmen", "tier": 0, "is_ship": false, "unit_count": 12, "combat_value": 1, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.OGRYNS, "unit_name": "Ogryns", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, "unit_name": "Leman Russ Tanks", "tier": 2, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.WARHOUND_TITANS, "unit_name": "Warhound Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 4},
+			# Ships
+			{"unit_type": CardData.UnitType.LUNAR_CLASS_CRUISERS, "unit_name": "Lunar Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS, "unit_name": "Emperor Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 3}
+		]
+	}
+	
+	
 	return db
 
 

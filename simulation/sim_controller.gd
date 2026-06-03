@@ -451,10 +451,10 @@ func _flatten_card_database(raw_db: Dictionary) -> Dictionary:
 func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_types: Array) -> Array:
 	var raw_effect_type: int = int(fx.effect_type)
 	var value_slot: Variant = fx.value
-	var flattened_else_choices: Array = [] #  Scratchpad for fallback branch data
+	var flattened_else_choices: Array = [] # Scratchpad for fallback branch data
 	
-	# BOTH Choice and Conditional node blocks contain packed nested child arrays
-	if raw_effect_type == CardData.EffectType.CHOICE or raw_effect_type == CardData.EffectType.CONDITIONAL:
+	# CHOICE, CONDITIONAL, and DELAYED_UNTIL_START_OF_DAMAGE_STEP node blocks contain packed nested child arrays
+	if raw_effect_type == CardData.EffectType.CHOICE or raw_effect_type == CardData.EffectType.CONDITIONAL or raw_effect_type == CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP:
 		var flattened_choices: Array = []
 		var raw_choices = fx.choices
 		
@@ -466,7 +466,7 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 					
 		value_slot = flattened_choices
 		
-		#  RECURSIVE INTERCEPT: Flatten the false/else track for conditionals
+		# RECURSIVE INTERCEPT: Flatten the false/else track for conditionals
 		if raw_effect_type == CardData.EffectType.CONDITIONAL and not fx.else_choices.is_empty():
 			for else_fx in fx.else_choices:
 				if else_fx != null:
@@ -491,7 +491,7 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 		fx.condition_type,       # Index 7
 		fx.destruction_mode,     # Index 8
 		fx.gain_token_type,      # Index 9 (Strictly a CombatTokenType enum value)
-		flattened_else_choices   #  Index 10: Fallback / Else choices array
+		flattened_else_choices   # Index 10: Fallback / Else choices array
 	]
 
 #endregion
