@@ -2637,24 +2637,31 @@ static func get_database() -> Dictionary:
 	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
 	fx_1.target_type = CardData.TargetType.SELF
 	
-	# --- PAIR 1: Guardsmen + Ogryns ---
+	# --- INNER CONDITIONAL ENVIRONMENT GATE ---
+	gate_1 = CardEffect.new()
+	gate_1.effect_type = CardData.EffectType.CONDITIONAL
+	gate_1.condition_type = CardData.ConditionType.IS_GROUND_COMBAT
+	
+	# IF TRUE: Execute scaling with Guardsmen and Ogryns
 	branch_true = CardEffect.new()
 	branch_true.effect_type = CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR
 	branch_true.target_type = CardData.TargetType.OPPONENT
 	branch_true.value = 3  
 	branch_true.pool_type = CardData.CombatTokenType.OFFENSE
 	branch_true.gain_per_unit_type = [CardData.UnitType.GUARDSMEN, CardData.UnitType.OGRYNS]
+	gate_1.choices.append(branch_true)
 	
-	# --- PAIR 2: Cruisers + Battleships ---
+	# IF FALSE / ELSE: Execute scaling with Cruisers and Battleships instead
 	branch_else = CardEffect.new()
 	branch_else.effect_type = CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR
 	branch_else.target_type = CardData.TargetType.OPPONENT
 	branch_else.value = 3  
 	branch_else.pool_type = CardData.CombatTokenType.OFFENSE
 	branch_else.gain_per_unit_type = [CardData.UnitType.LUNAR_CLASS_CRUISERS, CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS]
+	gate_1.else_choices.append(branch_else)
 	
-	# Pack the sub-effects straight into the delay's choices track
-	fx_1.choices = [branch_true, branch_else]
+	# Nest the completed gate sequence inside the delay trigger track
+	fx_1.choices.append(gate_1)
 	card.general_ability.append(fx_1)
 	
 	db[card.card_id] = card

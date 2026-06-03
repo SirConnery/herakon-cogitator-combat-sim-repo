@@ -513,6 +513,10 @@ static func _log_current_token_pools(on_event: Callable, token_pools: Array, pha
 
 #region Helper Functions
 
+static func is_ground_combat(side_data: Dictionary) -> bool:
+	var parent_state: Dictionary = side_data.get("parent_state", {})
+	return parent_state.get("is_ground_combat", true)
+
 static func _has_any_dice(side_data: Dictionary, pool_type: int, amount: int = 1) -> bool:
 	if side_data.is_empty(): return false
 	
@@ -1863,12 +1867,14 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 
 	var condition_passed := false
 	match condition_rule:
-		CardData.ConditionType.OUTNUMBERING:
-			condition_passed = _has_more_unrouted_units_than_opponent(side_data, opp_side_data)
+		CardData.ConditionType.IS_GROUND_COMBAT:
+			condition_passed = is_ground_combat(side_data)
 		CardData.ConditionType.IS_ATTACKING:
 			condition_passed = is_attacker
 		CardData.ConditionType.IS_DEFENDING:
 			condition_passed = not is_attacker
+		CardData.ConditionType.OUTNUMBERING:
+			condition_passed = _has_more_unrouted_units_than_opponent(side_data, opp_side_data)
 		
 		# --- PLAYER DICE POOL CHECKS ---
 		CardData.ConditionType.HAS_OFFENCE_DICE:
@@ -3036,13 +3042,11 @@ static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_d
 				if target_mode == CardData.DestructionMode.ROUTED and not is_routed: continue
 				if target_mode == CardData.DestructionMode.UNROUTED and is_routed: continue
 					
-				# 🚨 FIXED: Found a strictly higher tier unit -> Instant target upgrade
 				if squad_tier > highest_tier:
 					highest_tier = squad_tier
 					target_squad = squad
 					target_fig_idx = i
 				
-				# 🚨 FIXED: Tier Tie-Breaker -> Prioritize routed if highest tiers match
 				elif squad_tier == highest_tier and target_mode == CardData.DestructionMode.ANY:
 					var current_target_routed: bool = target_squad["figures_routed"][target_fig_idx]
 					if is_routed and not current_target_routed:
@@ -3651,5 +3655,8 @@ static func _execute_opponent_loses_tokens_per_specific_unit_pair(fx: Array, tok
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [card_id, " Synergy: Found %d pairs. Opponent lost -%d %s tokens." % [pairs, tokens_to_lose, pool_label], "token_icon"])
 		on_event.call("tokens_updated", [opp_role, token_pools[opp_base_idx], token_pools[opp_base_idx + 1]])
+
+
+# IG Armoured Spearhead
 
 #endregion

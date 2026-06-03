@@ -315,7 +315,6 @@ func run_single_logged_combat(config: Dictionary) -> void:
 		var new_hand: Array = []
 		var draw_count: int = min(5, new_deck.size())
 		for i in range(draw_count):
-			# ⚡ OPTIMIZED: Constant time O(1) back popping operation prevents data array shifting loops
 			new_hand.append(new_deck.pop_back())
 			
 		attacker_blueprint["combat_deck"] = new_deck
@@ -334,7 +333,6 @@ func run_single_logged_combat(config: Dictionary) -> void:
 		var new_hand: Array = []
 		var draw_count: int = min(5, new_deck.size())
 		for i in range(draw_count):
-			# ⚡ OPTIMIZED: Constant time O(1) back popping operation prevents data array shifting loops
 			new_hand.append(new_deck.pop_back())
 			
 		defender_blueprint["combat_deck"] = new_deck
