@@ -104,7 +104,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.IMPERIAL_GUARD] = {
 		"name": "Imperial Guard",
-		"debug_deck": [5011],
+		"debug_deck": [5014],
 		"upgrade_deck": [],
 		"starting_combat_deck": [5001],
 		"combat_deck": [],

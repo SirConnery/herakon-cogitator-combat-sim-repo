@@ -1327,7 +1327,7 @@ static func _remove_dice_from_pool(target_side_data: Dictionary, target_role: St
 	# Telemetry Pass
 	if on_event.is_valid():
 		# Dispatches raw metrics to the decoupled "dice_lost" channel for rich icon stitching
-		on_event.call("dice_lost", [target_role, b_offence, b_defence, b_morale])
+		on_event.call("dice_lost", [card_id, target_role, b_offence, b_defence, b_morale])
 		on_event.call("dice_updated", [target_role, target_side_data[Stat.OFFENCE], target_side_data[Stat.DEFENCE], target_side_data[Stat.MORALE]])
 
 	# Master Table Print Dump Sync
@@ -1685,9 +1685,10 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS: _execute_gain_or_lose_combat_tokens,
 	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_DICE: _execute_gain_token_per_specific_dice,
 	CardData.EffectType.GAIN_TOKEN_PER_UNROUTED_UNIT: _execute_gain_token_per_unrouted_unit,
+	CardData.EffectType.REROLL_PER_DIFFERENT_TIER_UNROUTED_UNITS: _execute_reroll_per_different_unrouted_tier_units,
 	
 	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS: _execute_gain_token_per_specific_unrouted_units,
-	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNIT: _execute_gain_token_per_different_tier_unit,
+	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS: _execute_gain_token_per_different_unrouted_tier_units,
 	
 	CardData.EffectType.RALLY: _execute_rally, 
 	CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS: _execute_rally_all_friendly_units,
@@ -2234,6 +2235,51 @@ static func _execute_gain_dice_per_different_tier_unit(fx: Array, _token_pools: 
 
 	_add_dice_to_pool(target_side_data, target_role, dice_to_gain, 0, card_id, side_data, on_event)
 
+static func _execute_reroll_per_different_unrouted_tier_units(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 1
+	var pool_type: int = fx[3] if fx.size() > 3 else 0
+	var max_cap: int = int(fx[11]) if fx.size() > 11 else -1
+	
+	var is_attacker := (role == "Attacker")
+	var targets_self := (target_type == 0)
+	
+	# --- 1. SYSTEM ROUTING & EARLY GUARD CLAUSE ---
+	var target_side_data: Dictionary = side_data
+	var target_role := role
+	if not targets_self:
+		target_role = "Defender" if is_attacker else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty(): 
+		return
+
+	# --- 2. DIVERSITY SCALING ANALYSIS ---
+	# Explicitly tracks the caster's ("your") unrouted unit diversity configuration
+	var unique_tier_count := count_unrouted_units_of_different_tier(side_data)
+	
+	if unique_tier_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Reroll scaling failed: Zero unrouted tiers found.", "x_icon"])
+		return
+		
+	# --- 3. REROLL QUANTITY & CAP CALCULATION ---
+	var reroll_count := unique_tier_count * multiplier
+	if max_cap > 0 and reroll_count > max_cap:
+		reroll_count = max_cap
+		
+	# --- 4. ENGINE TELEMETRY PASS ---
+	if on_event.is_valid():
+		var pool_label := "Offence"
+		match pool_type:
+			1: pool_label = "Defence"
+			2: pool_label = "Morale"
+			
+		on_event.call("ability_triggered", [card_id, " Diversity Scaling: Found %d unique unrouted command levels. Forcing %d %s pool reroll(s) for %s." % [unique_tier_count, reroll_count, pool_label, target_role], "dice_icon"])
+
+	# --- 5. EXECUTE REROLL PIPELINE HANDOFF ---
+	_reroll_dice_in_pool(target_side_data, target_role, reroll_count, pool_type, card_id, on_event)
+
 #endregion
 
 
@@ -2514,7 +2560,7 @@ static func _execute_gain_token_per_specific_unrouted_units(fx: Array, token_poo
 		on_event.call("tokens_updated", [target_role, token_pools[target_base_idx], token_pools[target_base_idx + 1]])
 
 
-static func _execute_gain_token_per_different_tier_unit(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_gain_token_per_different_unrouted_tier_units(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = fx[1]
 	var multiplier: int = int(fx[2]) if int(fx[2]) > 0 else 1
 	var pool_type: int = int(fx[3])
@@ -2557,7 +2603,7 @@ static func _execute_gain_token_per_different_tier_unit(fx: Array, token_pools: 
 
 	# --- 5. ENGINE TELEMETRY PASS ---
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [card_id, " Diversity Scaling: Found %d unique unrouted command levels. Gained +%d %s Token(s) for %s." % [unique_tier_count, tokens_to_gain, label, target_role], "token_icon"])
+		on_event.call("ability_triggered", [card_id, " %d unique unrouted command levels. Gained +%d %s Token(s) for %s." % [unique_tier_count, tokens_to_gain, label, target_role], "token_icon"])
 		
 		# Broadcast master state update to sync visual UI counters
 		var target_base_idx := 0 if target_role == "Attacker" else 2
@@ -3661,7 +3707,7 @@ static func _execute_opponent_loses_tokens_per_specific_unit_pair(fx: Array, tok
 
 
 # IG Armoured Spearhead general ability
-static func _execute_armoured_spearhead_general_ability_ground(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_armoured_spearhead_general_ability_ground(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	if not is_ground_combat(side_data):
 		return
 		
@@ -3718,7 +3764,7 @@ static func _execute_armoured_spearhead_general_ability_ground(fx: Array, _token
 		else:
 			break
 
-static func _execute_armoured_spearhead_general_ability_void(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_armoured_spearhead_general_ability_void(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	if is_ground_combat(side_data):
 		return
 	

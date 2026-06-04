@@ -78,7 +78,9 @@ enum CardID {
 	IG_MECHANISED_COMBAT_GROUP   = 5009,
 	IG_WYVERN_SUPPRESSION_FIRE   = 5010,
 	IG_ARMOURED_SPEARHEAD        = 5011,
-	
+	IG_COMBINED_ARMS             = 5012,
+	IG_HAMMER_OF_THE_EMPEROR     = 5013,
+	IG_TITAN_SUPPORT             = 5014,
 	
 	
 	
@@ -2737,6 +2739,144 @@ static func get_database() -> Dictionary:
 	fx_2.effect_type = CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_VOID
 	fx_2.target_type = CardData.TargetType.SELF
 	card.general_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5012: Combined Arms ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_COMBINED_ARMS
+	card.card_name = "Combined Arms"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 1
+
+	# --- GENERAL ABILITY: EFFECT 1 (Theater-conditional diversity scaling) ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.IS_GROUND_COMBAT
+
+	# 🌍 IF TRUE (Ground Combat): Choose between 1 Offence or 1 Defence token per unique unrouted tier
+	gate_1 = CardEffect.new()
+	gate_1.effect_type = CardData.EffectType.CHOICE
+
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 1
+	opt_1_a.pool_type = CardData.CombatTokenType.OFFENSE
+
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 1
+	opt_1_b.pool_type = CardData.CombatTokenType.DEFENSE
+
+	gate_1.choices.append(opt_1_a)
+	gate_1.choices.append(opt_1_b)
+	fx_1.choices.append(gate_1)
+
+	# 🌌 IF FALSE / ELSE (Void Combat): Choose between 2 Offence or 2 Defence tokens per unique unrouted tier
+	fork_1 = CardEffect.new()
+	fork_1.effect_type = CardData.EffectType.CHOICE
+
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 2
+	opt_u_a.pool_type = CardData.CombatTokenType.OFFENSE
+
+	opt_u_b = CardEffect.new()
+	opt_u_b.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_u_b.target_type = CardData.TargetType.SELF
+	opt_u_b.value = 2
+	opt_u_b.pool_type = CardData.CombatTokenType.DEFENSE
+
+	fork_1.choices.append(opt_u_a)
+	fork_1.choices.append(opt_u_b)
+	fx_1.else_choices.append(fork_1)
+
+	card.general_ability.append(fx_1)
+
+	# --- GENERAL ABILITY: EFFECT 2 (Gain Dice) ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.GAIN_DICE
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 1
+	card.general_ability.append(fx_2)
+
+	# --- GENERAL ABILITY: EFFECT 3 (Rally) ---
+	fx_3 = CardEffect.new()
+	fx_3.effect_type = CardData.EffectType.RALLY
+	fx_3.target_type = CardData.TargetType.SELF
+	card.general_ability.append(fx_3)
+
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5013: Hammer of the Emperor ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_HAMMER_OF_THE_EMPEROR
+	card.card_name = "Hammer of the Emperor"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 3
+	card.required_unit_types = [CardData.UnitType.WARHOUND_TITANS, CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS]
+
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.pool_type = CardData.DicePoolType.DEFENSE
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.IS_GROUND_COMBAT
+
+	# 🌍 IF TRUE (Ground Combat): Gain 2 Offence tokens per unique unrouted tier (capped at 6)
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 2
+	opt_u_a.pool_type = CardData.CombatTokenType.OFFENSE
+	opt_u_a.max_value = 6
+
+	# 🌌 IF FALSE / ELSE (Void Combat): Gain 3 Offence tokens per unique unrouted tier
+	opt_u_b = CardEffect.new()
+	opt_u_b.effect_type = CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	opt_u_b.target_type = CardData.TargetType.SELF
+	opt_u_b.value = 3
+	opt_u_b.pool_type = CardData.CombatTokenType.OFFENSE
+
+	fx_u_1.choices.append(opt_u_a)
+	fx_u_1.else_choices.append(opt_u_b)
+	card.unit_ability.append(fx_u_1)
+
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5014: Titan Support ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_TITAN_SUPPORT
+	card.card_name = "Titan Support"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 1
+	card.defence_icons = 2
+	card.morale_icons = 2
+	card.required_unit_types = [CardData.UnitType.WARHOUND_TITANS, CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS]
+
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.REROLL_PER_DIFFERENT_TIER_UNROUTED_UNITS
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.value = 1
+	fx_1.pool_type = CardData.DicePoolType.OFFENSE
+	card.general_ability.append(fx_1)
 	
 	db[card.card_id] = card
 	

@@ -235,10 +235,20 @@ func engine_callback(event_type: String, data: Array) -> void:
 				current_panel.append_console_log(msg)
 		
 		"dice_lost":
-			print("🎲 -> %s lost dice: -%d ⚔️ | -%d 🛡️ | -%d 🎖️" % [data[0], data[1], data[2], data[3]])
+			var controller = context.get("controller_ref")
+			var card_name := "Card #" + str(data[0]) 
+
+			if controller:
+				var fetched_name = controller.get_card_metadata(data[0], "card_name")
+				if fetched_name != null and str(fetched_name) != "":
+					card_name = str(fetched_name)
+
+			# Print log formatting update
+			print("🎲 -> [%s] forced %s to lose dice: -%d ⚔️ | -%d 🛡️ | -%d 🎖️" % [card_name, data[1], data[2], data[3], data[4]])
 			
+			# Console UI formatting update
 			if current_panel:
-				var msg := "%s -%d %s -%d %s -%d %s" % [IMG_DICE, data[1], IMG_SWORD, data[2], IMG_SHIELD, data[3], IMG_MEDAL]
+				var msg := "[%s]: %s lost dice \n%s -%d %s -%d %s -%d %s" % [card_name, data[1], IMG_DICE, data[2], IMG_SWORD, data[3], IMG_SHIELD, data[4], IMG_MEDAL]
 				current_panel.append_console_log(msg)
 		
 		"dice_converted":
