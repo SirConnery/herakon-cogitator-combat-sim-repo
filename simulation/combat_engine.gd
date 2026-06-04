@@ -1095,17 +1095,18 @@ static func is_damage_immunity_active(state_data: Dictionary) -> bool:
 		
 	return false
 
-static func has_tier_0_units(side_data: Dictionary) -> bool:
+static func has_specific_tier_units(side_data: Dictionary, tier_value: int) -> bool:
 	var squads = side_data.get("squads", [])
 	if squads is Array:
 		for squad in squads:
-			if squad is Dictionary and int(squad.get("tier", -1)) == 0:
+			if squad is Dictionary and int(squad.get("tier", -1)) == tier_value:
 				var alive_figs = squad.get("alive_figures", [])
 				if alive_figs is Array:
 					for hp in alive_figs:
 						if int(hp) > 0:
-							return true #  SHORT-CIRCUIT: Found an alive figure, stop checking!
+							return true
 	return false
+
 
 static func queue_delayed_effect_until_start_of_damage_step(state: Dictionary, fx: Array, token_pools: Array, side_data: Dictionary, role_label: String, active_card_id: int, has_valid_units: bool, on_event: Callable) -> void:
 	if not state.has("delayed_effects_start_of_damage_step"):
@@ -1418,7 +1419,7 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 	if actual_convert_count <= 0:
 		if on_event.is_valid():
 			var text_labels := {1: "Offense", 2: "Defense", 3: "Morale"}
-			on_event.call("ability_triggered", [card_id, "Conversion skipped: 0 %s dice available on %s's side." % [text_labels[source_pool_type], target_role], "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, "Conversion skipped: 0 %s dice available on %s's side." % [text_labels[source_pool_type], target_role], "skip_icon"])
 		return
 
 	# --- EXCLUSION FILTER ---
@@ -1518,7 +1519,7 @@ static func _reroll_dice_in_pool(target_side_data: Dictionary, target_role: Stri
 			if is_all_flush and on_event.is_valid():
 				on_event.call("ability_triggered", [
 					card_id, 
-					"Reroll skipped: %s has 0 %s dice to clear." % [target_role, pool_label,], "fast_forward_icon"])
+					"Reroll skipped: %s has 0 %s dice to clear." % [target_role, pool_label,], "skip_icon"])
 			return
 
 	# --- 2. TRANSACTIONAL ATOMIC UPDATE PHASE ---
@@ -1730,6 +1731,8 @@ static var EFFECT_RESOLVERS = {
 	
 	# IG
 	CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR: _execute_opponent_loses_tokens_per_specific_unit_pair,
+	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_GROUND: _execute_armoured_spearhead_general_ability_ground,
+	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_VOID: _execute_armoured_spearhead_general_ability_void,
 }
 
 #endregion
@@ -1932,7 +1935,7 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = not _has_any_unrouted_units(opp_side_data)
 		
 		CardData.ConditionType.HAS_TIER_0_UNITS:
-			condition_passed = has_tier_0_units(side_data)
+			condition_passed = has_specific_tier_units(side_data, 0)
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -2311,7 +2314,7 @@ static func _execute_gain_token_per_specific_dice(fx: Array, token_pools: Array,
 			on_event.call("ability_triggered", [
 				card_id, 
 				" Scaling skipped: 0 %s dice in %s's pool." % [source_label, target_role], 
-				"fast_forward_icon"
+				"skip_icon"
 			])
 		return
 		
@@ -2391,7 +2394,7 @@ static func _execute_spend_specific_dice_to_gain_tokens(fx: Array, token_pools: 
 	if spend_amount <= 0:
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [
-				card_id, " Conversion skipped: 0 %s dice available to trade." % stat_label, "fast_forward_icon"])
+				card_id, " Conversion skipped: 0 %s dice available to trade." % stat_label, "skip_icon"])
 		return
 
 	if not _spend_die_to_continue(side_data, source_stat, spend_amount, role, on_event):
@@ -2572,7 +2575,7 @@ static func _execute_rally(fx: Array, _token_pools: Array, side_data: Dictionary
 		
 	if not _has_any_routed_units(side_data):
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Rally skipped: All units already standing.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Rally skipped: All units already standing.", "skip_icon"])
 		return
 
 	var val: int = fx[2]
@@ -2605,7 +2608,7 @@ static func _execute_rally_all_friendly_units(_fx: Array, _token_pools: Array, s
 	# 1. Early escape bottleneck if the entire army frontline is already steady
 	if not _has_any_routed_units(side_data):
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Rally skipped: All squads are already steady.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Rally skipped: All squads are already steady.", "skip_icon"])
 		return
 
 	var squads: Array = side_data["squads"]
@@ -2673,7 +2676,7 @@ static func _execute_rout_lowest_tier(fx: Array, _token_pools: Array, side_data:
 	else:
 		if on_event.is_valid():
 			var side_label := "Opponent" if target_type == CardData.TargetType.OPPONENT else "Friendly side"
-			on_event.call("ability_triggered", [card_id, " Routing failed: %s has no unrouted units on the field." % side_label, "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Routing failed: %s has no unrouted units on the field." % side_label, "skip_icon"])
 
 
 static func _execute_rout_highest_tier(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -2704,7 +2707,7 @@ static func _execute_rout_highest_tier(_fx: Array, _token_pools: Array, side_dat
 			log_current_army_statuses(parent_state, on_event, "damage_step")
 	else:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Routing failed: Opponent has no unrouted units on the field.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Routing failed: Opponent has no unrouted units on the field.", "skip_icon"])
 
 
 static func _execute_rout_lowest_tier_or_spend_dice_unconditional(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -2881,7 +2884,7 @@ static func _execute_discard_best_faceup_card(fx: Array, _token_pools: Array, si
 	
 	if target_idx == -1:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Discard skipped: %s has no valid faceup combat cards to target." % target_role, "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Discard skipped: %s has no valid faceup combat cards to target." % target_role, "skip_icon"])
 		return
 
 	# Mutate and track
@@ -2933,7 +2936,7 @@ static func _execute_discard_random_card_from_hand(fx: Array, _token_pools: Arra
 		if discarded_id != -1:
 			on_event.call("ability_triggered", [discarded_id, "was discarded by an effect.", "cards_played_icon"])
 		else:
-			on_event.call("ability_triggered", [card_id, " Disruption failed: %s's hand is already empty." % target_role, "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Disruption failed: %s's hand is already empty." % target_role, "skip_icon"])
 
 #endregion
 
@@ -3002,7 +3005,7 @@ static func _execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side_da
 			var list_string := ", ".join(victim_names)
 			on_event.call("ability_triggered", [card_id, " Destroyed %s lowest-tier unit(s): [%s]" % [target_role, list_string], "skull_icon"])
 		elif target_mode == CardData.DestructionMode.ROUTED:
-			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "skip_icon"])
 
 
 static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -3066,7 +3069,7 @@ static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_d
 			var list_string := ", ".join(victim_names)
 			on_event.call("ability_triggered", [card_id, " Destroyed %s highest-tier unit(s): [%s]" % [target_role, list_string], "skull_icon"])
 		elif target_mode == CardData.DestructionMode.ROUTED:
-			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "skip_icon"])
 
 #endregion
 
@@ -3290,7 +3293,7 @@ static func _execute_convert_safe_dice_to_morale(_fx: Array, token_pools: Array,
 	# Strict round checking restriction (0 = Round 1, 1 = Round 2, 2 = Round 3)
 	if round_idx != 2:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Conversion skipped: Strategic reallocation is restricted to Round 3.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Conversion skipped: Strategic reallocation is restricted to Round 3.", "skip_icon"])
 		return
 
 	var is_attacker := (role == "Attacker")
@@ -3333,7 +3336,7 @@ static func _execute_convert_safe_dice_to_morale(_fx: Array, token_pools: Array,
 
 	if total_converted_yield <= 0:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Conversion skipped: No surplus dice available to safely swap.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Conversion skipped: No surplus dice available to safely swap.", "skip_icon"])
 		return
 
 	# 4. Mutate core dice state parameters inside the player's profile data
@@ -3365,7 +3368,7 @@ static func _execute_destroy_or_spend_dice_based_on_tier(_fx: Array, _token_pool
 	# 3. Handle complete field elimination safety sweep
 	if target_data.is_empty():
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Smasher Gargant: Opponent has no eligible figures left on the field.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Smasher Gargant: Opponent has no eligible figures left on the field.", "skip_icon"])
 		return
 		
 	var squad: Dictionary = target_data["squad"]
@@ -3565,7 +3568,7 @@ static func _execute_rout_all_command_level_0_units(fx: Array, _token_pools: Arr
 			log_current_army_statuses(parent_state, on_event, "damage_step")
 	else:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Routing skipped: No unrouted Command Level 0 units found on specified targets.", "fast_forward_icon"])
+			on_event.call("ability_triggered", [card_id, " Routing skipped: No unrouted Command Level 0 units found on specified targets.", "skip_icon"])
 
 ## Eldar Fire Dragon's Vengeance general ability
 static func _execute_prevent_opponent_gaining_defense_tokens_this_round(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -3657,6 +3660,119 @@ static func _execute_opponent_loses_tokens_per_specific_unit_pair(fx: Array, tok
 		on_event.call("tokens_updated", [opp_role, token_pools[opp_base_idx], token_pools[opp_base_idx + 1]])
 
 
-# IG Armoured Spearhead
+# IG Armoured Spearhead general ability
+static func _execute_armoured_spearhead_general_ability_ground(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if not is_ground_combat(side_data):
+		return
+		
+	if _count_living_units(side_data) <= 2:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, "ability skipped: Do not destroy units if less than 3 overall units.", "skip_icon"])
+		return
+
+	# Resolve opponent identity properties
+	var is_attacker := (role == "Attacker")
+	var opp_role := "Defender" if is_attacker else "Attacker"
+	var opp_side_data: Dictionary = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+
+	# --- DESTRUCTION LOOP (UP TO 2 TARGETS) ---
+	var destroyed_count := 0
+	var max_targets := 2
+
+	while destroyed_count < max_targets:
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		
+		# Lean 2-Pass Sweep: 1st checks Routed Guardsmen, 2nd checks Unrouted Guardsmen
+		for pass_idx in range(2):
+			if not target_squad.is_empty(): 
+				break
+				
+			for squad in side_data.get("squads", []):
+				if int(squad.get("unit_type", -1)) == CardData.UnitType.GUARDSMEN:
+					for i in range(squad["alive_figures"].size()):
+						if squad["alive_figures"][i] > 0:
+							var routed: bool = squad["figures_routed"][i]
+							
+							if pass_idx == 0 and not routed: continue 
+							if pass_idx == 1 and routed: continue     
+							
+							target_squad = squad
+							target_fig_idx = i
+							break
+					if not target_squad.is_empty(): 
+						break
+						
+		# Execute action steps if a valid Guardsman target was successfully isolated
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			if on_event.is_valid():
+				on_event.call("ability_triggered", [card_id, "Sacrificed units", "img_axe"])
+
+			_destroy_figure(target_squad, target_fig_idx, role, on_event)
+			destroyed_count += 1
+			var dice_to_lose := 2
+			
+			# Strip random dice from opponent pool
+			if not opp_side_data.is_empty():
+				_remove_dice_from_pool(opp_side_data, opp_role, dice_to_lose, 0, card_id, side_data, on_event)
+		else:
+			break
+
+static func _execute_armoured_spearhead_general_ability_void(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if is_ground_combat(side_data):
+		return
+	
+	if _count_living_units(side_data) <= 1:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, "ability skipped: Do not destroy units if less than 2 overall units.", "skip_icon"])
+		return
+
+	# Resolve opponent identity properties
+	var is_attacker := (role == "Attacker")
+	var opp_role := "Defender" if is_attacker else "Attacker"
+	var opp_side_data: Dictionary = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+
+	# --- DESTRUCTION LOOP (MAX 1 TARGET) ---
+	var destroyed_count := 0
+	var max_targets := 1
+
+	while destroyed_count < max_targets:
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		
+		# Lean 2-Pass Sweep: 1st checks Routed Cruisers, 2nd checks Unrouted Cruisers
+		for pass_idx in range(2):
+			if not target_squad.is_empty(): 
+				break
+				
+			for squad in side_data.get("squads", []):
+				if int(squad.get("unit_type", -1)) == CardData.UnitType.LUNAR_CLASS_CRUISERS:
+					for i in range(squad["alive_figures"].size()):
+						if squad["alive_figures"][i] > 0:
+							var routed: bool = squad["figures_routed"][i]
+							
+							if pass_idx == 0 and not routed: continue 
+							if pass_idx == 1 and routed: continue     
+							
+							target_squad = squad
+							target_fig_idx = i
+							break
+					if not target_squad.is_empty(): 
+						break
+						
+		# Execute action steps if a valid Cruiser target was successfully isolated
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			if on_event.is_valid():
+				on_event.call("ability_triggered", [card_id, "Sacrificed units", "img_axe"])
+
+			_destroy_figure(target_squad, target_fig_idx, role, on_event)
+			destroyed_count += 1
+			var dice_to_lose := 3
+			
+			# Strip random dice from opponent pool
+			if not opp_side_data.is_empty():
+				_remove_dice_from_pool(opp_side_data, opp_role, dice_to_lose, 0, card_id, side_data, on_event)
+		else:
+			break
 
 #endregion

@@ -10,7 +10,6 @@ const CROSSED_SWORDS = preload("uid://bdhga5ctungo4")
 const CRYSTAL_BALL = preload("uid://i1kke1ijr24r")
 const DISCARD_HARVEST = preload("uid://cdc5bhhw22cmp")
 const FALLBACK_CONDITION = preload("uid://olgrn53fh3uc")
-const FAST_FORWARD = preload("uid://dyk4ksxen13eo")
 const FLOWER_PLAYING_CARDS = preload("uid://fsarkovhf8ll")
 const GAME_DICE = preload("uid://b51b7ogv3v08x")
 const GLOBAL_EFFECT = preload("uid://b4o6suck4tg0e")
@@ -23,6 +22,7 @@ const RALLY = preload("uid://io1te3a6p5pw")
 const SAVED_FROM_DESTRUCTION = preload("uid://gnlrlamg1kuo")
 const SCAN = preload("uid://cqcwgny2oqivw")
 const SHIELD = preload("uid://bnr4nvio4fy5f")
+const SKIP = preload("uid://dyk4ksxen13eo")
 const SKULL = preload("uid://bbthodxg0r8d2")
 const TAX = preload("uid://t0mh2p7pfps0")
 const TOKEN = preload("uid://dpl2tnt44r511")
@@ -42,7 +42,6 @@ const ZAP = preload("uid://desyroq2a3rp4")
 @onready var IMG_DISCARD: String = "[img=18]" + CARD_INDEX.get_path() + "[/img]"
 @onready var IMG_DISCARD_HARVEST: String = "[img=18]" + DISCARD_HARVEST.get_path() + "[/img]"
 @onready var IMG_FALLBACK_CONDITION: String = "[img=18]" + FALLBACK_CONDITION.get_path() + "[/img]"
-@onready var IMG_FAST_FORWARD: String = "[img=18]" + FAST_FORWARD.get_path() + "[/img]"
 @onready var IMG_FLAG: String = "[img=18]" + CHECKERED_FLAG.get_path() + "[/img]"
 @onready var IMG_GLOBAL_EFFECT: String = "[img=18]" + GLOBAL_EFFECT.get_path() + "[/img]"
 @onready var IMG_GUARD: String = "[img=18]" + GUARD.get_path() + "[/img]"
@@ -55,6 +54,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 @onready var IMG_SAVED_FROM_DESTRUCTION: String = "[img=18]" + SAVED_FROM_DESTRUCTION.get_path() + "[/img]"
 @onready var IMG_SCAN: String = "[img=18]" + SCAN.get_path() + "[/img]"
 @onready var IMG_SHIELD: String = "[img=18]" + SHIELD.get_path() + "[/img]"
+@onready var IMG_SKIP: String = "[img=18]" + SKIP.get_path() + "[/img]"
 @onready var IMG_SKULL: String = "[img=18]" + SKULL.get_path() + "[/img]"
 @onready var IMG_SWORD: String = "[img=18]" + CROSSED_SWORDS.get_path() + "[/img]"
 @onready var IMG_TAX: String = "[img=18]" + TAX.get_path() + "[/img]"
@@ -75,7 +75,6 @@ const ZAP = preload("uid://desyroq2a3rp4")
 	"discard_harvest_icon": IMG_DISCARD_HARVEST,
 	"discard_icon": IMG_DISCARD,
 	"fallback_condition_icon": IMG_FALLBACK_CONDITION,
-	"fast_forward_icon": IMG_FAST_FORWARD,
 	"flag_icon": IMG_FLAG,
 	"global_effect_icon": IMG_GLOBAL_EFFECT,
 	"guard_icon": IMG_GUARD,
@@ -88,6 +87,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 	"saved_from_destruction_icon": IMG_SAVED_FROM_DESTRUCTION,
 	"scan_icon": IMG_SCAN,
 	"shield_icon": IMG_SHIELD,
+	"skip_icon": IMG_SKIP,
 	"skull_icon": IMG_SKULL,
 	"sword_icon": IMG_SWORD,
 	"tax_icon": IMG_TAX,

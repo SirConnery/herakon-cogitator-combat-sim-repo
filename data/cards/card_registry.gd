@@ -77,6 +77,7 @@ enum CardID {
 	IG_BULLGRYN_BULWARK          = 5008,
 	IG_MECHANISED_COMBAT_GROUP   = 5009,
 	IG_WYVERN_SUPPRESSION_FIRE   = 5010,
+	IG_ARMOURED_SPEARHEAD        = 5011,
 	
 	
 	
@@ -2708,6 +2709,34 @@ static func get_database() -> Dictionary:
 	
 	fx_u_1.choices = [node]
 	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 5011: Armoured Spearhead ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.IG_ARMOURED_SPEARHEAD
+	card.card_name = "Armoured Spearhead"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 3
+	card.required_unit_types = [
+		CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, 
+		CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS
+	]
+	
+	# --- GENERAL ABILITY ---
+	# Ground Track: Internal func guard clause skips if not a ground theater
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_GROUND
+	fx_1.target_type = CardData.TargetType.SELF
+	card.general_ability.append(fx_1)
+	
+	# Void Track: Internal func guard clause skips if not a void theater
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_VOID
+	fx_2.target_type = CardData.TargetType.SELF
+	card.general_ability.append(fx_2)
 	
 	db[card.card_id] = card
 	
