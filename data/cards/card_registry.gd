@@ -2877,7 +2877,14 @@ static func get_database() -> Dictionary:
 	fx_1.value = 1
 	fx_1.pool_type = CardData.DicePoolType.OFFENSE
 	card.general_ability.append(fx_1)
-	
+
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.PREVENT_ROUTING_THIS_ROUND
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2 # Sets the structural max_tier threshold to Tier 2 and below
+	card.unit_ability.append(fx_u_1)
+
 	db[card.card_id] = card
 	
 	return db

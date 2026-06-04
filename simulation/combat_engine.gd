@@ -111,8 +111,9 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		def["extra_icons"] = [0, 0, 0]
 		
 		#region Special ability round variables
-		atk["cannot_route"] = false
-		def["cannot_route"] = false
+		# -1 means inactive sentinel. Bypasses routing limits unless explicitly set.
+		atk["cannot_rout_max_tier"] = -1
+		def["cannot_rout_max_tier"] = -1
 		
 		atk["cannot_gain_defense_tokens"] = false
 		def["cannot_gain_defense_tokens"] = false
@@ -286,7 +287,7 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 	var side_name: String = player_state["name"]
 	var newly_routed_units: Array[Dictionary] = []
 	
-	#  THE IMMUNITY INTERCEPT: Check player state or parent state for the global immunity flag
+	# THE IMMUNITY INTERCEPT: Check player state or parent state for the global immunity flag
 	if is_damage_immunity_active(player_state):
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [
@@ -296,8 +297,8 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 			])
 		return newly_routed_units # Exit immediately with 0 units routed or damaged
 
-	# Fetch the round-scoped status flag directly from the state container
-	var routing_prevented: bool = player_state.get("cannot_route", false)
+	# Fetch the tier-scoped routing protection threshold (-1 means inactive sentinel)
+	var max_protected_tier: int = player_state.get("cannot_rout_max_tier", -1)
 	
 	while total_damage > 0:
 		var has_unrouted_units: bool = false
@@ -328,7 +329,11 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 				if on_event.is_valid():
 					on_event.call("damage_absorbed", [side_name, target_squad["name"], total_damage, true])
 			else:
-				if routing_prevented:
+				# Pull from the exact structural tier key, defaulting high if missing
+				var target_tier: int = target_squad.get("tier", 99)
+				var target_routing_prevented := max_protected_tier != -1 and target_tier <= max_protected_tier
+				
+				if target_routing_prevented:
 					if on_event.is_valid():
 						on_event.call("ability_triggered", [hostile_card_id, " Show No Fear active! %s absorbs %d damage without routing." % [target_squad["name"], total_damage], "shield_icon"])
 				else:
@@ -353,8 +358,12 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 		var final_was_routed: bool = final_squad["figures_routed"][final_idx]
 		var hp_to_kill: int = final_squad["alive_figures"][final_idx]
 		
+		# Pull from the exact structural tier key, defaulting high if missing
+		var final_tier: int = final_squad.get("tier", 99)
+		var final_routing_prevented := max_protected_tier != -1 and final_tier <= max_protected_tier
+		
 		# Protect passive threshold tracking lookups from registering false routes under active protection
-		if not final_was_routed and not routing_prevented:
+		if not final_was_routed and not final_routing_prevented:
 			newly_routed_units.append({"squad": final_squad, "index": final_idx})
 
 		if hp_to_kill > total_damage and is_routing_lethal and not final_was_routed:
@@ -3291,6 +3300,9 @@ static func _execute_delay_until_damage_step(fx: Array, token_pools: Array, side
 # SM Show No Fear general ability
 static func _execute_prevent_routing_this_round(fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = int(fx[1])
+	# Check for strictly greater than 0, since a default unassigned engine value is 0
+	var max_tier: int = int(fx[2]) if fx.size() > 2 and int(fx[2]) > 0 else 99
+	var is_restricted := (max_tier < 99)
 	
 	# Dynamically branch behavior based on the card's target designator definition
 	if target_type == CardData.TargetType.BOTH: # Affects both sides globally
@@ -3299,15 +3311,17 @@ static func _execute_prevent_routing_this_round(fx: Array, _token_pools: Array, 
 			# Loop through the match state to catch both Attacker and Defender sub-states
 			for side_key in parent_state.keys():
 				if parent_state[side_key] is Dictionary:
-					parent_state[side_key]["cannot_route"] = true
+					parent_state[side_key]["cannot_rout_max_tier"] = max_tier
 					
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Global Status: A battlefield-wide effect prevents ANY unit from routing this round!", "global_effect_icon"])
+			var msg := " Global Status: Iron discipline prevents units of Tier %d or lower from routing globally!" % max_tier if is_restricted else " Global Status: A battlefield-wide effect prevents ANY unit from routing this round!"
+			on_event.call("ability_triggered", [card_id, msg, "global_effect_icon"])
 			
 	else: # Default behavior: CardData.TargetType.SELF / FRIENDLY
-		side_data["cannot_route"] = true
+		side_data["cannot_rout_max_tier"] = max_tier
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Status Activated: Friendly units cannot be routed this round.", "shield_icon"])
+			var msg := " Status Activated: Friendly units of Tier %d or lower cannot be routed this round." % max_tier if is_restricted else " Status Activated: Friendly units cannot be routed this round."
+			on_event.call("ability_triggered", [card_id, msg, "shield_icon"])
 
 
 ## Unit Ability: Schedules an additional complete assess damage step to resolve this round.
@@ -3820,5 +3834,6 @@ static func _execute_armoured_spearhead_general_ability_void(_fx: Array, _token_
 				_remove_dice_from_pool(opp_side_data, opp_role, dice_to_lose, 0, card_id, side_data, on_event)
 		else:
 			break
+
 
 #endregion
