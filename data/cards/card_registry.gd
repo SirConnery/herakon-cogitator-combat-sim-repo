@@ -82,6 +82,16 @@ enum CardID {
 	IG_HAMMER_OF_THE_EMPEROR     = 5013,
 	IG_TITAN_SUPPORT             = 5014,
 	
+	NECRON_ATTACK_SUBROUTINES    = 7001,
+	NECRON_WARRIOR_PHALANX       = 7002,
+	NECRON_FORETELLING_CRYPTEK   = 7003,
+	NECRON_FLAYED_ONES           = 7004,
+	NECRON_EVERLASTING_CONQUEST  = 7005,
+	NECRON_CANOPTEK_SWARM        = 7006,
+	NECRON_DESTROYERS            = 7007,
+	NECRON_LYCHGUARD             = 7008,
+	NECRON_OVERLORDS_WILL        = 7009,
+	
 	
 	
 	
@@ -469,7 +479,7 @@ static func get_database() -> Dictionary:
 	# --- UNIT ABILITY ---
 	fx_u_1 = CardEffect.new()
 	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
-	fx_u_1.condition_type = CardData.ConditionType.HAS_MORALE_DICE
+	fx_u_1.condition_type = CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_MORALE_DICE
 	
 	opt_1_a = CardEffect.new()
 	opt_1_a.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
@@ -2885,6 +2895,367 @@ static func get_database() -> Dictionary:
 	fx_u_1.value = 2 # Sets the structural max_tier threshold to Tier 2 and below
 	card.unit_ability.append(fx_u_1)
 
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7001: Attack Subroutines ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_ATTACK_SUBROUTINES
+	card.card_name = "Attack Subroutines"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 2
+	card.required_unit_types = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.DicePoolType.MORALE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7002: Warrior Phalanx ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_WARRIOR_PHALANX
+	card.card_name = "Warrior Phalanx"
+	card.card_tier = CardData.CardTier.STARTER
+	card.defence_icons = 2
+	card.required_unit_types = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.DicePoolType.MORALE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7003: Foretelling Cryptek ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_FORETELLING_CRYPTEK
+	card.card_name = "Foretelling Cryptek"
+	card.card_tier = CardData.CardTier.STARTER
+	card.morale_icons = 1
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_MORALE_DICE
+	
+	# IF TRUE: Choice between Offence, Defence, or Morale die
+	gate_1 = CardEffect.new()
+	gate_1.effect_type = CardData.EffectType.CHOICE
+	
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 1
+	opt_1_a.pool_type = CardData.DicePoolType.OFFENSE
+	
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 1
+	opt_1_b.pool_type = CardData.DicePoolType.DEFENSE
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	node.target_type = CardData.TargetType.SELF
+	node.value = 1
+	node.pool_type = CardData.DicePoolType.MORALE
+	
+	gate_1.choices.append(opt_1_a)
+	gate_1.choices.append(opt_1_b)
+	gate_1.choices.append(node)
+	fx_1.choices.append(gate_1)
+	
+	# IF FALSE / ELSE: Gain 1 Morale die
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	branch_else.pool_type = CardData.DicePoolType.MORALE
+	fx_1.else_choices.append(branch_else)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.CONDITIONAL
+	fx_2.condition_type = CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_MORALE_DICE
+	
+	# IF TRUE: Lose 1 Morale Die AND Spawn 1 Reinforcement Token
+	fx_3 = CardEffect.new()
+	fx_3.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	fx_3.target_type = CardData.TargetType.SELF
+	fx_3.value = 1
+	fx_3.pool_type = CardData.DicePoolType.MORALE
+	
+	fx_4 = CardEffect.new()
+	fx_4.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	fx_4.target_type = CardData.TargetType.SELF
+	fx_4.value = 1
+	
+	fx_2.choices.append(fx_3)
+	fx_2.choices.append(fx_4)
+	card.general_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7004: Flayed Ones ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_FLAYED_ONES
+	card.card_name = "Flayed Ones"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 2
+	fx_1.pool_type = CardData.CombatTokenType.OFFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_MORALE_DICE
+	
+	# IF TRUE: Gain 1 Morale die self AND Opponent loses 1 Morale die
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	fx_u_2.target_type = CardData.TargetType.SELF
+	fx_u_2.value = 1
+	fx_u_2.pool_type = CardData.DicePoolType.MORALE
+	
+	fx_u_3 = CardEffect.new()
+	fx_u_3.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	fx_u_3.target_type = CardData.TargetType.OPPONENT
+	fx_u_3.value = 1
+	fx_u_3.pool_type = CardData.DicePoolType.MORALE
+	
+	fx_u_1.choices.append(fx_u_2)
+	fx_u_1.choices.append(fx_u_3)
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7005: Everlasting Conquest ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_EVERLASTING_CONQUEST
+	card.card_name = "Everlasting Conquest"
+	card.card_tier = CardData.CardTier.STARTER
+	card.required_unit_types = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	fx_1.pool_type = CardData.DicePoolType.MORALE
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.RALLY
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 1
+	card.general_ability.append(fx_2)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CHOICE
+	
+	# Choice A: Gain 1 Offence die per Morale die owned
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.GAIN_DICE_PER_SPECIFIC_DICE
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 1
+	opt_u_a.pool_type = CardData.DicePoolType.MORALE
+	opt_u_a.gain_dice_type = CardData.DicePoolType.OFFENSE
+	
+	# Choice B: Gain 1 Defence die per Morale die owned
+	opt_u_b = CardEffect.new()
+	opt_u_b.effect_type = CardData.EffectType.GAIN_DICE_PER_SPECIFIC_DICE
+	opt_u_b.target_type = CardData.TargetType.SELF
+	opt_u_b.value = 1
+	opt_u_b.pool_type = CardData.DicePoolType.MORALE
+	opt_u_b.gain_dice_type = CardData.DicePoolType.DEFENSE
+	
+	fx_u_1.choices.append(opt_u_a)
+	fx_u_1.choices.append(opt_u_b)
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7006: Canoptek Swarm ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_CANOPTEK_SWARM
+	card.card_name = "Canoptek Swarm"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 1
+	card.morale_icons = 1
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 1
+	card.general_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7007: Destroyers ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_DESTROYERS
+	card.card_name = "Destroyers"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 2
+	card.morale_icons = 1
+	card.required_unit_types = [CardData.UnitType.IMMORTALS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_MORALE_DICE
+	
+	# IF TRUE: Spend 1 Morale Die to gain 2 Offence Tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.pool_type = CardData.DicePoolType.MORALE
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	branch_true.value = 2
+	branch_true.max_spend = 1
+	fx_1.choices.append(branch_true)
+	
+	# IF FALSE / ELSE: Spend 1 Defence Die to gain 2 Offence Tokens
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.pool_type = CardData.DicePoolType.DEFENSE
+	branch_else.gain_token_type = CardData.CombatTokenType.OFFENSE
+	branch_else.value = 2
+	branch_else.max_spend = 1
+	fx_1.else_choices.append(branch_else)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_ROUTED_UNITS
+	
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 2
+	opt_u_a.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.choices.append(opt_u_a)
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7008: Lychguard ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_LYCHGUARD
+	card.card_name = "Lychguard"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.defence_icons = 2
+	card.morale_icons = 1
+	card.required_unit_types = [CardData.UnitType.IMMORTALS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_UNROUTED_UNITS
+	
+	# IF TRUE: Rout self lowest tier AND Rout opponent lowest tier
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.ROUT_LOWEST_TIER
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 1
+	
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.ROUT_LOWEST_TIER
+	opt_1_b.target_type = CardData.TargetType.OPPONENT
+	opt_1_b.value = 1
+	
+	fx_1.choices.append(opt_1_a)
+	fx_1.choices.append(opt_1_b)
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_ROUTED_UNITS
+	
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 2
+	opt_u_a.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_u_1.choices.append(opt_u_a)
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7009: Overlord's Will ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_OVERLORDS_WILL
+	card.card_name = "Overlord's Will"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.morale_icons = 3
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.RALLY
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.REROLL
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 2
+	card.general_ability.append(fx_2)
+	
 	db[card.card_id] = card
 	
 	return db

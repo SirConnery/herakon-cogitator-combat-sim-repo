@@ -9,7 +9,8 @@ enum FactionID {
 	CHAOS_SPACE_MARINES,
 	ORKS,
 	ELDAR,
-	IMPERIAL_GUARD
+	IMPERIAL_GUARD,
+	NECRONS,
 }
 
 static func get_database() -> Dictionary:
@@ -104,9 +105,9 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.IMPERIAL_GUARD] = {
 		"name": "Imperial Guard",
-		"debug_deck": [5014],
-		"upgrade_deck": [],
-		"starting_combat_deck": [5001],
+		"debug_deck": [],
+		"upgrade_deck": [5006,5007,5008,5009,5010,5011,5012,5013,5014],
+		"starting_combat_deck": [5001,5001,5002,5002,5003,5003,5004,5004,5005,5005],
 		"combat_deck": [],
 		"units": [
 			# Ground Units 
@@ -120,6 +121,26 @@ static func get_database() -> Dictionary:
 		]
 	}
 	
+	# =========================================================================
+	# --- NECRONS ---
+	# =========================================================================
+	db[FactionID.NECRONS] = {
+		"name": "Necrons",
+		"debug_deck": [7009],
+		"upgrade_deck": [],
+		"combat_deck": [7001],
+		"starting_combat_deck": [7001],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "combat_value": 2, "health_value": 3, "morale_value": 0},
+			{"unit_type": CardData.UnitType.IMMORTALS, "unit_name": "Immortals", "tier": 1, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 4, "morale_value": 1},
+			{"unit_type": CardData.UnitType.MONOLITHS, "unit_name": "Monoliths", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CTAN_SHARDS, "unit_name": "C'tan Shards", "tier": 3, "is_ship": false, "unit_count": 1, "combat_value": 3, "health_value": 6, "morale_value": 3},
+			# Ships
+			{"unit_type": CardData.UnitType.HARVEST_SHIPS, "unit_name": "Harvest Ships", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 3, "morale_value": 1},
+			{"unit_type": CardData.UnitType.CAIRN_TOMB_SHIPS, "unit_name": "Cairn Tomb Ships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 6, "morale_value": 4}
+		]
+	}
 	
 	return db
 
@@ -171,9 +192,9 @@ static func fake_db () -> Dictionary:
 	# =========================================================================
 	var _necrons = {
 		"name": "Necrons",
-		"debug_deck": [],
-		"upgrade_deck": [],
-		"combat_deck": [],
+		"debug_deck": [7001,],
+		"upgrade_deck": [7001],
+		"combat_deck": [7001],
 		"units": [
 			# Ground Units
 			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "combat_value": 2, "health_value": 3, "morale_value": 0},

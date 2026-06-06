@@ -1688,6 +1688,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.REROLL_ALL_SPECIFIC_DICE: _execute_reroll_all_specific_dice,
 	CardData.EffectType.REROLL_SPECIFIC_DICE_FOR_EACH_UNIT: _execute_reroll_specific_dice_for_each_unit,
 	CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS: _execute_spend_specific_dice_to_gain_tokens,
+	CardData.EffectType.GAIN_DICE_PER_SPECIFIC_DICE: _execute_gain_dice_per_specific_dice,
 	
 	CardData.EffectType.GAIN_DICE_PER_DIFFERENT_TIER_UNIT: _execute_gain_dice_per_different_tier_unit,
 	
@@ -1933,6 +1934,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = _has_any_unrouted_units(side_data)
 		CardData.ConditionType.HAS_NO_UNROUTED_UNITS:
 			condition_passed = not _has_any_unrouted_units(side_data)
+		CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_UNROUTED_UNITS:
+			condition_passed = _has_any_unrouted_units(side_data) and _has_any_unrouted_units(side_data)
 			
 		# --- OPPONENT UNIT STATUS CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_ROUTED_UNITS:
@@ -1973,6 +1976,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = has_routed_unit_of_specific_tier(opp_side_data, 0)
 		CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS_OR_ROUTED_TIER_1_UNITS:
 			condition_passed = has_routed_unit_of_specific_tier(opp_side_data, 0) or has_routed_unit_of_specific_tier(opp_side_data, 1)
+		CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_MORALE_DICE:
+			condition_passed = is_ground_combat(side_data) and _has_specific_dice(side_data, 3, 1)
 		
 		_:
 			condition_passed = true
@@ -2288,6 +2293,52 @@ static func _execute_reroll_per_different_unrouted_tier_units(fx: Array, _token_
 
 	# --- 5. EXECUTE REROLL PIPELINE HANDOFF ---
 	_reroll_dice_in_pool(target_side_data, target_role, reroll_count, pool_type, card_id, on_event)
+
+static func _execute_gain_dice_per_specific_dice(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var multiplier: int = fx[2] if fx[2] > 0 else 1
+	var source_pool_type: int = fx[3]
+	var max_cap: int = fx[11] if fx[11] > 0 else -1
+	var gain_pool_type: int = fx[13] if fx.size() > 13 else 0
+	
+	# --- 1. SYSTEM ROUTING & GUARD CLAUSE ---
+	var target_side_data := side_data
+	var target_role := role
+	if target_type != 0:
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty(): 
+		return
+
+	# --- 2. MAP POOL TYPE TO STAT ENUM ---
+	var stat_key: int = -1
+	match source_pool_type:
+		1: stat_key = Stat.OFFENCE
+		2: stat_key = Stat.DEFENCE
+		3: stat_key = Stat.MORALE
+
+	if stat_key == -1:
+		return
+
+	# --- 3. SPECIFIC DICE COUNT ANALYSIS ---
+	var current_dice_count: int = side_data.get(stat_key, 0)
+	
+	if current_dice_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero matching source dice found.", "x_icon"])
+		return
+		
+	# --- 4. PAYOUT & CAP CALCULATION ---
+	var dice_to_gain := current_dice_count * multiplier
+	if max_cap > 0 and dice_to_gain > max_cap:
+		dice_to_gain = max_cap
+
+	# --- 5. ENGINE TELEMETRY & HANDOFF ---
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Dice Scaling: Found %d source dice. Gaining %d dice." % [current_dice_count, dice_to_gain], "dice_icon"])
+
+	_add_dice_to_pool(target_side_data, target_role, dice_to_gain, gain_pool_type, card_id, side_data, on_event)
 
 #endregion
 

@@ -13,3 +13,4 @@ class_name CardEffect
 @export var gain_token_type: int = 0 # Defaults to crashing if unset
 var max_value := -1
 var gain_per_unit_type: Array = []
+@export var gain_dice_type: int = 0 

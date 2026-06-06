@@ -487,12 +487,11 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 		fx.condition_type,       # Index 7
 		fx.destruction_mode,     # Index 8
 		fx.gain_token_type,      # Index 9 
-		flattened_else_choices,   # Index 10
+		flattened_else_choices,  # Index 10
 		fx.max_value,            # Index 11
-		fx.gain_per_unit_type    # Index 12
+		fx.gain_per_unit_type,   # Index 12
+		fx.gain_dice_type        # Index 13
 	]
-
-#endregion
 
 
 #region Match State Helpers
