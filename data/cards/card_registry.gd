@@ -3263,7 +3263,7 @@ static func get_database() -> Dictionary:
 	
 
 	# ==========================================================================
-	# --- CARD 7010: Doomsday Phalanx ---
+	# --- CARD 7011: Doomsday Phalanx ---
 	# ==========================================================================
 	card = CardData.new()
 	card.card_id = CardID.NECRON_DOOMSDAY_PHALANX
