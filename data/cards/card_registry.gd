@@ -2205,7 +2205,7 @@ static func get_database() -> Dictionary:
 	# --- GENERAL ABILITY 2 ---
 	fx_2 = CardEffect.new()
 	fx_2.effect_type = CardData.EffectType.CONDITIONAL
-	fx_2.condition_type = CardData.ConditionType.HAS_UNROUTED_UNITS
+	fx_2.condition_type = CardData.ConditionType.HAS_UNROUTED_UNITS_AND_ROUTING_DESTRUCTION_IS_NOT_ACTIVE
 	
 	# Payload Step A: Rout 1 lowest-tier friendly unit
 	fx_3 = CardEffect.new()
@@ -3280,12 +3280,18 @@ static func get_database() -> Dictionary:
 	fx_1.pool_type = CardData.DicePoolType.DEFENSE
 	card.general_ability.append(fx_1)
 	
-	# --- UNIT ABILITY ---
+	# --- UNIT ABILITY (DELAYED) ---
 	fx_u_1 = CardEffect.new()
-	fx_u_1.effect_type = CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND
-	fx_u_1.target_type = CardData.TargetType.OPPONENT
-	fx_u_1.value = 1
-	fx_u_1.pool_type = CardData.DicePoolType.DEFENSE
+	fx_u_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_u_1.target_type = CardData.TargetType.SELF
+	
+	var node_u = CardEffect.new()
+	node_u.effect_type = CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND
+	node_u.target_type = CardData.TargetType.OPPONENT
+	node_u.value = 1
+	node_u.pool_type = CardData.DicePoolType.DEFENSE
+	
+	fx_u_1.choices = [node_u]
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
