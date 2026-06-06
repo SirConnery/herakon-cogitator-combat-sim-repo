@@ -100,6 +100,7 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 	for round_index in range(3):
 		state["current_round_index"] = round_index
 		state["extra_damage_steps_this_round"] = 0
+		state["all_units_damage_immune"] = false
 		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
@@ -1615,8 +1616,8 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 			var def: Dictionary = state[Side.DEFENDER]
 			
 			var sides_to_check = [
-				{"player": atk, "opponent": def, "routed_list": state.get("defender_newly_routed", []), "role": "Attacker", "opp_role": "Defender", "opp_stat_morale": Stat.MORALE},
-				{"player": def, "opponent": atk, "routed_list": state.get("attacker_newly_routed", []), "role": "Defender", "opp_role": "Attacker", "opp_stat_morale": Stat.MORALE}
+				{"player": atk, "opponent": def, "routed_list": state.get("defender_newly_routed", []), "role": "Attacker", "opp_role": "Defender"},
+				{"player": def, "opponent": atk, "routed_list": state.get("attacker_newly_routed", []), "role": "Defender", "opp_role": "Attacker"}
 			]
 			
 			for side in sides_to_check:
@@ -1631,17 +1632,32 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 					
 					var is_unit_fx: bool = (fx[4] == 1)
 					if is_unit_fx:
-						# FIXED: Read directly from our immutable play-time validation snapshot
 						var history: Array = side["player"].get("unit_abilities_unlocked", [false, false, false])
 						if not history[round_index]:
-							continue # Skipped if requirements weren't met at the start of the round
+							continue 
 					
 					if effect_type == CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND:
 						var newly_routed: Array = side["routed_list"]
 						var ransom_cost: int = int(fx[2])
+						var source_pool_type: int = fx[3]
 						
 						if newly_routed.is_empty():
 							continue
+						
+						var target_stat_key: int = -1
+						var pool_name := ""
+						match source_pool_type:
+							1:
+								target_stat_key = Stat.OFFENCE
+								pool_name = "Offence"
+							2:
+								target_stat_key = Stat.DEFENCE
+								pool_name = "Defence"
+							3:
+								target_stat_key = Stat.MORALE
+								pool_name = "Morale"
+						
+						if target_stat_key == -1: continue
 						
 						var master_header_logged := false
 							
@@ -1658,11 +1674,11 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 								
 							var opponent_side: Dictionary = side["opponent"]
 							
-							if opponent_side.get(side["opp_stat_morale"], 0) >= ransom_cost:
-								opponent_side[side["opp_stat_morale"]] -= ransom_cost
+							if opponent_side.get(target_stat_key, 0) >= ransom_cost:
+								opponent_side[target_stat_key] -= ransom_cost
 								
 								if on_event.is_valid():
-									on_event.call("ability_triggered", [active_card_id, " Opponent spends %d Morale die ransom! %s figure survives." % [ransom_cost, squad["name"]], "rally_icon"])
+									on_event.call("ability_triggered", [active_card_id, " Opponent spends %d %s die ransom! %s figure survives." % [ransom_cost, pool_name, squad["name"]], "rally_icon"])
 							else:
 								if on_event.is_valid():
 									on_event.call("ability_triggered", [active_card_id, " Ransom unpaid! Instant execution resolved on %s." % squad["name"], "axe_icon"])
@@ -1782,10 +1798,15 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 		var effect_type: int = fx[0]
 
 		if effect_type == CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND:
-			if not has_valid_units:
-				continue
+			var source_pool_type: int = fx[3]
+			var pool_name := ""
+			match source_pool_type:
+				1: pool_name = "Offence"
+				2: pool_name = "Defence"
+				3: pool_name = "Morale"
+			
 			if on_event.is_valid():
-				on_event.call("ability_triggered", [active_card_id, "Passive Threat Primed: Any units routed this round face destruction!", "warning_icon"])
+				on_event.call("ability_triggered", [active_card_id, "Passive Threat Primed: Any units routed this round face a %s die ransom or destruction!" % pool_name, "warning_icon"])
 
 		if not is_unit_fx and not general_phase_started:
 			general_phase_started = true
@@ -3270,7 +3291,15 @@ static func _is_routing_lethal(opp_card_id: int, card_db: Dictionary, my_state: 
 	for fx in effects_list:
 		if fx[0] == CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND:
 			var ransom_cost: int = fx[2]
-			if my_state.get(Stat.MORALE, 0) < ransom_cost:
+			var source_pool_type: int = fx[3]
+			
+			var target_stat_key: int = -1
+			match source_pool_type:
+				1: target_stat_key = Stat.OFFENCE
+				2: target_stat_key = Stat.DEFENCE
+				3: target_stat_key = Stat.MORALE
+				
+			if target_stat_key != -1 and my_state.get(target_stat_key, 0) < ransom_cost:
 				return true
 	return false
 

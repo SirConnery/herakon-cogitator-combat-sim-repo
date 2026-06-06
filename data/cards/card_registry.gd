@@ -91,6 +91,7 @@ enum CardID {
 	NECRON_DESTROYERS            = 7007,
 	NECRON_LYCHGUARD             = 7008,
 	NECRON_OVERLORDS_WILL        = 7009,
+	NECRON_DOOMSDAY_PHALANX      = 7011,
 	
 	
 	
@@ -188,6 +189,7 @@ static func get_database() -> Dictionary:
 	fx_u_1.effect_type = CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND
 	fx_u_1.target_type = CardData.TargetType.OPPONENT
 	fx_u_1.value = 1 
+	fx_u_1.pool_type = CardData.DicePoolType.MORALE
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
@@ -2216,6 +2218,7 @@ static func get_database() -> Dictionary:
 	fx_4 = CardEffect.new()
 	fx_4.effect_type = CardData.EffectType.ALL_UNITS_GAIN_DAMAGE_IMMUNITY_THIS_ROUND
 	fx_4.target_type = CardData.TargetType.SELF
+	fx_4.value = 1
 	fx_2.choices.append(fx_4)
 	
 	card.general_ability.append(fx_2)
@@ -3255,6 +3258,35 @@ static func get_database() -> Dictionary:
 	fx_2.target_type = CardData.TargetType.SELF
 	fx_2.value = 2
 	card.general_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+
+	# ==========================================================================
+	# --- CARD 7010: Doomsday Phalanx ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_DOOMSDAY_PHALANX
+	card.card_name = "Doomsday Phalanx"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 3
+	card.required_unit_types = [CardData.UnitType.MONOLITHS, CardData.UnitType.CAIRN_TOMB_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.value = 1
+	fx_1.pool_type = CardData.DicePoolType.DEFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.DicePoolType.DEFENSE
+	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
 	
