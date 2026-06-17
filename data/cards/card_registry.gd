@@ -92,6 +92,9 @@ enum CardID {
 	NECRON_LYCHGUARD             = 7008,
 	NECRON_OVERLORDS_WILL        = 7009,
 	NECRON_DOOMSDAY_PHALANX      = 7011,
+	NECRON_TRIARCH_PRAETORIANS   = 7012,
+	NECRON_SHARD_OF_THE_DECEIVER = 7013,
+	NECRON_SHARD_OF_THE_NIGHTBRINGER = 7014,
 	
 	
 	
@@ -142,9 +145,9 @@ static func get_database() -> Dictionary:
 	var branch_else: CardEffect
 	
 	# --- UPGRADED GATED BRANCH PATHS (branch_u_) ---
-	#var branch_u_true: CardEffect
-	#var branch_u_false: CardEffect
-	#var branch_u_else: CardEffect
+	var branch_u_true: CardEffect
+	var branch_u_false: CardEffect
+	var branch_u_else: CardEffect
 	
 	# --- FORKED TIMING EFFECTS (fork_) ---
 	# Used for parallel execution paths or delayed triggers
@@ -3292,6 +3295,135 @@ static func get_database() -> Dictionary:
 	node_u.pool_type = CardData.DicePoolType.DEFENSE
 	
 	fx_u_1.choices = [node_u]
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7012: Triarch Praetorians ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_TRIARCH_PRAETORIANS
+	card.card_name = "Triarch Praetorians"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.morale_icons = 1
+	card.required_unit_types = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CHOICE
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.RALLY
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 1
+	
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 1
+	
+	fx_1.choices = [opt_1_a, opt_1_b]
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.REROLL_ANY_DICE_FOR_EACH_UNIT
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.gain_per_unit_type = [CardData.UnitType.NECRON_WARRIORS, CardData.UnitType.HARVEST_SHIPS]
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7013: Shard of the Deceiver ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_SHARD_OF_THE_DECEIVER
+	card.card_name = "Shard of the Deceiver"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.morale_icons = 2
+	card.required_unit_types = [CardData.UnitType.CTAN_SHARDS]
+	
+	# --- GENERAL ABILITY ---
+	# Play the top card of the combat deck instantly without triggering its internal mechanics
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.PLAY_TOP_CARD_OF_COMBAT_DECK_DO_NOT_RESOLVE_ABILITIES
+	fx_1.target_type = CardData.TargetType.SELF
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 7014: Shard of the Nightbringer ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_SHARD_OF_THE_NIGHTBRINGER
+	card.card_name = "Shard of the Nightbringer"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 2
+	card.defence_icons = 1
+	card.morale_icons = 0
+	card.required_unit_types = [CardData.UnitType.CTAN_SHARDS, CardData.UnitType.CAIRN_TOMB_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.OPPONENT_HAS_TIER_0_UNITS
+	
+	# IF TRUE: Now explicitly filters for Tier 0 targets via your specific destruction highway
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = 1
+	branch_true.specific_unit_tier = 0
+	
+	branch_false = CardEffect.new()
+	branch_false.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_false.target_type = CardData.TargetType.SELF
+	branch_false.value = 3
+	branch_false.pool_type = CardData.CombatTokenType.OFFENSE
+	
+	fx_1.choices = [branch_true]
+	fx_1.else_choices = [branch_false]
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	# Primary Gate: Check for Tier 1 units using the first upgraded sequential effect pointer
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.OPPONENT_HAS_TIER_1_UNITS
+	
+	# IF PRIMARY TRUE: Rout into the upgraded true branch pointer
+	branch_u_true = CardEffect.new()
+	branch_u_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST
+	branch_u_true.target_type = CardData.TargetType.OPPONENT
+	branch_u_true.value = 1
+	branch_u_true.specific_unit_tier = 1
+	
+	# IF PRIMARY FALSE: Rout to the second upgraded sequential effect pointer for the nested check
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_2.condition_type = CardData.ConditionType.OPPONENT_HAS_TIER_0_UNITS
+	
+	# IF SECONDARY TRUE: Rout into the upgraded false branch pointer to execute Tier 0 wipe
+	branch_u_false = CardEffect.new()
+	branch_u_false.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST
+	branch_u_false.target_type = CardData.TargetType.OPPONENT
+	branch_u_false.value = 1
+	branch_u_false.specific_unit_tier = 0
+	
+	# Stitch structural branch architecture allocations together
+	fx_u_2.choices = [branch_u_false]
+	
+	fx_u_1.choices = [branch_u_true]
+	fx_u_1.else_choices = [fx_u_2]
+	
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card

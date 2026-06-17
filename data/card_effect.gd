@@ -14,3 +14,4 @@ class_name CardEffect
 var max_value := -1
 var gain_per_unit_type: Array = []
 @export var gain_dice_type: int = 0 
+var specific_unit_tier := -1

@@ -126,7 +126,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
-		"debug_deck": [7011],
+		"debug_deck": [7014],
 		"upgrade_deck": [],
 		"combat_deck": [7001],
 		"starting_combat_deck": [7001],

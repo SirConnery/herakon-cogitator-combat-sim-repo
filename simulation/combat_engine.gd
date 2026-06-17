@@ -1698,6 +1698,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.CONVERT_DICE_TO_RANDOM_DIFFERENT_DICE: _execute_convert_dice_to_random_different_dice,
 	CardData.EffectType.REROLL: _execute_reroll,
 	CardData.EffectType.REROLL_ALL_SPECIFIC_DICE: _execute_reroll_all_specific_dice,
+	CardData.EffectType.REROLL_ANY_DICE_FOR_EACH_UNIT: _execute_reroll_any_dice_for_each_unit,
 	CardData.EffectType.REROLL_SPECIFIC_DICE_FOR_EACH_UNIT: _execute_reroll_specific_dice_for_each_unit,
 	CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS: _execute_spend_specific_dice_to_gain_tokens,
 	CardData.EffectType.GAIN_DICE_PER_SPECIFIC_DICE: _execute_gain_dice_per_specific_dice,
@@ -1725,6 +1726,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DISCARD_BEST_FACEUP_CARD: _execute_discard_best_faceup_card,
 	CardData.EffectType.DISCARD_STEAL_ICONS: _execute_discard_steal_icons,
 	CardData.EffectType.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES: _execute_play_random_card_do_not_resolve_abilities,
+	CardData.EffectType.PLAY_TOP_CARD_OF_COMBAT_DECK_DO_NOT_RESOLVE_ABILITIES: _execute_play_top_card_of_deck_do_not_resolve_abilities,
 	
 	CardData.EffectType.SPAWN_UNIT: _execute_spawn_unit,
 	CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN: _execute_spawn_reinforcement_token,
@@ -1732,6 +1734,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DESTROY_ON_ROUT_OR_SPEND: _execute_destroy_on_rout_or_spend,
 	CardData.EffectType.DESTROY_LOWEST_TIER: _execute_destroy_lowest_tier,
 	CardData.EffectType.DESTROY_HIGHEST_TIER: _execute_destroy_highest_tier,
+	CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST: _execute_destroy_specific_tier_prioritize_unrouted_first,
 	
 	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
 	
@@ -1959,6 +1962,10 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 		
 		CardData.ConditionType.HAS_TIER_0_UNITS:
 			condition_passed = has_specific_tier_units(side_data, 0)
+		CardData.ConditionType.OPPONENT_HAS_TIER_0_UNITS:
+			condition_passed = has_specific_tier_units(opp_side_data, 0)
+		CardData.ConditionType.OPPONENT_HAS_TIER_1_UNITS:
+			condition_passed = has_specific_tier_units(opp_side_data, 1)
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -2183,10 +2190,17 @@ static func _execute_reroll_all_specific_dice(fx: Array, _token_pools: Array, si
 
 	_reroll_dice_in_pool(target_side_data, target_role, -1, pool_type, card_id, on_event)
 
-static func _execute_reroll_specific_dice_for_each_unit(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_reroll_any_dice_for_each_unit(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = fx[1]      # fx[1] = target_type (0 = SELF, 1 = OPPONENT)
-	var target_unit_type: int = fx[2] # fx[2] = unit_type ID to scan and scale from
-	var pool_type: int = fx[3]        # fx[3] = pool_type (1 = Offence, 2 = Defence, 3 = Morale)
+	
+	# COMPILER SAFETY: Check index 5 first. If empty, check index 11 (common for unexported end variables)
+	var allowed_unit_types: Array = []
+	if fx.size() > 5 and fx[5] is Array:
+		allowed_unit_types = fx[5]
+	elif fx.size() > 11 and fx[11] is Array:
+		allowed_unit_types = fx[11]
+		
+	var single_unit_type: int = int(fx[2]) if fx.size() > 2 else 0
 	
 	var is_attacker := (role == "Attacker")
 	var targets_self := (target_type == 0)
@@ -2198,30 +2212,93 @@ static func _execute_reroll_specific_dice_for_each_unit(fx: Array, _token_pools:
 	if opponent_side.is_empty():
 		return
 
-	# Preserves the exact functional relationship of your original rule setup:
-	# - Targeting Opponent: Scans Caster units to Reroll Opponent dice.
-	# - Targeting Self: Scans Opponent units to Reroll Caster dice.
-	var scanned_side_data := caster_side if not targets_self else opponent_side
-	var reroll_side_data := opponent_side if not targets_self else caster_side
-	var reroll_role := ("Defender" if is_attacker else "Attacker") if not targets_self else role
+	# If it's a friendly effect targeting SELF, scan our OWN units (caster_side).
+	# If it's an offensive effect targeting OPPONENT, scan our OWN units to affect them.
+	var scanned_side_data := caster_side 
+	var reroll_side_data := caster_side if targets_self else opponent_side
+	var reroll_role := role if targets_self else ("Defender" if is_attacker else "Attacker")
 
 	# --- 1. UNIT SCALING ANALYSIS ---
 	var unit_count := 0
 	for squad in scanned_side_data.get("squads", []):
 		var squad_type: int = int(squad.get("unit_type", 0))
-		if squad_type == target_unit_type:
-			# Adheres to your 1-man-per-entry individual figure tracking design
+		
+		var is_match := false
+		if not allowed_unit_types.is_empty():
+			is_match = allowed_unit_types.has(squad_type)
+		else:
+			is_match = (squad_type == single_unit_type)
+			
+		if is_match:
 			for i in range(squad.get("alive_figures", []).size()):
 				if squad["alive_figures"][i] > 0 and not squad["figures_routed"][i]:
 					unit_count += 1
 					
 	if unit_count <= 0:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Disruptive Presence failed: No active scaling units found.", "x_icon"])
+			# Added diagnostic info directly to your event log to catch data delivery errors instantly
+			var debug_msg := " Reroll Any failed: 0 scaling units found. (Allowed Array Size: %d, Fallback ID Check: %d)" % [allowed_unit_types.size(), single_unit_type]
+			on_event.call("ability_triggered", [card_id, debug_msg, "x_icon"])
 		return
 
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [card_id, " Disruptive Presence: Scanned %d active scaling unit(s)." % unit_count, "scan_icon"])
+		on_event.call("ability_triggered", [card_id, " Reroll Any: Scanned %d active scaling unit(s)." % unit_count, "scan_icon"])
+
+	# --- 2. PIPED THROUGH CENTRAL HELPER ---
+	_reroll_dice_in_pool(reroll_side_data, reroll_role, unit_count, 0, card_id, on_event)
+
+static func _execute_reroll_specific_dice_for_each_unit(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]      # fx[1] = target_type (0 = SELF, 1 = OPPONENT)
+	var pool_type: int = fx[3]        # fx[3] = pool_type (1 = Offence, 2 = Defence, 3 = Morale)
+	
+	# COMPILER SAFETY: Check index 5 first. If empty, check index 11 (for unexported array fields like gain_per_unit_type)
+	var allowed_unit_types: Array = []
+	if fx.size() > 5 and fx[5] is Array:
+		allowed_unit_types = fx[5]
+	elif fx.size() > 11 and fx[11] is Array:
+		allowed_unit_types = fx[11]
+		
+	var single_unit_type: int = int(fx[2]) if fx.size() > 2 else 0
+	
+	var is_attacker := (role == "Attacker")
+	var targets_self := (target_type == 0)
+	
+	# --- SYSTEM ROUTING ---
+	var caster_side := side_data
+	var opponent_side: Dictionary = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+	
+	if opponent_side.is_empty():
+		return
+
+	# Consistent routing architecture: Scans caster side for scaling units, adjusts target dice pool based on target_type
+	var scanned_side_data := caster_side 
+	var reroll_side_data := caster_side if targets_self else opponent_side
+	var reroll_role := role if targets_self else ("Defender" if is_attacker else "Attacker")
+
+	# --- 1. UNIT SCALING ANALYSIS ---
+	var unit_count := 0
+	for squad in scanned_side_data.get("squads", []):
+		var squad_type: int = int(squad.get("unit_type", 0))
+		
+		var is_match := false
+		if not allowed_unit_types.is_empty():
+			is_match = allowed_unit_types.has(squad_type)
+		else:
+			is_match = (squad_type == single_unit_type)
+			
+		if is_match:
+			for i in range(squad.get("alive_figures", []).size()):
+				if squad["alive_figures"][i] > 0 and not squad["figures_routed"][i]:
+					unit_count += 1
+					
+	if unit_count <= 0:
+		if on_event.is_valid():
+			var debug_msg := " 0 scaling units found. (Allowed Array Size: %d, Fallback ID Check: %d)" % [allowed_unit_types.size(), single_unit_type]
+			on_event.call("ability_triggered", [card_id, debug_msg, "x_icon"])
+		return
+
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Scanned %d active scaling unit(s)." % unit_count, "scan_icon"])
 
 	# --- 2. PIPED THROUGH CENTRAL HELPER ---
 	_reroll_dice_in_pool(reroll_side_data, reroll_role, unit_count, pool_type, card_id, on_event)
@@ -2946,6 +3023,27 @@ static func _execute_play_random_card_do_not_resolve_abilities(_fx: Array, _toke
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [chosen_card_id, " Played from hand via ability. No abilities resolved for this card.", "cards_played_icon"])
 
+static func _execute_play_top_card_of_deck_do_not_resolve_abilities(_fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var parent_state: Dictionary = side_data.get("parent_state", {})
+	if parent_state.is_empty():
+		return
+		
+	var deck: Array = side_data.get("combat_deck", [])
+	if deck.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Play failed: Combat deck is completely dry.", "x_icon"])
+		return
+		
+	# --- 1. EXTRACT TOP CARD FROM DECK ---
+	var chosen_card_id: int = deck.pop_front()
+	
+	# --- 2. INJECT INTO PLAY AREA VIA HELPER ---
+	_add_card_to_play_area(side_data, chosen_card_id, -1)
+	
+	# --- 3. TELEMETRY LOG PASS ---
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [chosen_card_id, " Played from top of combat deck via ability. No abilities resolved for this card.", "cards_played_icon"])
+
 static func _execute_discard_worst_faceup_card(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var parent_state: Dictionary = side_data.get("parent_state", {})
 	if parent_state.is_empty():
@@ -3138,7 +3236,6 @@ static func _execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side_da
 		elif target_mode == CardData.DestructionMode.ROUTED:
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "skip_icon"])
 
-
 static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = fx[1]
 	var count_to_destroy: int = fx[2]
@@ -3201,6 +3298,78 @@ static func _execute_destroy_highest_tier(fx: Array, _token_pools: Array, side_d
 			on_event.call("ability_triggered", [card_id, " Destroyed %s highest-tier unit(s): [%s]" % [target_role, list_string], "skull_icon"])
 		elif target_mode == CardData.DestructionMode.ROUTED:
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "skip_icon"])
+
+
+static func _execute_destroy_specific_tier_prioritize_unrouted_first(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var count_to_destroy: int = fx[2]
+	var target_mode: int = fx[8] if fx.size() > 8 else CardData.DestructionMode.ANY
+	var target_tier_filter: int = fx[14] if fx.size() > 14 else -1
+
+	# --- 1. LEAN SYSTEM ROUTING ---
+	var target_side_data := side_data
+	var target_role := role
+	
+	if target_type != 0: # 0 = Self, anything else = Opponent
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty():
+		return
+
+	# --- 2. DESTRUCTION PROCESSING ---
+	var destroyed_count := 0
+	var victim_names: Array[String] = []
+
+	while destroyed_count < count_to_destroy:
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		
+		for squad in target_side_data["squads"]:
+			var squad_tier: int = squad.get("tier", 0)
+			
+			# Filter out right away if this squad doesn't match our exact target tier
+			if squad_tier != target_tier_filter:
+				continue
+				
+			for i in range(squad["alive_figures"].size()):
+				if squad["alive_figures"][i] <= 0:
+					continue
+					
+				# Tight filter screens: drop out early if status conditions mismatch
+				var is_routed: bool = squad["figures_routed"][i]
+				if target_mode == CardData.DestructionMode.ROUTED and not is_routed: continue
+				if target_mode == CardData.DestructionMode.UNROUTED and is_routed: continue
+				
+				# First matching unit found in this iteration setup -> lock it in
+				if target_squad.is_empty():
+					target_squad = squad
+					target_fig_idx = i
+					continue
+					
+				# Tier Tie-Breaker within the matching tier -> Prioritize UNROUTED units if mode is ANY
+				if target_mode == CardData.DestructionMode.ANY:
+					var current_target_routed: bool = target_squad["figures_routed"][target_fig_idx]
+					# If the new scanning unit is unrouted, but our currently locked target is routed, swap to the unrouted one
+					if not is_routed and current_target_routed:
+						target_squad = squad
+						target_fig_idx = i
+						
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			victim_names.append(target_squad["name"])
+			_destroy_figure(target_squad, target_fig_idx, target_role, on_event)
+			destroyed_count += 1
+		else:
+			break # Exit gracefully when no eligible target units remain inside that tier group
+
+	# --- 3. CONSOLIDATED TELEMETRY PASS ---
+	if on_event.is_valid():
+		if not victim_names.is_empty():
+			var list_string := ", ".join(victim_names)
+			on_event.call("ability_triggered", [card_id, " Destroyed %s tier %d unit(s) (Prioritizing Unrouted): [%s]" % [target_role, target_tier_filter, list_string], "skull_icon"])
+		else:
+			on_event.call("ability_triggered", [card_id, " Effect skipped: No matching tier %d units found on %s's board." % [target_tier_filter, target_role], "skip_icon"])
+
 
 #endregion
 
