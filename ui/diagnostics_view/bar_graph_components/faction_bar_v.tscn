@@ -5,7 +5,6 @@
 [sub_resource type="Theme" id="Theme_pn0he"]
 
 [node name="VLayout" type="VBoxContainer" unique_id=1582519882]
-custom_minimum_size = Vector2(100, 0)
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -44,7 +43,7 @@ horizontal_alignment = 1
 
 [node name="WinRateBar" type="ProgressBar" parent="." unique_id=1019930215]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 300)
+custom_minimum_size = Vector2(0, 200)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
