@@ -101,8 +101,12 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		state["current_round_index"] = round_index
 		state["extra_damage_steps_this_round"] = 0
 		state["all_units_damage_immune"] = false
+		
+		# Reset passive round effects to prevent carry-over bugs
 		atk["rout_destruction_effect"] = null
 		def["rout_destruction_effect"] = null
+		atk["no_damage_taken_destruction_effect"] = null
+		def["no_damage_taken_destruction_effect"] = null
 		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
@@ -1619,12 +1623,51 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 			var def: Dictionary = state[Side.DEFENDER]
 			
 			var sides_to_check = [
-				{"player": atk, "opponent": def, "routed_list": state.get("defender_newly_routed", []), "role": "Attacker", "opp_role": "Defender"},
-				{"player": def, "opponent": atk, "routed_list": state.get("attacker_newly_routed", []), "role": "Defender", "opp_role": "Attacker"}
+				{
+					"player": atk, 
+					"opponent": def, 
+					"routed_list": state.get("defender_newly_routed", []), 
+					"role": "Attacker", 
+					"opp_role": "Defender",
+					"damage_taken": _context[5] # Attacker damage taken tracks from index 5
+				},
+				{
+					"player": def, 
+					"opponent": atk, 
+					"routed_list": state.get("attacker_newly_routed", []), 
+					"role": "Defender", 
+					"opp_role": "Attacker",
+					"damage_taken": _context[4] # Defender damage taken tracks from index 4
+				}
 			]
 			
 			for side in sides_to_check:
-				# 1. Directly grab the primed passive effect from player state
+				var active_card_id: int = side["player"]["play_area"][round_index]
+				
+				# ==================================================================
+				# --- 1. PASSIVE RESOLUTION: NO DAMAGE TAKEN RETALIATION ---
+				# ==================================================================
+				if side["damage_taken"] == 0:
+					var no_dmg_fx = side["player"].get("no_damage_taken_destruction_effect", null)
+					if no_dmg_fx != null:
+						# Flush the effect configuration block immediately to prevent cross-round carryover
+						side["player"].erase("no_damage_taken_destruction_effect")
+						
+						if on_event.is_valid():
+							on_event.call("ability_triggered", [active_card_id, "Flawless Counter! %s took 0 damage, resolving retaliatory strike parameters." % side["role"], "zap_icon"])
+						
+						# Clone the flat instruction block and direct-route it to your lowest tier execution function
+						var strike_cmd: Array = no_dmg_fx.duplicate(true)
+						strike_cmd[0] = CardData.EffectType.DESTROY_LOWEST_TIER
+						strike_cmd[1] = 1 # Override target type explicitly to Opponent (1)
+						
+						var eff_type: int = strike_cmd[0]
+						if EFFECT_RESOLVERS.has(eff_type):
+							EFFECT_RESOLVERS[eff_type].call(strike_cmd, [], side["player"], side["role"], active_card_id, true, on_event)
+
+				# ==================================================================
+				# --- 2. EXISTING RESOLUTION: ROUT / RANSOM LOGIC ---
+				# ==================================================================
 				var fx = side["player"].get("rout_destruction_effect", null)
 				if fx == null: 
 					continue
@@ -1636,7 +1679,6 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 				var ransom_cost: int = int(fx[2])
 				var source_pool_type: int = fx[3]
 				
-				# 2. FIXED: Map to your explicit 1, 2, 3 pool database layout
 				var target_stat_key: int = -1
 				var pool_name := ""
 				match source_pool_type:
@@ -1653,10 +1695,8 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 				if target_stat_key == -1: 
 					continue
 					
-				var active_card_id: int = side["player"]["play_area"][round_index]
 				var master_header_logged := false
 					
-				# 3. Process ransom evaluations for newly routed figures
 				for target_data in newly_routed:
 					var squad: Dictionary = target_data["squad"]
 					var idx: int = target_data["index"]
@@ -1760,6 +1800,9 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR: _execute_opponent_loses_tokens_per_specific_unit_pair,
 	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_GROUND: _execute_armoured_spearhead_general_ability_ground,
 	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_VOID: _execute_armoured_spearhead_general_ability_void,
+	
+	# Necron
+	CardData.EffectType.NO_DAMAGE_TAKEN_DESTROY_UNIT: _execute_prime_no_damage_taken_destruction,
 }
 
 #endregion
@@ -3170,6 +3213,12 @@ static func _execute_destroy_on_rout_or_spend(fx: Array, _token_pools: Array, si
 		
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [active_card_id, "Passive Threat: Any units routed this round face a %s die ransom or destruction!" % pool_name, "warning_icon"])
+
+static func _execute_prime_no_damage_taken_destruction(fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, active_card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side_data["no_damage_taken_destruction_effect"] = fx
+	
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [active_card_id, "Passive Threat: Retaliatory strike primed if this side takes 0 damage!", "shield_icon"])
 
 static func _execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = fx[1]

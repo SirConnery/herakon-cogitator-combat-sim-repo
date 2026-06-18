@@ -126,10 +126,10 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
-		"debug_deck": [7014],
-		"upgrade_deck": [],
-		"combat_deck": [7001],
-		"starting_combat_deck": [7001],
+		"debug_deck": [7010],
+		"upgrade_deck": [7006,7007,7008,7009,7010,7011,7012,7013,7014],
+		"starting_combat_deck": [7001,7001,7002,7002,7003,7003,7004,7004,7005,7005],
+		"combat_deck": [],
 		"units": [
 			# Ground Units
 			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "combat_value": 2, "health_value": 3, "morale_value": 0},

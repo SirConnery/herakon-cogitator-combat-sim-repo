@@ -91,6 +91,7 @@ enum CardID {
 	NECRON_DESTROYERS            = 7007,
 	NECRON_LYCHGUARD             = 7008,
 	NECRON_OVERLORDS_WILL        = 7009,
+	NECRON_MONOLITH_PHALANX      = 7010,
 	NECRON_DOOMSDAY_PHALANX      = 7011,
 	NECRON_TRIARCH_PRAETORIANS   = 7012,
 	NECRON_SHARD_OF_THE_DECEIVER = 7013,
@@ -147,7 +148,7 @@ static func get_database() -> Dictionary:
 	# --- UPGRADED GATED BRANCH PATHS (branch_u_) ---
 	var branch_u_true: CardEffect
 	var branch_u_false: CardEffect
-	var branch_u_else: CardEffect
+	#var branch_u_else: CardEffect
 	
 	# --- FORKED TIMING EFFECTS (fork_) ---
 	# Used for parallel execution paths or delayed triggers
@@ -3264,7 +3265,36 @@ static func get_database() -> Dictionary:
 	
 	db[card.card_id] = card
 	
-
+	# ==========================================================================
+	# --- CARD 7010: Monolith Phalanx ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.NECRON_MONOLITH_PHALANX
+	card.card_name = "Monolith Phalanx"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 2
+	card.defence_icons = 1
+	card.morale_icons = 0
+	card.required_unit_types = [CardData.UnitType.MONOLITHS, CardData.UnitType.CAIRN_TOMB_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	# If SELF takes 0 damage, the engine executes the values below on the opponent.
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.NO_DAMAGE_TAKEN_DESTROY_UNIT
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 3
+	fx_u_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
 	# ==========================================================================
 	# --- CARD 7011: Doomsday Phalanx ---
 	# ==========================================================================
@@ -3368,7 +3398,6 @@ static func get_database() -> Dictionary:
 	card.card_tier = CardData.CardTier.TIER_3
 	card.offence_icons = 2
 	card.defence_icons = 1
-	card.morale_icons = 0
 	card.required_unit_types = [CardData.UnitType.CTAN_SHARDS, CardData.UnitType.CAIRN_TOMB_SHIPS]
 	
 	# --- GENERAL ABILITY ---
