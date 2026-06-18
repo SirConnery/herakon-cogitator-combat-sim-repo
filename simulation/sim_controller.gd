@@ -101,12 +101,13 @@ func _execute_simulation_heavy_lifting() -> void:
 					var def_debug: Array = def_profile.get("debug_deck", [])
 					
 					var atk_override: Array = []
-					if not atk_debug.is_empty():
+					# FIXED: Respect master testing override configurations before building arrays
+					if GameStageGenerator.use_debug_deck_for_testing and not atk_debug.is_empty():
 						atk_override.resize(10)
 						atk_override.fill(atk_debug[0])
 						
 					var def_override: Array = []
-					if not def_debug.is_empty():
+					if GameStageGenerator.use_debug_deck_for_testing and not def_debug.is_empty():
 						def_override.resize(10)
 						def_override.fill(def_debug[0])
 
@@ -164,8 +165,14 @@ func _execute_simulation_heavy_lifting() -> void:
 						defender_blueprint["combat_deck"] = running_deck
 						defender_blueprint["cards_in_hand"] = new_hand
 					
-					# Instantiate match
-					var match_state: Dictionary = _instantiate_match_state(attacker_blueprint, defender_blueprint)
+					# --- IMMUTABLE START-OF-COMBAT SNAPSHOT PASS ---
+					# Combine combat deck and starting hand right here before rounds pop or play them.
+					# This completely preserves baseline cards for exact win-rate evaluations.
+					var combat_start_atk_pool: Array = attacker_blueprint["combat_deck"] + attacker_blueprint["cards_in_hand"]
+					var combat_start_def_pool: Array = defender_blueprint["combat_deck"] + defender_blueprint["cards_in_hand"]
+					
+					# FIXED: Instantiate match with deep duplicates so engine mutations don't overwrite references
+					var match_state: Dictionary = _instantiate_match_state(attacker_blueprint.duplicate(true), defender_blueprint.duplicate(true))
 					match_state["card_db"] = flat_card_db
 					match_state["is_ground_combat"] = is_ground
 					match_state[SimCombatEngine.Side.ATTACKER]["faction_id"] = job_atk_id
@@ -177,16 +184,14 @@ func _execute_simulation_heavy_lifting() -> void:
 					
 					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, Callable())
 					
-					#  OPTIMIZATION: Pack split arrays individually. Bypasses '+' allocation loops entirely.
+					# Pass the clean, untouched snapshots to your local data chunk array
 					local_matches.append([
 						job_stage,
 						job_atk_id,
 						job_def_id,
 						attacker_won,
-						attacker_blueprint["combat_deck"],
-						attacker_blueprint["cards_in_hand"],
-						defender_blueprint["combat_deck"],
-						defender_blueprint["cards_in_hand"]
+						combat_start_atk_pool, # Index 4
+						combat_start_def_pool  # Index 5
 					])
 					
 				shared_results_buffer[task_index] = local_matches
@@ -201,18 +206,15 @@ func _execute_simulation_heavy_lifting() -> void:
 		for pairing_chunk in shared_results_buffer:
 			if pairing_chunk != null:
 				for match_record in pairing_chunk:
-					# Recombine here right before the disk stream line
-					var atk_full: Array = match_record[4] + match_record[5]
-					var def_full: Array = match_record[6] + match_record[7]
-					
+					# Directly write out the pre-calculated pre-combat pools from the worker chunk logs
 					exporter.log_match(
 						final_match_index,
 						match_record[0],  # job_stage
 						match_record[1],  # job_atk_id
 						match_record[2],  # job_def_id
 						match_record[3],  # attacker_won
-						atk_full,         # recombined attacker profile
-						def_full          # recombined defender profile
+						match_record[4],  # pristine full start-of-combat attacker pool
+						match_record[5]   # pristine full start-of-combat defender pool
 					)
 					final_match_index += 1
 					

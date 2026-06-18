@@ -98,6 +98,7 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 
 
 ## Compiles the combat deck by mutating starter pairs from the database with rolled upgrade choices
+## Compiles the combat deck by mutating starter pairs from the database with rolled upgrade choices
 static func compile_combat_deck(faction_raw: Dictionary, stage: Stage) -> Array:
 	# --- HANDLE MASTER TESTING DEBUG OVERRIDES ---
 	if use_debug_deck_for_testing:
@@ -184,22 +185,30 @@ static func compile_combat_deck(faction_raw: Dictionary, stage: Stage) -> Array:
 			tier_3_pool.erase(chosen_id)
 			local_fallback.erase(chosen_id)
 
-	# --- EXECUTE PAIR SWAP EXTRACTION MUTATION LOOPS ---
+	# --- EXECUTE RANDOMIZED PAIR SWAP EXTRACTION MUTATION LOOPS ---
 	for upgrade_id in upgrade_work_queue:
 		var target_pair_id := -1
+		var candidate_pairs: Array[int] = []
 		
+		# Gather distinct card IDs that currently qualify as a matching pair
 		for card_id in compiled_deck:
 			if valid_starter_cards.has(card_id) and compiled_deck.count(card_id) >= 2:
-				target_pair_id = card_id
-				break
-				
+				if not candidate_pairs.has(card_id):
+					candidate_pairs.append(card_id)
+					
+		# Pull a candidate target pair completely at random to maximize data variance
+		if not candidate_pairs.is_empty():
+			target_pair_id = candidate_pairs[randi() % candidate_pairs.size()]
+			
 		if target_pair_id != -1:
+			# Erase exactly two copies of the same selected starter card ID
 			compiled_deck.erase(target_pair_id)
 			compiled_deck.erase(target_pair_id)
 			
 			valid_starter_cards.erase(target_pair_id)
 			valid_starter_cards.erase(target_pair_id)
 			
+			# Append exactly two matching copies of the newly rolled upgrade card ID
 			compiled_deck.append(upgrade_id)
 			compiled_deck.append(upgrade_id)
 		else:
