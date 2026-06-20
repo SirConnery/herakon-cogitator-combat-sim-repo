@@ -3415,7 +3415,7 @@ static func get_database() -> Dictionary:
 	# --- GENERAL ABILITY ---
 	# If SELF takes 0 damage, the engine executes the values below on the opponent.
 	fx_1 = CardEffect.new()
-	fx_1.effect_type = CardData.EffectType.NO_DAMAGE_TAKEN_DESTROY_UNIT
+	fx_1.effect_type = CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_RETREAT_UNIT
 	fx_1.target_type = CardData.TargetType.SELF
 	fx_1.value = 1
 	card.general_ability.append(fx_1)

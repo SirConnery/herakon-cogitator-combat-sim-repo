@@ -105,8 +105,8 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		# Reset passive round effects to prevent carry-over bugs
 		atk["rout_destruction_effect"] = null
 		def["rout_destruction_effect"] = null
-		atk["no_damage_taken_destruction_effect"] = null
-		def["no_damage_taken_destruction_effect"] = null
+		atk["no_damage_taken_retreat_effect"] = null
+		def["no_damage_taken_retreat_effect"] = null
 		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
@@ -684,6 +684,18 @@ static func _destroy_figure(squad: Dictionary, figure_idx: int, role: String, on
 	if on_event.is_valid():
 		on_event.call("unit_destroyed", [role, squad["name"], pre_death_hp, pre_death_routed])
 
+static func _retreat_figure(squad: Dictionary, figure_idx: int, role: String, on_event: Callable) -> void:
+	# 1. Capture snapshot variables before changing data states
+	var pre_death_hp: int = squad["alive_figures"][figure_idx]
+	var pre_death_routed: bool = squad["figures_routed"][figure_idx]
+	
+	# 2. Enforce clean data state updates
+	squad["alive_figures"][figure_idx] = 0
+	squad["figures_routed"][figure_idx] = true
+	
+	# 3. Handle telemetry pipelines
+	if on_event.is_valid():
+		on_event.call("unit_retreated", [role, squad["name"], pre_death_hp, pre_death_routed])
 
 static func _find_highest_health_living_unit(squads: Array, restrict_to_unrouted: bool) -> Dictionary:
 	var target: Dictionary = {}
@@ -1674,17 +1686,17 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 				# --- 1. PASSIVE RESOLUTION: NO DAMAGE TAKEN RETALIATION ---
 				# ==================================================================
 				if side["damage_taken"] == 0:
-					var no_dmg_fx = side["player"].get("no_damage_taken_destruction_effect", null)
+					var no_dmg_fx = side["player"].get("no_damage_taken_retreat_effect", null)
 					if no_dmg_fx != null:
 						# Flush the effect configuration block immediately to prevent cross-round carryover
-						side["player"].erase("no_damage_taken_destruction_effect")
+						side["player"].erase("no_damage_taken_retreat_effect")
 						
 						if on_event.is_valid():
-							on_event.call("ability_triggered", [active_card_id, "Flawless Counter! %s took 0 damage, resolving retaliatory strike parameters." % side["role"], "zap_icon"])
+							on_event.call("ability_triggered", [active_card_id, " %s took 0 damage and opponent must retreat a unit." % side["role"], "zap_icon"])
 						
 						# Clone the flat instruction block and direct-route it to your lowest tier execution function
 						var strike_cmd: Array = no_dmg_fx.duplicate(true)
-						strike_cmd[0] = CardData.EffectType.DESTROY_LOWEST_TIER
+						strike_cmd[0] = CardData.EffectType.RETREAT_LOWEST_TIER
 						strike_cmd[1] = 1 # Override target type explicitly to Opponent (1)
 						
 						var eff_type: int = strike_cmd[0]
@@ -1804,6 +1816,8 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST: _execute_destroy_specific_tier_prioritize_unrouted_first,
 	CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS: _execute_destroy_specific_unit_to_gain_tokens,
 	
+	CardData.EffectType.RETREAT_LOWEST_TIER: _execute_retreat_lowest_tier,
+	
 	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
 	
 	
@@ -1833,7 +1847,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.STEAL_HIGHEST_DICE_TYPE: _execute_steal_highest_dice_type,
 	
 	# Necron
-	CardData.EffectType.NO_DAMAGE_TAKEN_DESTROY_UNIT: _execute_prime_no_damage_taken_destruction,
+	CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_RETREAT_UNIT: _execute_prime_no_damage_taken_retreat,
 }
 
 #endregion
@@ -3249,11 +3263,11 @@ static func _execute_destroy_on_rout_or_spend(fx: Array, _token_pools: Array, si
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [active_card_id, "Passive Threat: Any units routed this round face a %s die ransom or destruction!" % pool_name, "warning_icon"])
 
-static func _execute_prime_no_damage_taken_destruction(fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, active_card_id: int, _units_valid: bool, on_event: Callable) -> void:
-	side_data["no_damage_taken_destruction_effect"] = fx
+static func _execute_prime_no_damage_taken_retreat(fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, active_card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side_data["no_damage_taken_retreat_effect"] = fx
 	
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [active_card_id, "Passive Threat: Retaliatory strike primed if this side takes 0 damage!", "shield_icon"])
+		on_event.call("ability_triggered", [active_card_id, "Passive Threat: If this side takes 0 damage the opponent must retreat a unit!", "shield_icon"])
 
 static func _execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var target_type: int = fx[1]
@@ -3547,6 +3561,75 @@ static func _execute_destroy_specific_unit_to_gain_tokens(fx: Array, token_pools
 			var mode_label: String = CardData.DestructionMode.keys()[target_mode]
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No matching tier %d units (%s Mode) found on %s's board." % [target_tier_filter, mode_label, target_role], "skip_icon"])
 
+
+#endregion
+
+#region Generic Retreat unit functions
+
+static func _execute_retreat_lowest_tier(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var target_type: int = fx[1]
+	var count_to_destroy: int = fx[2]
+	var target_mode: int = fx[8] if fx.size() > 8 else CardData.DestructionMode.ANY
+
+	# --- 1. LEAN SYSTEM ROUTING ---
+	var target_side_data := side_data
+	var target_role := role
+	
+	if target_type != 0: # 0 = Self, anything else = Opponent
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty():
+		return
+
+	# --- 2. DESTRUCTION PROCESSING ---
+	var destroyed_count := 0
+	var victim_names: Array[String] = []
+
+	while destroyed_count < count_to_destroy:
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		var lowest_tier: int = 999
+		
+		for squad in target_side_data["squads"]:
+			var squad_tier: int = squad.get("tier", 0)
+			
+			for i in range(squad["alive_figures"].size()):
+				if squad["alive_figures"][i] <= 0:
+					continue
+					
+				# Tight filter screens: drop out early if status conditions mismatch
+				var is_routed: bool = squad["figures_routed"][i]
+				if target_mode == CardData.DestructionMode.ROUTED and not is_routed: continue
+				if target_mode == CardData.DestructionMode.UNROUTED and is_routed: continue
+					
+				# Found a strictly lower tier unit -> Instant target upgrade
+				if squad_tier < lowest_tier:
+					lowest_tier = squad_tier
+					target_squad = squad
+					target_fig_idx = i
+				
+				# Tier Tie-Breaker -> If tiers match and target mode allows either, prioritize the routed unit
+				elif squad_tier == lowest_tier and target_mode == CardData.DestructionMode.ANY:
+					var current_target_routed: bool = target_squad["figures_routed"][target_fig_idx]
+					if is_routed and not current_target_routed:
+						target_squad = squad
+						target_fig_idx = i
+						
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			victim_names.append(target_squad["name"])
+			_retreat_figure(target_squad, target_fig_idx, target_role, on_event)
+			destroyed_count += 1
+		else:
+			break # Loop breaks safely on its own if no valid targets match criteria
+
+	# --- 3. CONSOLIDATED TELEMETRY PASS ---
+	if on_event.is_valid():
+		if not victim_names.is_empty():
+			var list_string := ", ".join(victim_names)
+			on_event.call("ability_triggered", [card_id, " Retreated %s lowest-tier unit(s): [%s]" % [target_role, list_string], "retreat_icon"])
+		elif target_mode == CardData.DestructionMode.ROUTED:
+			on_event.call("ability_triggered", [card_id, " Effect skipped: No routed units found on %s's board." % target_role, "skip_icon"])
 
 #endregion
 

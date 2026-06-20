@@ -19,6 +19,7 @@ const LARGE_BLUE_SQUARE = preload("uid://c3mh1p2tbkpbn")
 const LARGE_RED_SQUARE = preload("uid://cqy2rgwfkk0k0")
 const MEDAL = preload("uid://cq63x40y4n0ki")
 const RALLY = preload("uid://io1te3a6p5pw")
+const RETREAT = preload("uid://csdng1bvxw2uh")
 const SAVED_FROM_DESTRUCTION = preload("uid://gnlrlamg1kuo")
 const SCAN = preload("uid://cqcwgny2oqivw")
 const SHIELD = preload("uid://bnr4nvio4fy5f")
@@ -48,6 +49,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 @onready var IMG_INNER_ABILITY: String = "[img=18]" + INNER_ABILITY.get_path() + "[/img]"
 @onready var IMG_MEDAL: String = "[img=18]" + MEDAL.get_path() + "[/img]"
 @onready var IMG_RALLY: String = "[img=18]" + RALLY.get_path() + "[/img]"
+@onready var IMG_RETREAT: String = "[img=18]" + RETREAT.get_path() + "[/img]"
 @onready var IMG_RED_SQUARE: String = "[img=18]" + LARGE_RED_SQUARE.get_path() + "[/img]"
 @onready var IMG_REROLL: String = "[img=18]" + ARROWS_COUNTERCLOCKWISE.get_path() + "[/img]"
 @onready var IMG_ROUTED: String = "[img=18]" + WAVING_WHITE_FLAG.get_path() + "[/img]"
@@ -81,6 +83,7 @@ const ZAP = preload("uid://desyroq2a3rp4")
 	"inner_ability_icon": IMG_INNER_ABILITY,
 	"medal_icon": IMG_MEDAL,
 	"rally_icon": IMG_RALLY,
+	"retreat_icon": IMG_RETREAT,
 	"red_square_icon": IMG_RED_SQUARE,
 	"reroll_icon": IMG_REROLL,
 	"routed_icon": IMG_ROUTED,
@@ -496,6 +499,13 @@ func engine_callback(event_type: String, data: Array) -> void:
 			print("💀 %s '%s' (%s) destroyed (%d dmg)" % [data[0], data[1], cond, data[2]])
 			if current_panel:
 				var message := "%s %d %s %s" % [str(data[1]), data[2], IMG_BOOM, IMG_SKULL]
+				current_panel.append_console_log(message)
+		
+		"unit_retreated":
+			var cond := "ROUTED" if data[3] else "HEALTHY"
+			print("👣 %s '%s' (%s) retreated (%d dmg)" % [data[0], data[1], cond, data[2]])
+			if current_panel:
+				var message := "%s %d %s %s" % [str(data[1]), data[2], IMG_BOOM, IMG_RETREAT]
 				current_panel.append_console_log(message)
 
 		"damage_absorbed":
