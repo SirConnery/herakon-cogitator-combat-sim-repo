@@ -89,6 +89,7 @@ enum CardID {
 	TYRANID_RAIN_OF_SPORES      = 6005,
 	TYRANID_WINGED_HORROR       = 6006,
 	TYRANID_RIPPER_SWARMS       = 6007,
+	TYRANID_TERMAGANT_BROOD     = 6008,
 	TYRANID_WARRIOR_BROOD       = 6009,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
@@ -2344,7 +2345,7 @@ static func get_database() -> Dictionary:
 	
 	# --- GENERAL ABILITY 1 ---
 	fx_1 = CardEffect.new()
-	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
 	fx_1.target_type = CardData.TargetType.SELF
 	
 	gate_1 = CardEffect.new()
@@ -2484,7 +2485,7 @@ static func get_database() -> Dictionary:
 	
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
-	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
 	fx_1.target_type = CardData.TargetType.SELF
 	
 	node = CardEffect.new()
@@ -2663,7 +2664,7 @@ static func get_database() -> Dictionary:
 	
 	# --- GENERAL ABILITY WRAPPER ---
 	fx_1 = CardEffect.new()
-	fx_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
 	fx_1.target_type = CardData.TargetType.SELF
 	
 	# --- INNER CONDITIONAL ENVIRONMENT GATE ---
@@ -3152,6 +3153,55 @@ static func get_database() -> Dictionary:
 	db[card.card_id] = card
 	
 	# ==========================================================================
+	# --- CARD 6008: Termagant Brood ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_TERMAGANT_BROOD
+	card.card_name = "Termagant Brood"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_3_TIER_0_UNITS
+	
+	# IF TRUE: Count specific unrouted units to scale token generation
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.gain_per_unit_type = [CardData.UnitType.GAUNTS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	branch_true.pool_type = CardData.CombatTokenType.OFFENSE 
+	fx_1.choices.append(branch_true)
+	
+	# IF FALSE / ELSE: Spawn 1 Reinforcement Token
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	fx_1.else_choices.append(branch_else)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 (DELAYED) ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP
+	fx_2.target_type = CardData.TargetType.SELF
+	
+	# Inner payload effect captured when the engine arrives at the end of assessment pass
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND
+	node.target_type = CardData.TargetType.SELF
+	node.value = 1 # Acts as the integer scaling multiplier coefficient
+	
+	fx_2.choices = [node]
+	card.general_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
 	# --- CARD 6009: Warrior Brood ---
 	# ==========================================================================
 	card = CardData.new()
@@ -3177,7 +3227,7 @@ static func get_database() -> Dictionary:
 	branch_true.gain_token_type = CardData.CombatTokenType.DEFENSE
 	fx_1.choices.append(branch_true)
 	
-	# Reuse branch_true pointer for the second block: +2 Damage Reduction next round
+	# Second effect on true branch: +2 Damage Reduction next round
 	branch_true = CardEffect.new()
 	branch_true.effect_type = CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_NEXT_ROUND
 	branch_true.target_type = CardData.TargetType.SELF
@@ -3185,6 +3235,34 @@ static func get_database() -> Dictionary:
 	fx_1.choices.append(branch_true)
 	
 	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	# Modal Choice Container
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.CHOICE
+	
+	# Option A: Reroll Offense Dice
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.pool_type = CardData.DicePoolType.OFFENSE
+	fx_2.choices.append(opt_1_a)
+	
+	# Option B: Reroll Defense Dice
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.pool_type = CardData.DicePoolType.DEFENSE
+	fx_2.choices.append(opt_1_a)
+	
+	# Option C: Reroll Morale Dice
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.pool_type = CardData.DicePoolType.MORALE
+	fx_2.choices.append(opt_1_a)
+	
+	card.unit_ability.append(fx_2)
 	
 	db[card.card_id] = card
 	
@@ -3600,7 +3678,7 @@ static func get_database() -> Dictionary:
 	
 	# --- UNIT ABILITY (DELAYED) ---
 	fx_u_1 = CardEffect.new()
-	fx_u_1.effect_type = CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP
+	fx_u_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
 	fx_u_1.target_type = CardData.TargetType.SELF
 	
 	var node_u = CardEffect.new()

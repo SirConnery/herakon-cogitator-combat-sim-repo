@@ -454,7 +454,12 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 	var value_slot: Variant = fx.value
 	var flattened_else_choices: Array = [] 
 	
-	if raw_effect_type == CardData.EffectType.CHOICE or raw_effect_type == CardData.EffectType.CONDITIONAL or raw_effect_type == CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP:
+	# Added structural evaluation check for the new end-of-damage delayed action block
+	if (raw_effect_type == CardData.EffectType.CHOICE or 
+		raw_effect_type == CardData.EffectType.CONDITIONAL or 
+		raw_effect_type == CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP or 
+		raw_effect_type == CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP):
+		
 		var flattened_choices: Array = []
 		var raw_choices = fx.choices
 		

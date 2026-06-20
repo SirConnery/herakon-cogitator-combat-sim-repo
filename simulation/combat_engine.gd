@@ -126,6 +126,11 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["next_round_additional_damage_increase"] = 0
 		def["next_round_additional_damage_increase"] = 0
 		
+		# Reset unit destroyed and routed tracking
+		state["global_gaunts_or_devourers_routed_this_round"] = 0
+		state["global_gaunts_or_devourers_destroyed_this_round"] = 0
+
+		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
 				on_event.call("early_termination", [])
@@ -191,6 +196,11 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["parent_state"] = state
 		def["parent_state"] = state
 
+		# ==================================================================
+		# GATE 1: THE CARD PLAY PHASE SNAPSHOT
+		# ==================================================================
+		var card_phase_snapshot := _snapshot_termagant_brood(state)
+
 		# Step A: Resolve Attacker and execute immediate turn-order reactive check
 		var pre_atk_o: int = token_pools[0]
 		var pre_atk_d: int = token_pools[1]
@@ -203,6 +213,14 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		_resolve_instant_ability(def_card_id, card_db, token_pools, Side.DEFENDER, state, on_event)
 		_check_weirdboyz_after_defender_resolves(state, round_index, token_pools, pre_def_o, pre_def_d, on_event)
 		
+		# Calculate and log all bug casualties derived from card plays
+		_apply_termagant_brood_snapshot_deltas(state, card_phase_snapshot)
+
+		# ==================================================================
+		# GATE 2: THE COMBAT DAMAGE LOOP PHASE SNAPSHOT
+		# ==================================================================
+		var damage_phase_snapshot := _snapshot_termagant_brood(state)
+
 		# --- DYNAMIC MULTI-PASS DAMAGE LOOP WRAPPER ---
 		var extra_steps: int = state.get("extra_damage_steps_this_round", 0)
 		
@@ -213,6 +231,9 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 				
 			# Route arguments out to our dedicated damage evaluation processor cleanly
 			_assess_damage_step(state, card_db, round_index, pass_index, token_pools, atk_card_id, def_card_id, on_event)
+
+		# Calculate and log all bug casualties derived from dice/token allocation damage
+		_apply_termagant_brood_snapshot_deltas(state, damage_phase_snapshot)
 
 		# Clear link states at the end of the round context pipeline completely
 		atk.erase("parent_state")
@@ -350,6 +371,9 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 	state["attacker_newly_routed"] = apply_damage(atk, context[5], round_index, atk_routing_lethal, def_card_id, on_event)
 
 	_execute_timing_hook(CardData.TimingWindow.AFTER_DAMAGE, state, context, round_index, card_db, on_event)
+
+	# --- NEW INJECTION POINT: Clean up delayed end-of-step abilities ---
+	_process_delayed_effects_end_of_damage_step(state)
 
 #endregion
 
@@ -594,6 +618,51 @@ static func _log_current_token_pools(on_event: Callable, token_pools: Array, pha
 #endregion
 
 #region Helper Functions
+
+static func _snapshot_termagant_brood(state: Dictionary) -> Dictionary:
+	var snapshot := {}
+	for side in [Side.ATTACKER, Side.DEFENDER]:
+		var side_data: Dictionary = state[side]
+		var squads: Array = side_data.get("squads", [])
+		for squad_idx in range(squads.size()):
+			var squad: Dictionary = squads[squad_idx]
+			var unit_type = squad.get("unit_type", -1)
+			
+			if unit_type == CardData.UnitType.GAUNTS or unit_type == CardData.UnitType.DEVOURER_BIO_SHIPS:
+				var key := str(side) + "_" + str(squad_idx)
+				snapshot[key] = {
+					"alive": squad["alive_figures"].duplicate(),
+					"routed": squad["figures_routed"].duplicate()
+				}
+	return snapshot
+
+
+static func _apply_termagant_brood_snapshot_deltas(state: Dictionary, old_snapshot: Dictionary) -> void:
+	for side in [Side.ATTACKER, Side.DEFENDER]:
+		var side_data: Dictionary = state[side]
+		var squads: Array = side_data.get("squads", [])
+		for squad_idx in range(squads.size()):
+			var key := str(side) + "_" + str(squad_idx)
+			if not old_snapshot.has(key):
+				continue
+				
+			var old_data: Dictionary = old_snapshot[key]
+			var squad: Dictionary = squads[squad_idx]
+			
+			var current_alive: Array = squad["alive_figures"]
+			var current_routed: Array = squad["figures_routed"]
+			
+			var old_alive: Array = old_data["alive"]
+			var old_routed: Array = old_data["routed"]
+			
+			for i in range(old_alive.size()):
+				# 1. Figure converted from Alive (>0 HP) to Dead (<=0 HP) during this window
+				if old_alive[i] > 0 and current_alive[i] <= 0:
+					state["global_gaunts_or_devourers_destroyed_this_round"] += 1
+				
+				# 2. Figure was cleanly routed during this window, remaining alive at the checkpoint
+				if old_routed[i] == false and current_routed[i] == true and current_alive[i] > 0:
+					state["global_gaunts_or_devourers_routed_this_round"] += 1
 
 static func is_ground_combat(side_data: Dictionary) -> bool:
 	var parent_state: Dictionary = side_data.get("parent_state", {})
@@ -1233,6 +1302,43 @@ static func _process_delayed_effects_start_of_damage_step(state: Dictionary) -> 
 		
 	var execution_queue: Array = state["delayed_effects_start_of_damage_step"].duplicate()
 	state["delayed_effects_start_of_damage_step"].clear()
+	
+	for item in execution_queue:
+		var fx: Array = item["fx"]
+		var effect_type: int = fx[0] # Index 0: effect_type
+		
+		if EFFECT_RESOLVERS.has(effect_type):
+			EFFECT_RESOLVERS[effect_type].call(
+				fx, 
+				item["token_pools"], 
+				item["side_data"], 
+				item["role_label"], 
+				item["active_card_id"], 
+				item["has_valid_units"], 
+				item["on_event"]
+			)
+
+static func queue_delayed_effect_until_end_of_damage_step(state: Dictionary, fx: Array, token_pools: Array, side_data: Dictionary, role_label: String, active_card_id: int, has_valid_units: bool, on_event: Callable) -> void:
+	if not state.has("delayed_effects_end_of_damage_step"):
+		state["delayed_effects_end_of_damage_step"] = []
+	
+	state["delayed_effects_end_of_damage_step"].append({
+		"fx": fx,
+		"token_pools": token_pools,
+		"side_data": side_data,
+		"role_label": role_label,
+		"active_card_id": active_card_id,
+		"has_valid_units": has_valid_units,
+		"on_event": on_event
+	})
+
+
+static func _process_delayed_effects_end_of_damage_step(state: Dictionary) -> void:
+	if not state.has("delayed_effects_end_of_damage_step") or state["delayed_effects_end_of_damage_step"].is_empty():
+		return
+		
+	var execution_queue: Array = state["delayed_effects_end_of_damage_step"].duplicate()
+	state["delayed_effects_end_of_damage_step"].clear()
 	
 	for item in execution_queue:
 		var fx: Array = item["fx"]
@@ -1906,7 +2012,8 @@ static var EFFECT_RESOLVERS = {
 	
 	CardData.EffectType.RETREAT_LOWEST_TIER: _execute_retreat_lowest_tier,
 	
-	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
+	CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
+	CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP: _execute_delay_until_end_of_damage_step,
 	
 	
 	# SM
@@ -1933,6 +2040,7 @@ static var EFFECT_RESOLVERS = {
 	
 	# Tyrannid
 	CardData.EffectType.STEAL_HIGHEST_DICE_TYPE: _execute_steal_highest_dice_type,
+	CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND: _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round, 
 	
 	# Necron
 	CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_RETREAT_UNIT: _execute_prime_no_damage_taken_retreat,
@@ -2150,6 +2258,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = not is_ground_combat(side_data) and has_at_least_2_units(side_data)
 		CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT:
 			condition_passed = has_at_least_2_units(side_data) and has_specific_tier_units(side_data, 0)
+		CardData.ConditionType.HAS_AT_LEAST_3_TIER_0_UNITS:
+			condition_passed = _count_tier_0_units(side_data) >= 3
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -4047,6 +4157,27 @@ static func _execute_delay_until_damage_step(fx: Array, token_pools: Array, side
 			on_event
 		)
 
+static func _execute_delay_until_end_of_damage_step(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty():
+		return
+
+	# Index 2 holds the nested serialized effect arrays (value_slot / choices payload)
+	var nested_effects: Array = fx[2]
+	
+	for nested_fx in nested_effects:
+		queue_delayed_effect_until_end_of_damage_step(
+			state,
+			nested_fx,
+			token_pools,
+			side_data,
+			role,
+			card_id,
+			units_valid,
+			on_event
+		)
+
+
 #endregion
 
 
@@ -4617,5 +4748,35 @@ static func _execute_steal_highest_dice_type(fx: Array, _token_pools: Array, sid
 	
 	# B. Player gains 1 die into that exact same pool type
 	_add_dice_to_pool(player_side_data, player_role, 1, determined_pool, card_id, side_data, on_event)
+
+# Tyranid Termagant Brood ability 2
+static func _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+	
+	# Determine target side: Use side_data if targeting Self (0), otherwise grab the opponent
+	var target_side: Dictionary = side_data if fx[1] == 0 else state.get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): 
+		return
+	
+	# 1. Read and combine both global tracking parameters
+	var routed_bugs: int = state.get("global_gaunts_or_devourers_routed_this_round", 0)
+	var destroyed_bugs: int = state.get("global_gaunts_or_devourers_destroyed_this_round", 0)
+	var total_casualties: int = routed_bugs + destroyed_bugs
+	
+	if total_casualties == 0: 
+		return
+		
+	# 2. Calculate final amount (fx[2] can act as a scaling multiplier, e.g., 1 DR per bug)
+	var multiplier: int = fx[2] if fx.size() > 2 and fx[2] is int else 1
+	var amount: int = total_casualties * multiplier
+	
+	# 3. Mutate the targeted profile state for the NEXT round buffer
+	target_side["next_round_additional_damage_reduction"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Biomass Recycling: %s analyzed %d casualties to gain +%d Damage Reduction for the NEXT round!" % [t_role, total_casualties, amount], "shield_icon"])
 
 #endregion
