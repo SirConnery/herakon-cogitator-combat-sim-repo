@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csdng1bvxw2uh"
-path="res://.godot/imported/footprints.png-b7d72e0fd78f2647c2dec811d6206f09.ctex"
+uid="uid://crxnaq3smwj13"
+path="res://.godot/imported/crab.png-674479f04725954fbbaf521068be1492.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/footprints.png"
-dest_files=["res://.godot/imported/footprints.png-b7d72e0fd78f2647c2dec811d6206f09.ctex"]
+source_file="res://assets/icons/crab.png"
+dest_files=["res://.godot/imported/crab.png-674479f04725954fbbaf521068be1492.ctex"]
 
 [params]
 
