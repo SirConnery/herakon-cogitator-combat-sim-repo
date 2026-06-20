@@ -83,6 +83,8 @@ enum CardID {
 	IG_TITAN_SUPPORT             = 5014,
 	
 	TYRANNID_HORMAGAUNT_BROOD    = 6001,
+	TYRANNID_GENESTEALER_HYBRIDS = 6002,
+	TYRANNID_HIVE_TYRANT         = 6003,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -317,7 +319,7 @@ static func get_database() -> Dictionary:
 	fx_u_1.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
 	fx_u_1.target_type = CardData.TargetType.SELF
 	fx_u_1.value = 2
-	fx_u_1.pool_type = CardData.DicePoolType.DEFENSE
+	fx_u_1.gain_dice_type = CardData.DicePoolType.DEFENSE
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
@@ -499,7 +501,7 @@ static func get_database() -> Dictionary:
 	opt_1_b.effect_type = CardData.EffectType.SPAWN_UNIT
 	opt_1_b.target_type = CardData.TargetType.SELF
 	opt_1_b.value = 1
-	opt_1_b.pool_type = CardData.UnitType.SPACE_MARINES as CardData.DicePoolType
+	opt_1_b.pool_type = CardData.UnitType.SPACE_MARINES
 	
 	fx_u_1.choices = [opt_1_a, opt_1_b]
 	card.unit_ability.append(fx_u_1)
@@ -2003,8 +2005,8 @@ static func get_database() -> Dictionary:
 	fx_2.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
 	fx_2.target_type = CardData.TargetType.SELF
 	fx_2.value = 2
-	fx_2.pool_type = CardData.DicePoolType.OFFENSE
-	fx_2.max_spend = CardData.DicePoolType.DEFENSE
+	fx_2.pool_type = CardData.DicePoolType.DEFENSE
+	fx_2.gain_dice_type = CardData.DicePoolType.OFFENSE
 	card.general_ability.append(fx_2)
 	
 	# --- UNIT ABILITY ---
@@ -2072,8 +2074,8 @@ static func get_database() -> Dictionary:
 	fx_2.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
 	fx_2.target_type = CardData.TargetType.SELF
 	fx_2.value = 2
-	fx_2.pool_type = CardData.DicePoolType.DEFENSE
-	fx_2.max_spend = CardData.DicePoolType.OFFENSE
+	fx_2.pool_type = CardData.DicePoolType.OFFENSE
+	fx_2.gain_dice_type = CardData.DicePoolType.DEFENSE
 	card.general_ability.append(fx_2)
 	
 	# --- UNIT ABILITY ---
@@ -2965,6 +2967,78 @@ static func get_database() -> Dictionary:
 	db[card.card_id] = card
 	
 	# ==========================================================================
+	# --- CARD 6002: Genestealer Hybrids ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANNID_GENESTEALER_HYBRIDS
+	card.card_name = "Genestealer Hybrids"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.GAUNTS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	
+	# --- UNIT ABILITY ---
+	# Steals 1 die of the type the opponent possesses the most of
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.STEAL_HIGHEST_DICE_TYPE
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6003: Hive Tyrant ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANNID_HIVE_TYRANT
+	card.card_name = "Hive Tyrant"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.TYRANNID_WARRIORS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	# Play the top/random card from the deck without resolving its abilities
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES
+	fx_1.target_type = CardData.TargetType.SELF
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY 1 ---
+	# Rally 1 self unit
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.RALLY
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2 (CHOICE CONVERSION) ---
+	# Convert 1 Morale Die into either 1 Offence Die OR 1 Defence Die
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.CHOICE
+	
+	# Option A: Convert 1 Morale (pool_type) to 1 Offence (gain_dice_type)
+	opt_u_a = CardEffect.new()
+	opt_u_a.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
+	opt_u_a.target_type = CardData.TargetType.SELF
+	opt_u_a.value = 1
+	opt_u_a.pool_type = CardData.DicePoolType.MORALE        # Index 3 = Convert FROM
+	opt_u_a.gain_dice_type = CardData.DicePoolType.OFFENSE   # Index 13 = Convert TO
+	fx_u_2.choices.append(opt_u_a)
+	
+	# Option B: Convert 1 Morale (pool_type) to 1 Defence (gain_dice_type)
+	opt_u_b = CardEffect.new()
+	opt_u_b.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
+	opt_u_b.target_type = CardData.TargetType.SELF
+	opt_u_b.value = 1
+	opt_u_b.pool_type = CardData.DicePoolType.MORALE        # Index 3 = Convert FROM
+	opt_u_b.gain_dice_type = CardData.DicePoolType.DEFENSE   # Index 13 = Convert TO
+	fx_u_2.choices.append(opt_u_b)
+	
+	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
 	# --- CARD 7001: Attack Subroutines ---
 	# ==========================================================================
 	card = CardData.new()
@@ -3069,9 +3143,10 @@ static func get_database() -> Dictionary:
 	fx_3.pool_type = CardData.DicePoolType.MORALE
 	
 	fx_4 = CardEffect.new()
-	fx_4.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	fx_4.effect_type = CardData.EffectType.SPAWN_UNIT
 	fx_4.target_type = CardData.TargetType.SELF
 	fx_4.value = 1
+	fx_4.pool_type = CardData.UnitType.IMMORTALS
 	
 	fx_2.choices.append(fx_3)
 	fx_2.choices.append(fx_4)

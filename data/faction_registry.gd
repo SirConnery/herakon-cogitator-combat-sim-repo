@@ -127,7 +127,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TYRANNIDS] = {
 		"name": "Tyrannids",
-		"debug_deck": [6001],
+		"debug_deck": [6003],
 		"upgrade_deck": [6001],
 		"starting_combat_deck": [6001],
 		"combat_deck": [6001],
@@ -148,7 +148,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
-		"debug_deck": [],
+		"debug_deck": [7003],
 		"upgrade_deck": [7006,7007,7008,7009,7010,7011,7012,7013,7014],
 		"starting_combat_deck": [7001,7001,7002,7002,7003,7003,7004,7004,7005,7005],
 		"combat_deck": [],

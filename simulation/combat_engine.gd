@@ -1189,6 +1189,23 @@ static func has_tokens(token_pools: Array, role: String) -> bool:
 	# Returns true if either their Offense (base_idx) or Defense (base_idx + 1) pool has tokens
 	return int(token_pools[base_idx]) > 0 or int(token_pools[base_idx + 1]) > 0
 
+static func _get_highest_amount_of_dice_type(target_side_data: Dictionary) -> int:
+	var off_count: int = target_side_data.get(Stat.OFFENCE, 0)
+	var def_count: int = target_side_data.get(Stat.DEFENCE, 0)
+	var mor_count: int = target_side_data.get(Stat.MORALE, 0)
+	
+	if off_count == 0 and def_count == 0 and mor_count == 0:
+		return 0
+		
+	var max_val: int = max(off_count, max(def_count, mor_count))
+	var tied_pools: Array[int] = []
+	
+	if off_count == max_val: tied_pools.append(1)
+	if def_count == max_val: tied_pools.append(2)
+	if mor_count == max_val: tied_pools.append(3)
+	
+	return tied_pools[randi() % tied_pools.size()]
+
 #endregion
 
 #region Passive helper functions
@@ -1378,13 +1395,13 @@ static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: Str
 	for conversion in range(max_to_convert):
 		var best_source_stat := -1
 		
-		#  Path A: Strict Source Pool Constraint Mode (e.g., Wraithguard Advance)
+		# Path A: Strict Source Pool Constraint Mode (Specific source pool specified)
 		if source_pool_type in stat_map:
 			var constrained_stat = stat_map[source_pool_type]
 			if target_side_data[constrained_stat] > 0 and constrained_stat != target_stat:
 				best_source_stat = constrained_stat
 		
-		#  Path B: Generic Scavenger Mode (e.g., Blessed Power Armour)
+		# Path B: Generic Scavenger Mode (If source pool is unassigned/0, harvest the largest pool)
 		else:
 			var max_available_dice := 0
 			for src_stat in [Stat.OFFENCE, Stat.DEFENCE, Stat.MORALE]:
@@ -1394,7 +1411,7 @@ static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: Str
 					max_available_dice = target_side_data[src_stat]
 					best_source_stat = src_stat
 					
-		# If no dice are left or source constraints aren't met, break out gracefully (handles 1-die scenarios)
+		# Exit conversion immediately if no matching source dice can clear the gate
 		if best_source_stat == -1 or target_side_data[best_source_stat] <= 0:
 			break
 			
@@ -1408,7 +1425,7 @@ static func _convert_dice_in_pool(target_side_data: Dictionary, target_role: Str
 	if converted_count > 0 and on_event.is_valid():
 		var labels := {Stat.OFFENCE: "Offense", Stat.DEFENCE: "Defense", Stat.MORALE: "Morale"}
 		
-		# Dispatch custom conversion telemetry per source pool processed
+		# Dispatch custom conversion telemetry per unique source pool processed
 		for stat_key in stripped_counts:
 			var amount_converted: int = stripped_counts[stat_key]
 			if amount_converted > 0:
@@ -1439,7 +1456,7 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 	var source_stat = stat_map[source_pool_type]
 	var current_source_dice: int = target_side_data[source_stat]
 	
-	# Determine how many dice can actually be modified based on what's physically available
+	# Determine how many dice can actually be modified based on physically remaining balances
 	var actual_convert_count: int = min(max_to_convert, current_source_dice)
 	
 	if actual_convert_count <= 0:
@@ -1449,7 +1466,7 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 		return
 
 	# --- EXCLUSION FILTER ---
-	# Dynamically isolates the alternative stats (e.g., if converting Morale, filters to ONLY Offense and Defense)
+	# Dynamically isolates alternate stats (e.g., if source is Morale, filters target array to ONLY Offense and Defense)
 	var alternative_stats: Array[int] = []
 	for pool_key in stat_map.keys():
 		if pool_key != source_pool_type:
@@ -1457,10 +1474,10 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 
 	var added_counts := {Stat.OFFENCE: 0, Stat.DEFENCE: 0, Stat.MORALE: 0}
 
-	# 1. Deduct the whole target chunk safely up front
+	# 1. Deduct the whole target source segment safely up front
 	target_side_data[source_stat] -= actual_convert_count
 
-	# 2. Distribute randomly across remaining alternate pools
+	# 2. Distribute randomly across remaining destination options
 	for iteration in range(actual_convert_count):
 		var chosen_stat: int = alternative_stats[randi() % alternative_stats.size()]
 		target_side_data[chosen_stat] += 1
@@ -1470,7 +1487,7 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 	if on_event.is_valid():
 		var labels := {Stat.OFFENCE: "Offense", Stat.DEFENCE: "Defense", Stat.MORALE: "Morale"}
 		
-		# Separate conversion logs are dispatched per destination pool that gained dice
+		# Separate conversion logs are dispatched per individual tracking slice that picked up dice
 		for stat_key in added_counts:
 			var gained_count: int = added_counts[stat_key]
 			if gained_count > 0:
@@ -1483,10 +1500,9 @@ static func _convert_dice_to_random_different_dice(target_side_data: Dictionary,
 					labels[stat_key]
 				])
 		
-		# Informs layout panels to immediately update screen numbers
 		on_event.call("dice_updated", [target_role, target_side_data[Stat.OFFENCE], target_side_data[Stat.DEFENCE], target_side_data[Stat.MORALE]])
 
-	# Global master system log window print statements
+	# Sync central master debug registers
 	var parent_state: Dictionary = original_side_data.get("parent_state", {})
 	if not parent_state.is_empty() and on_event.is_valid():
 		var atk_side: Dictionary = parent_state.get(Side.ATTACKER, {})
@@ -1737,6 +1753,7 @@ static func _execute_timing_hook(window: int, state: Dictionary, _context: Array
 
 # Resolvers for instant effects
 static var EFFECT_RESOLVERS = {
+	# Generic
 	CardData.EffectType.CHOICE: _execute_choice_selection,
 	CardData.EffectType.CONDITIONAL: _execute_generic_conditional,
 	
@@ -1811,6 +1828,9 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.OPPONENT_LOSES_TOKENS_PER_SPECIFIC_UNIT_PAIR: _execute_opponent_loses_tokens_per_specific_unit_pair,
 	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_GROUND: _execute_armoured_spearhead_general_ability_ground,
 	CardData.EffectType.ARMOURED_SPEARHEAD_GENERAL_ABILITY_VOID: _execute_armoured_spearhead_general_ability_void,
+	
+	# Tyrannid
+	CardData.EffectType.STEAL_HIGHEST_DICE_TYPE: _execute_steal_highest_dice_type,
 	
 	# Necron
 	CardData.EffectType.NO_DAMAGE_TAKEN_DESTROY_UNIT: _execute_prime_no_damage_taken_destruction,
@@ -2158,10 +2178,11 @@ static func _execute_lose_specific_dice(fx: Array, _token_pools: Array, side_dat
 	_remove_dice_from_pool(target_side_data, target_role, requested_val, pool_type, card_id, side_data, on_event)
 
 static func _execute_convert_dice_to_specific_dice(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
-	var target_type: int = fx[1]      # fx[1] = target_type (0 = SELF, 1 = OPPONENT)
-	var max_to_convert: int = fx[2]   # fx[2] = count values limit
-	var target_pool_type: int = fx[3] # fx[3] = pool target category type
-	var source_pool_type: int = fx[6] if fx.size() > 6 else -1 #  Index 6 extracts strict source constraints
+	if fx[2] is Array: return
+	var target_type: int = fx[1]                                 # Index 1 = target_type (0 = SELF, 1 = OPPONENT)
+	var max_to_convert: int = fx[2]                              # Index 2 = conversion limit count
+	var source_pool_type: int = fx[3]                            # Index 3 = pool_type (Convert FROM)
+	var target_pool_type: int = fx[13] if fx.size() > 13 else -1 # Index 13 = gain_dice_type (Convert TO)
 	
 	var is_attacker := (role == "Attacker")
 	var targets_self := (target_type == 0)
@@ -2176,14 +2197,14 @@ static func _execute_convert_dice_to_specific_dice(fx: Array, _token_pools: Arra
 	if target_side_data.is_empty():
 		return
 
-	# Handoff operations along with the source restriction configuration downstream
+	# Handoff operations downstream using the newly aligned semantic parameters
 	_convert_dice_in_pool(target_side_data, target_role, max_to_convert, target_pool_type, card_id, side_data, on_event, source_pool_type)
 
 static func _execute_convert_dice_to_random_different_dice(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	if fx[2] is Array: return
-	var target_type: int = fx[1]      # fx[1] = target_type (0 = SELF, 1 = OPPONENT)
-	var max_to_convert: int = fx[2]   # fx[2] = count values limit
-	var source_pool_type: int = fx[3] # fx[3] = source pool to convert FROM (e.g., 3 = Morale)
+	var target_type: int = fx[1]      # Index 1 = target_type (0 = SELF, 1 = OPPONENT)
+	var max_to_convert: int = fx[2]   # Index 2 = conversion limit count
+	var source_pool_type: int = fx[3] # Index 3 = pool_type (Source pool to convert FROM)
 	
 	var is_attacker := (role == "Attacker")
 	var targets_self := (target_type == 0)
@@ -2197,9 +2218,8 @@ static func _execute_convert_dice_to_random_different_dice(fx: Array, _token_poo
 		
 	if target_side_data.is_empty():
 		return
-	# ----------------------
 
-	# Handoff operations entirely to the decoupled central alternative conversion pipeline
+	# Handoff operations to the random conversion pipeline
 	_convert_dice_to_random_different_dice(target_side_data, target_role, max_to_convert, source_pool_type, card_id, side_data, on_event)
 
 static func _execute_reroll(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -4247,5 +4267,32 @@ static func _execute_armoured_spearhead_general_ability_void(_fx: Array, _token_
 		else:
 			break
 
+# Tyrannid Genestealer Hybrids
+@warning_ignore("unused_parameter")
+static func _execute_steal_highest_dice_type(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	# --- 1. SYSTEM ROUTING ---
+	var player_side_data := side_data
+	var player_role := role
+	
+	var opponent_role := "Defender" if role == "Attacker" else "Attacker"
+	var opponent_side_data: Dictionary = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	
+	if opponent_side_data.is_empty() or player_side_data.is_empty(): 
+		return
+
+	# --- 2. EVALUATE TARGET POOLS ---
+	var determined_pool: int = _get_highest_amount_of_dice_type(opponent_side_data)
+	
+	if determined_pool == 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Steal skipped: %s has no dice to steal." % opponent_role, "skip_icon"])
+		return
+
+	# --- 3. EXECUTE TRANSFERS VIA PIPELINES ---
+	# A. Opponent loses 1 die from the determined pool
+	_remove_dice_from_pool(opponent_side_data, opponent_role, 1, determined_pool, card_id, side_data, on_event)
+	
+	# B. Player gains 1 die into that exact same pool type
+	_add_dice_to_pool(player_side_data, player_role, 1, determined_pool, card_id, side_data, on_event)
 
 #endregion
