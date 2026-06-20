@@ -10,7 +10,7 @@ enum FactionID {
 	ORKS,
 	ELDAR,
 	IMPERIAL_GUARD,
-	TYRANNIDS,
+	TYRANIDS,
 	NECRONS,
 }
 
@@ -125,16 +125,16 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	# --- TYRANIDS ---
 	# =========================================================================
-	db[FactionID.TYRANNIDS] = {
-		"name": "Tyrannids",
-		"debug_deck": [6003],
+	db[FactionID.TYRANIDS] = {
+		"name": "Tyranids",
+		"debug_deck": [6005],
 		"upgrade_deck": [6001],
 		"starting_combat_deck": [6001],
 		"combat_deck": [6001],
 		"units": [
 			# Ground Units
 			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 1, "morale_value": 3},
-			{"unit_type": CardData.UnitType.TYRANNID_WARRIORS, "unit_name": "Tyrannid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.TYRANID_WARRIORS, "unit_name": "Tyrannid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 3},
 			{"unit_type": CardData.UnitType.CARNIFEXES, "unit_name": "Carnifexes", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 3, "morale_value": 3},
 			{"unit_type": CardData.UnitType.HIEROPHANT_BIO_TITANS, "unit_name": "Bio Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 5, "health_value": 4, "morale_value": 3},
 			# Ships
@@ -148,7 +148,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
-		"debug_deck": [7010],
+		"debug_deck": [],
 		"upgrade_deck": [7006,7007,7008,7009,7010,7011,7012,7013,7014],
 		"starting_combat_deck": [7001,7001,7002,7002,7003,7003,7004,7004,7005,7005],
 		"combat_deck": [],
@@ -169,65 +169,6 @@ static func get_database() -> Dictionary:
 
 static func fake_db () -> Dictionary:
 	var db: Dictionary = {}
-	# =========================================================================
-	# --- IMPERIAL GUARD ---
-	# =========================================================================
-	var _IG = {
-		"name": "Imperial Guard",
-		"debug_deck": [],
-		"upgrade_deck": [],
-		"combat_deck": [],
-		"units": [
-			# Ground Units 
-			{"unit_type": CardData.UnitType.GUARDSMEN, "unit_name": "Guardsmen", "tier": 0, "is_ship": false, "unit_count": 12, "combat_value": 1, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.OGRYNS, "unit_name": "Ogryns", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, "unit_name": "Leman Russ Tanks", "tier": 2, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.WARHOUND_TITANS, "unit_name": "Warhound Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 4},
-			# Ships
-			{"unit_type": CardData.UnitType.LUNAR_CLASS_CRUISERS, "unit_name": "Lunar Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS, "unit_name": "Emperor Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 3}
-		]
-	}
-	
-	# =========================================================================
-	# --- TYRANIDS ---
-	# =========================================================================
-	var _tyrannid = {
-		"name": "Tyranids",
-		"debug_deck": [],
-		"upgrade_deck": [],
-		"combat_deck": [],
-		"units": [
-			# Ground Units
-			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 1, "morale_value": 3},
-			{"unit_type": CardData.UnitType.TYRANNID_WARRIORS, "unit_name": "Tyrannid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 3},
-			{"unit_type": CardData.UnitType.CARNIFEXES, "unit_name": "Carnifexes", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.HIEROPHANT_BIO_TITANS, "unit_name": "Bio Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 5, "health_value": 4, "morale_value": 3},
-			# Ships
-			{"unit_type": CardData.UnitType.DEVOURER_BIO_SHIPS, "unit_name": "Devourers", "tier": 0, "is_ship": true, "unit_count": 6, "combat_value": 1, "health_value": 2, "morale_value": 3},
-			{"unit_type": CardData.UnitType.LEVIATHAN_HIVE_SHIPS, "unit_name": "Hive Ships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 3, "health_value": 6, "morale_value": 4}
-		]
-	}
-	
-	# =========================================================================
-	# --- NECRONS ---
-	# =========================================================================
-	var _necrons = {
-		"name": "Necrons",
-		"debug_deck": [7001,],
-		"upgrade_deck": [7001],
-		"combat_deck": [7001],
-		"units": [
-			# Ground Units
-			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "combat_value": 2, "health_value": 3, "morale_value": 0},
-			{"unit_type": CardData.UnitType.IMMORTALS, "unit_name": "Immortals", "tier": 1, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 4, "morale_value": 1},
-			{"unit_type": CardData.UnitType.MONOLITHS, "unit_name": "Monoliths", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 3, "health_value": 5, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CTAN_SHARDS, "unit_name": "C'tan Shards", "tier": 3, "is_ship": false, "unit_count": 1, "combat_value": 3, "health_value": 6, "morale_value": 3},
-			# Ships
-			{"unit_type": CardData.UnitType.HARVEST_SHIPS, "unit_name": "Harvest Ships", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 3, "morale_value": 1},
-			{"unit_type": CardData.UnitType.CAIRN_TOMB_SHIPS, "unit_name": "Cairn Tomb Ships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 6, "morale_value": 4}
-		]
-	}
 	
 	# =========================================================================
 	# --- T'AU EMPIRE ---

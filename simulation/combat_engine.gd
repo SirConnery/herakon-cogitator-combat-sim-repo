@@ -1218,6 +1218,13 @@ static func _get_highest_amount_of_dice_type(target_side_data: Dictionary) -> in
 	
 	return tied_pools[randi() % tied_pools.size()]
 
+static func _add_extra_icons(target_side_data: Dictionary, offence: int, defence: int, morale: int) -> void:
+	var extra_icons: Array = target_side_data.get("extra_icons", [0, 0, 0])
+	extra_icons[0] += offence
+	extra_icons[1] += defence
+	extra_icons[2] += morale
+	target_side_data["extra_icons"] = extra_icons
+
 #endregion
 
 #region Passive helper functions
@@ -1792,6 +1799,8 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS: _execute_gain_token_per_specific_unrouted_units,
 	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS: _execute_gain_token_per_different_unrouted_tier_units,
 	
+	CardData.EffectType.GAIN_EXTRA_ICONS_FOR_THIS_ROUND: _execute_gain_extra_icons_for_this_round,
+	
 	CardData.EffectType.RALLY: _execute_rally, 
 	CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS: _execute_rally_all_friendly_units,
 	
@@ -1814,7 +1823,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DESTROY_LOWEST_TIER: _execute_destroy_lowest_tier,
 	CardData.EffectType.DESTROY_HIGHEST_TIER: _execute_destroy_highest_tier,
 	CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST: _execute_destroy_specific_tier_prioritize_unrouted_first,
-	CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS: _execute_destroy_specific_unit_to_gain_tokens,
+	CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS: _execute_destroy_specific_tier_unit_to_gain_tokens,
 	
 	CardData.EffectType.RETREAT_LOWEST_TIER: _execute_retreat_lowest_tier,
 	
@@ -2054,10 +2063,12 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = has_specific_tier_units(opp_side_data, 0)
 		CardData.ConditionType.OPPONENT_HAS_TIER_1_UNITS:
 			condition_passed = has_specific_tier_units(opp_side_data, 1)
+		CardData.ConditionType.HAS_AT_LEAST_2_UNITS:
+			condition_passed = has_at_least_2_units(side_data)
 		CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_AT_LEAST_2_UNITS:
-			condition_passed = has_at_least_2_units(side_data)
+			condition_passed = is_ground_combat(side_data) and has_at_least_2_units(side_data)
 		CardData.ConditionType.IS_VOID_COMBAT_AND_HAS_AT_LEAST_2_UNITS:
-			condition_passed = has_at_least_2_units(side_data)
+			condition_passed = not is_ground_combat(side_data) and has_at_least_2_units(side_data)
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -2077,6 +2088,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = (_get_current_combat_round_index(side_data) == 0)
 		CardData.ConditionType.IS_NOT_FIRST_COMBAT_ROUND:
 			condition_passed = not (_get_current_combat_round_index(side_data) == 0)
+		CardData.ConditionType.IS_NOT_LAST_COMBAT_ROUND:
+			condition_passed = not (_get_current_combat_round_index(side_data) == 3)
 		CardData.ConditionType.ALL_UNITS_HAVE_DAMAGE_IMMUNITY:
 			condition_passed = is_damage_immunity_active(side_data)
 		CardData.ConditionType.HAS_MORE_TIER_0_UNITS_THAN_OPPONENT:
@@ -2854,6 +2867,59 @@ static func _execute_gain_token_per_different_unrouted_tier_units(fx: Array, tok
 
 #endregion
 
+#region Generic Extra Icon functions
+
+static func _execute_gain_extra_icons_for_this_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	var target_type: int = fx[1]    # Index 1 = target_type (0 = SELF, 1 = OPPONENT)
+	var amount: int = fx[2]         # Index 2 = amount value to add
+	var pool_type: int = fx[3]      # Index 3 = pool_type icon category (1 = Off, 2 = Def, 3 = Morale)
+	
+	var is_attacker := (role == "Attacker")
+	var targets_self := (target_type == 0)
+	
+	# --- SYSTEM ROUTING ---
+	var target_side_data := side_data
+	var target_role := role
+	if not targets_self:
+		target_role = "Defender" if is_attacker else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty():
+		return
+		
+	var b_offence := 0
+	var b_defence := 0
+	var b_morale := 0
+	
+	# Distribute the amount count into the appropriate bucket
+	match pool_type:
+		1: b_offence = amount
+		2: b_defence = amount
+		3: b_morale = amount
+		_: return # Abort if an invalid category type passes down
+
+	# Inject the compiled changes using our synchronized extra_icons helper
+	_add_extra_icons(target_side_data, b_offence, b_defence, b_morale)
+	
+	# --- TELEMETRY PASSTHROUGH ---
+	if on_event.is_valid():
+		var labels := {1: "Offense ⚔️", 2: "Defense 🛡️", 3: "Morale 🎖️"}
+		on_event.call("ability_triggered", [card_id, " Tactical Boost: %s gained +%d extra %s icon(s)!" % [target_role, amount, labels.get(pool_type, "Unknown")], "bonus_icon"])
+		
+		# Broadcast secondary telemetry to keep external terminal layouts perfectly synced
+		var parent_state: Dictionary = side_data.get("parent_state", {})
+		if not parent_state.is_empty():
+			var atk_side: Dictionary = parent_state.get(Side.ATTACKER, {})
+			var def_side: Dictionary = parent_state.get(Side.DEFENDER, {})
+			
+			if not atk_side.is_empty() and not def_side.is_empty():
+				var atk_ex: Array = atk_side.get("extra_icons", [0, 0, 0])
+				var def_ex: Array = def_side.get("extra_icons", [0, 0, 0])
+				log_current_extra_icons(on_event, atk_ex, def_ex, "extra_icons_gain")
+
+#endregion
+
 #region Generic Rally functions
 
 static func _execute_rally(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -3040,7 +3106,6 @@ static func _execute_discard_steal_icons(fx: Array, _token_pools: Array, side_da
 	if card_db.is_empty():
 		return
 
-	#  Dynamic Target Routing (Who are we harvesting icons from?)
 	var target_type: int = fx[1] if fx.size() > 1 else CardData.TargetType.OPPONENT
 	var is_self := (target_type == CardData.TargetType.SELF)
 	
@@ -3067,16 +3132,12 @@ static func _execute_discard_steal_icons(fx: Array, _token_pools: Array, side_da
 	var stolen_defence: int = int(flat_card_data[1])
 	var stolen_morale: int = int(flat_card_data[2])
 	
-	# Apply stolen metrics directly into the caster's extra_icons array structure
-	var extra_icons: Array = side_data.get("extra_icons", [0, 0, 0])
-	extra_icons[0] += stolen_offence
-	extra_icons[1] += stolen_defence
-	extra_icons[2] += stolen_morale
-	side_data["extra_icons"] = extra_icons # Re-assign to guarantee data synchronizations
+	# Apply stolen metrics using our unified helper architecture
+	_add_extra_icons(side_data, stolen_offence, stolen_defence, stolen_morale)
 	
 	if on_event.is_valid():
 		var source_label := "their own" if is_self else "top enemy"
-		on_event.call("ability_triggered", [card_id, "  Salvage: Harvested %s card! Extra icons gained: +%d⚔️ | +%d🛡️ | +%d🎖️" % [source_label, stolen_offence, stolen_defence, stolen_morale], "discard_harvest_icon"])
+		on_event.call("ability_triggered", [card_id, " Salvage: Harvested %s card! Extra icons gained: +%d⚔️ | +%d🛡️ | +%d🎖️" % [source_label, stolen_offence, stolen_defence, stolen_morale], "discard_harvest_icon"])
 
 	# Recycling Rule: Route card safely straight back into its original deck
 	add_specific_card_to_combat_deck(target_side, stolen_card_id)
@@ -3468,7 +3529,7 @@ static func _execute_destroy_specific_tier_prioritize_unrouted_first(fx: Array, 
 		else:
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No matching tier %d units found on %s's board." % [target_tier_filter, target_role], "skip_icon"])
 
-static func _execute_destroy_specific_unit_to_gain_tokens(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_destroy_specific_tier_unit_to_gain_tokens(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	# --- 0. MAP EXACT ARRAY INDICES FROM YOUR LAYOUT ---
 	var target_type: int = fx[1]
 	var token_val: int = fx[2]                                 # Index 2 = token value payout

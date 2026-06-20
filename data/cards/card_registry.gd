@@ -82,9 +82,12 @@ enum CardID {
 	IG_HAMMER_OF_THE_EMPEROR     = 5013,
 	IG_TITAN_SUPPORT             = 5014,
 	
-	TYRANNID_HORMAGAUNT_BROOD    = 6001,
-	TYRANNID_GENESTEALER_HYBRIDS = 6002,
-	TYRANNID_HIVE_TYRANT         = 6003,
+	TYRANID_HORMAGAUNT_BROOD    = 6001,
+	TYRANID_GENESTEALER_HYBRIDS = 6002,
+	TYRANID_HIVE_TYRANT         = 6003,
+	TYRANID_BURROWING_ORGANISMS = 6004,
+	TYRANID_RAIN_OF_SPORES      = 6005,
+	TYRANID_WINGED_HORROR       = 6006,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -2912,7 +2915,7 @@ static func get_database() -> Dictionary:
 	# --- CARD 6001: Hormagaunt Brood ---
 	# ==========================================================================
 	card = CardData.new()
-	card.card_id = CardID.TYRANNID_HORMAGAUNT_BROOD
+	card.card_id = CardID.TYRANID_HORMAGAUNT_BROOD
 	card.card_name = "Hormagaunt Brood"
 	card.card_tier = CardData.CardTier.STARTER
 	card.offence_icons = 1
@@ -2935,7 +2938,7 @@ static func get_database() -> Dictionary:
 	
 	# --- IF OUTER TRUE: Ground Combat Sacrifice (Tier 0) ---
 	branch_true = CardEffect.new()
-	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
 	branch_true.target_type = CardData.TargetType.SELF
 	branch_true.value = 3
 	branch_true.specific_unit_tier = 0
@@ -2950,7 +2953,7 @@ static func get_database() -> Dictionary:
 	
 	# --- IF INNER TRUE: Void Combat Sacrifice (Tier 0) ---
 	branch_fork_true = CardEffect.new()
-	branch_fork_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS
+	branch_fork_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
 	branch_fork_true.target_type = CardData.TargetType.SELF
 	branch_fork_true.value = 3
 	branch_fork_true.specific_unit_tier = 0
@@ -2970,7 +2973,7 @@ static func get_database() -> Dictionary:
 	# --- CARD 6002: Genestealer Hybrids ---
 	# ==========================================================================
 	card = CardData.new()
-	card.card_id = CardID.TYRANNID_GENESTEALER_HYBRIDS
+	card.card_id = CardID.TYRANID_GENESTEALER_HYBRIDS
 	card.card_name = "Genestealer Hybrids"
 	card.card_tier = CardData.CardTier.STARTER
 	card.offence_icons = 1
@@ -2990,11 +2993,11 @@ static func get_database() -> Dictionary:
 	# --- CARD 6003: Hive Tyrant ---
 	# ==========================================================================
 	card = CardData.new()
-	card.card_id = CardID.TYRANNID_HIVE_TYRANT
+	card.card_id = CardID.TYRANID_HIVE_TYRANT
 	card.card_name = "Hive Tyrant"
 	card.card_tier = CardData.CardTier.STARTER
 	card.offence_icons = 1
-	card.required_unit_types = [CardData.UnitType.TYRANNID_WARRIORS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	card.required_unit_types = [CardData.UnitType.TYRANID_WARRIORS, CardData.UnitType.DEVOURER_BIO_SHIPS]
 	
 	# --- GENERAL ABILITY ---
 	# Play the top/random card from the deck without resolving its abilities
@@ -3035,6 +3038,84 @@ static func get_database() -> Dictionary:
 	fx_u_2.choices.append(opt_u_b)
 	
 	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6004: Burrowing Organisms ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_BURROWING_ORGANISMS
+	card.card_name = "Burrowing Organisms"
+	card.card_tier = CardData.CardTier.STARTER
+	card.defence_icons = 1
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY ---
+	# Branch logic based on attacker status
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.IS_ATTACKING
+	
+	# IF TRUE: Gaining ground on assault -> Gain 2 Defence Tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_1.choices.append(branch_true)
+	
+	# IF FALSE / ELSE:  Spawn 1 Reinforcement Token
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	fx_1.else_choices.append(branch_else)
+	
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6005: Rain of Spores ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_RAIN_OF_SPORES
+	card.card_name = "Rain of Spores"
+	card.card_tier = CardData.CardTier.STARTER
+	card.defence_icons = 1
+	card.required_unit_types = []
+	
+	# No General or Unit abilities
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6006: Winged Horror ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_WINGED_HORROR
+	card.card_name = "Winged Horror"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 2
+	card.required_unit_types = [CardData.UnitType.TYRANID_WARRIORS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS
+	
+	# --- IF TRUE: Destroy a Tier 0 unit to harvest 3 Offence Tokens ---
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 3
+	branch_true.specific_unit_tier = 0
+	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_1.choices.append(branch_true)
+	
+	card.general_ability.append(fx_1)
 	
 	db[card.card_id] = card
 	
