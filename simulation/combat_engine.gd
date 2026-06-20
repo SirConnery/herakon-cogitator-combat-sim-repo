@@ -28,7 +28,13 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 	# Initialize snapshot arrays to cache unit ability qualification histories
 	atk["unit_abilities_unlocked"] = [false, false, false]
 	def["unit_abilities_unlocked"] = [false, false, false]
-
+	
+	# Initialize rare variables to memory
+	atk["next_round_additional_damage_reduction"] = 0
+	def["next_round_additional_damage_reduction"] = 0
+	atk["next_round_additional_damage_increase"] = 0
+	def["next_round_additional_damage_increase"] = 0
+	
 	# --- 2. DICE INITIALIZATION & COUNTERS ---
 	var atk_dice_offence := 0
 	var atk_dice_defence := 0
@@ -108,6 +114,18 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["no_damage_taken_retreat_effect"] = null
 		def["no_damage_taken_retreat_effect"] = null
 		
+		# Reset damage reduction and add values waiting from last round
+		atk["additional_damage_reduction"] = atk["next_round_additional_damage_reduction"]
+		def["additional_damage_reduction"] = def["next_round_additional_damage_reduction"]
+		atk["additional_damage_increase"] = atk["next_round_additional_damage_increase"]
+		def["additional_damage_increase"] = def["next_round_additional_damage_increase"]
+		
+		# Reset the next-round buffers back to 0
+		atk["next_round_additional_damage_reduction"] = 0
+		def["next_round_additional_damage_reduction"] = 0
+		atk["next_round_additional_damage_increase"] = 0
+		def["next_round_additional_damage_increase"] = 0
+		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
 				on_event.call("early_termination", [])
@@ -116,6 +134,15 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		# Reset modifier variables and clear card status structures per round
 		atk["extra_icons"] = [0, 0, 0]
 		def["extra_icons"] = [0, 0, 0]
+		
+		# Check for next round extra icon modifiers
+		if atk.has("next_round_extra_icons"):
+			atk["extra_icons"] = atk["next_round_extra_icons"]
+			atk.erase("next_round_extra_icons")
+			
+		if def.has("next_round_extra_icons"):
+			def["extra_icons"] = def["next_round_extra_icons"]
+			def.erase("next_round_extra_icons")
 		
 		#region Special ability round variables
 		# -1 means inactive sentinel. Bypasses routing limits unless explicitly set.
@@ -233,50 +260,89 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 	var atk: Dictionary = state[Side.ATTACKER]
 	var def: Dictionary = state[Side.DEFENDER]
 	
-	# 1. Gather true field state configurations dynamically
+	# Get active icons from cards played this round
 	var atk_card_icons := _get_live_card_icons(atk, card_db, round_index)
 	var def_card_icons := _get_live_card_icons(def, card_db, round_index)
 	
-	# 2. Trigger centralized telemetry logging hooks if valid observer attached
+	# Log info for UI tracking
 	if on_event.is_valid():
 		if pass_index > 0:
-			on_event.call("ability_triggered", [atk_card_id, "--- BONUS ASSESS DAMAGE STEP PASS (Iteration %d) ---" % pass_index, "zap_icon" ])
-			
+			on_event.call("ability_triggered", [atk_card_id, "--- BONUS DAMAGE STEP (Pass %d) ---" % pass_index, "zap_icon" ])
 		_log_phase_telemetry("damage_step", state, card_db, round_index, on_event, token_pools, atk_card_icons, def_card_icons)
 
-	# --- PROCESS DELAYED EFFECTS ---
-	# Process effects delayed until the start of the damage assessment pass
+	# Handle items delayed until the damage step starts
 	if pass_index == 0:
 		_process_delayed_effects_start_of_damage_step(state)
 
-	# 3. Compile tactical attribute modifications 
+	# Grab extra icons granted by abilities
 	var atk_ex: Array = atk.get("extra_icons", [0, 0, 0])
 	var def_ex: Array = def.get("extra_icons", [0, 0, 0])
 
-	# 4. Instantiate temporary calculation scratchpad vector
-	var context := [0, 0, 0, 0, 0, 0] # [atk_atk, atk_def, def_atk, def_def, raw_atk_dmg, raw_def_dmg]
+	# Add up total Offense and Defense pools for both sides
+	var context := [0, 0, 0, 0, 0, 0] # [atk_off, atk_def, def_off, def_def, raw_atk_dmg, raw_def_dmg]
 	context[0] = atk[Stat.OFFENCE] + atk_card_icons[0] + token_pools[0] + atk_ex[0] 
 	context[1] = atk[Stat.DEFENCE] + atk_card_icons[1] + token_pools[1] + atk_ex[1] 
 	context[2] = def[Stat.OFFENCE] + def_card_icons[0] + token_pools[2] + def_ex[0] 
 	context[3] = def[Stat.DEFENCE] + def_card_icons[1] + token_pools[3] + def_ex[1] 
 
-	# 5. Pipeline damage calculations across timeline timing windows
 	_execute_timing_hook(CardData.TimingWindow.BEFORE_DAMAGE, state, context, round_index, card_db, on_event)
 
 	if on_event.is_valid():
 		on_event.call("damage_pre_calculated", ["Attacker", context[0], context[1]])
 		on_event.call("damage_pre_calculated", ["Defender", context[2], context[3]])
 	
-	context[4] = max(0, context[0] - context[3]) 
-	context[5] = max(0, context[2] - context[1]) 
+	# Calculate baseline damage (Offense minus Defense)
+	context[4] = max(0, context[0] - context[3]) # Dealt to Defender
+	context[5] = max(0, context[2] - context[1]) # Dealt to Attacker
 
 	_execute_timing_hook(CardData.TimingWindow.DURING_DAMAGE, state, context, round_index, card_db, on_event)
 	
+	# --- DAMAGE MODIFIERS (Increase vs Reduction) ---
+	var atk_di: int = atk.get("additional_damage_increase", 0)
+	var atk_dr: int = atk.get("additional_damage_reduction", 0)
+	var def_di: int = def.get("additional_damage_increase", 0)
+	var def_dr: int = def.get("additional_damage_reduction", 0)
+	
+	# 1. Attacker hitting Defender
+	if atk_di > 0 or def_dr > 0:
+		var unblockable_damage = max(0, atk_di - def_dr)
+		var remaining_reduction = max(0, def_dr - atk_di)
+		
+		var base_damage = context[4]
+		var reduced_base_damage = max(0, base_damage - remaining_reduction)
+		
+		context[4] = reduced_base_damage + unblockable_damage
+		
+		if on_event.is_valid():
+			if unblockable_damage > 0:
+				on_event.call("ability_triggered", [atk_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
+			var absorbed = base_damage - reduced_base_damage
+			if absorbed > 0:
+				on_event.call("ability_triggered", [def_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
+
+	# 2. Defender hitting Attacker
+	if def_di > 0 or atk_dr > 0:
+		var unblockable_damage = max(0, def_di - atk_dr)
+		var remaining_reduction = max(0, atk_dr - def_di)
+		
+		var base_damage = context[5]
+		var reduced_base_damage = max(0, base_damage - remaining_reduction)
+		
+		context[5] = reduced_base_damage + unblockable_damage
+		
+		if on_event.is_valid():
+			if unblockable_damage > 0:
+				on_event.call("ability_triggered", [def_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
+			var absorbed = base_damage - reduced_base_damage
+			if absorbed > 0:
+				on_event.call("ability_triggered", [atk_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
+	
+	# Log final resolved numbers
 	if on_event.is_valid():
 		on_event.call("damage_resolved", ["Attacker", context[5]])
 		on_event.call("damage_resolved", ["Defender", context[4]])
 
-	# 6. Evaluate routing thresholds and write back state mutations
+	# Check routing and apply final damage values
 	var def_routing_lethal := _is_routing_lethal(def, atk)
 	var atk_routing_lethal := _is_routing_lethal(atk, def)
 
@@ -1225,6 +1291,13 @@ static func _add_extra_icons(target_side_data: Dictionary, offence: int, defence
 	extra_icons[2] += morale
 	target_side_data["extra_icons"] = extra_icons
 
+static func _add_next_round_extra_icons(target_side_data: Dictionary, offence: int, defence: int, morale: int) -> void:
+	var next_ex: Array = target_side_data.get("next_round_extra_icons", [0, 0, 0])
+	next_ex[0] += offence
+	next_ex[1] += defence
+	next_ex[2] += morale
+	target_side_data["next_round_extra_icons"] = next_ex
+
 #endregion
 
 #region Passive helper functions
@@ -1800,6 +1873,12 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS: _execute_gain_token_per_different_unrouted_tier_units,
 	
 	CardData.EffectType.GAIN_EXTRA_ICONS_FOR_THIS_ROUND: _execute_gain_extra_icons_for_this_round,
+	CardData.EffectType.GAIN_EXTRA_ICONS_FOR_NEXT_ROUND: _execute_gain_extra_icons_for_next_round,
+	
+	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_INCREASE_FOR_THIS_ROUND: _execute_add_additional_damage_increase_for_this_round,
+	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_THIS_ROUND: _execute_add_additional_damage_reduction_for_this_round,
+	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_INCREASE_FOR_NEXT_ROUND: _execute_add_additional_damage_increase_for_next_round,
+	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_NEXT_ROUND: _execute_add_additional_damage_reduction_for_next_round,
 	
 	CardData.EffectType.RALLY: _execute_rally, 
 	CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS: _execute_rally_all_friendly_units,
@@ -2069,6 +2148,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = is_ground_combat(side_data) and has_at_least_2_units(side_data)
 		CardData.ConditionType.IS_VOID_COMBAT_AND_HAS_AT_LEAST_2_UNITS:
 			condition_passed = not is_ground_combat(side_data) and has_at_least_2_units(side_data)
+		CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT:
+			condition_passed = has_at_least_2_units(side_data) and has_specific_tier_units(side_data, 0)
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -2917,6 +2998,104 @@ static func _execute_gain_extra_icons_for_this_round(fx: Array, _token_pools: Ar
 				var atk_ex: Array = atk_side.get("extra_icons", [0, 0, 0])
 				var def_ex: Array = def_side.get("extra_icons", [0, 0, 0])
 				log_current_extra_icons(on_event, atk_ex, def_ex, "extra_icons_gain")
+
+static func _execute_gain_extra_icons_for_next_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	var target_type: int = fx[1]    # Index 1 = target_type (0 = SELF, 1 = OPPONENT)
+	var amount: int = fx[2]         # Index 2 = amount value to add
+	var pool_type: int = fx[3]      # Index 3 = pool_type icon category (1 = Off, 2 = Def, 3 = Morale)
+	
+	var is_attacker := (role == "Attacker")
+	var targets_self := (target_type == 0)
+	
+	# --- SYSTEM ROUTING ---
+	var target_side_data := side_data
+	var target_role := role
+	if not targets_self:
+		target_role = "Defender" if is_attacker else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty():
+		return
+		
+	var b_offence := 0
+	var b_defence := 0
+	var b_morale := 0
+	
+	match pool_type:
+		1: b_offence = amount
+		2: b_defence = amount
+		3: b_morale = amount
+		_: return
+
+	# Safely queue changes for the loop collection check above
+	_add_next_round_extra_icons(target_side_data, b_offence, b_defence, b_morale)
+	
+	# --- TELEMETRY PASSTHROUGH ---
+	if on_event.is_valid():
+		var labels := {1: "Offense ⚔️", 2: "Defense 🛡️", 3: "Morale 🎖️"}
+		on_event.call("ability_triggered", [card_id, " Tactical Foresight: %s gained +%d extra %s icon(s) for the NEXT round!" % [target_role, amount, labels.get(pool_type, "Unknown")], "bonus_icon"])
+
+#endregion
+
+#region Additional Damage functions
+static func _execute_add_additional_damage_increase_for_this_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	
+	# One-liner: Use side_data if targeting Self (0), otherwise grab the opponent
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): return
+	
+	var amount: int = fx[2]
+	target_side["additional_damage_increase"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Overwhelming Power: %s gained +%d Piercing Damage!" % [t_role, amount], "crossed_swords"])
+
+
+static func _execute_add_additional_damage_reduction_for_this_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	
+	# One-liner: Use side_data if targeting Self (0), otherwise grab the opponent
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): return
+	
+	var amount: int = fx[2]
+	target_side["additional_damage_reduction"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Heavy Armor: %s gained +%d Damage Reduction!" % [t_role, amount], "shield_icon"])
+
+static func _execute_add_additional_damage_increase_for_next_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	
+	# One-liner: Use side_data if targeting Self (0), otherwise grab the opponent
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): return
+	
+	var amount: int = fx[2]
+	target_side["next_round_additional_damage_increase"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Foresight: %s gained +%d Piercing Damage for the NEXT round!" % [t_role, amount], "crossed_swords"])
+
+
+static func _execute_add_additional_damage_reduction_for_next_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	
+	# One-liner: Use side_data if targeting Self (0), otherwise grab the opponent
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): return
+	
+	var amount: int = fx[2]
+	target_side["next_round_additional_damage_reduction"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Foresight: %s gained +%d Damage Reduction for the NEXT round!" % [t_role, amount], "shield_icon"])
 
 #endregion
 

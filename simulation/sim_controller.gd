@@ -101,7 +101,6 @@ func _execute_simulation_heavy_lifting() -> void:
 					var def_debug: Array = def_profile.get("debug_deck", [])
 					
 					var atk_override: Array = []
-					# FIXED: Respect master testing override configurations before building arrays
 					if GameStageGenerator.use_debug_deck_for_testing and not atk_debug.is_empty():
 						atk_override.resize(10)
 						atk_override.fill(atk_debug[0])
@@ -130,7 +129,7 @@ func _execute_simulation_heavy_lifting() -> void:
 				var job: Array = task_queue[task_index]
 				var local_matches: Array = []
 				
-				# Unpack parameters from sequential array indices (Blistering Fast)
+				# Unpack parameters from sequential array indices
 				var job_atk_id: int = job[0]
 				var job_def_id: int = job[1]
 				var job_stage: int  = job[2]
@@ -171,7 +170,7 @@ func _execute_simulation_heavy_lifting() -> void:
 					var combat_start_atk_pool: Array = attacker_blueprint["combat_deck"] + attacker_blueprint["cards_in_hand"]
 					var combat_start_def_pool: Array = defender_blueprint["combat_deck"] + defender_blueprint["cards_in_hand"]
 					
-					# FIXED: Instantiate match with deep duplicates so engine mutations don't overwrite references
+					# Instantiate match with deep duplicates so engine mutations don't overwrite references
 					var match_state: Dictionary = _instantiate_match_state(attacker_blueprint.duplicate(true), defender_blueprint.duplicate(true))
 					match_state["card_db"] = flat_card_db
 					match_state["is_ground_combat"] = is_ground

@@ -88,6 +88,8 @@ enum CardID {
 	TYRANID_BURROWING_ORGANISMS = 6004,
 	TYRANID_RAIN_OF_SPORES      = 6005,
 	TYRANID_WINGED_HORROR       = 6006,
+	TYRANID_RIPPER_SWARMS       = 6007,
+	TYRANID_WARRIOR_BROOD       = 6009,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -3103,7 +3105,7 @@ static func get_database() -> Dictionary:
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
 	fx_1.effect_type = CardData.EffectType.CONDITIONAL
-	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT
 	
 	# --- IF TRUE: Destroy a Tier 0 unit to harvest 3 Offence Tokens ---
 	branch_true = CardEffect.new()
@@ -3113,6 +3115,73 @@ static func get_database() -> Dictionary:
 	branch_true.specific_unit_tier = 0
 	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
 	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_1.choices.append(branch_true)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	# Gain 2 extra Offence icons for the NEXT round
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_EXTRA_ICONS_FOR_NEXT_ROUND
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2
+	fx_u_1.pool_type = CardData.DicePoolType.OFFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6007: Ripper Swarms ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_RIPPER_SWARMS
+	card.card_name = "Ripper Swarms"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 2
+	card.required_unit_types = [CardData.UnitType.GAUNTS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	# Gain 2 Offence Tokens
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 2
+	fx_1.pool_type = CardData.CombatTokenType.OFFENSE
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6009: Warrior Brood ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_WARRIOR_BROOD
+	card.card_name = "Warrior Brood"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.TYRANID_WARRIORS, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT
+	
+	# First effect on true branch: Sacrifice a Tier 0 unit for 2 Defense Tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.specific_unit_tier = 0
+	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_true.gain_token_type = CardData.CombatTokenType.DEFENSE
+	fx_1.choices.append(branch_true)
+	
+	# Reuse branch_true pointer for the second block: +2 Damage Reduction next round
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_NEXT_ROUND
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
 	fx_1.choices.append(branch_true)
 	
 	card.general_ability.append(fx_1)
