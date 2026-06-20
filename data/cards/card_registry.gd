@@ -82,6 +82,8 @@ enum CardID {
 	IG_HAMMER_OF_THE_EMPEROR     = 5013,
 	IG_TITAN_SUPPORT             = 5014,
 	
+	TYRANNID_HORMAGAUNT_BROOD    = 6001,
+	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
 	NECRON_FORETELLING_CRYPTEK   = 7003,
@@ -2902,6 +2904,64 @@ static func get_database() -> Dictionary:
 	fx_u_1.value = 2 # Sets the structural max_tier threshold to Tier 2 and below
 	card.unit_ability.append(fx_u_1)
 
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6001: Hormagaunt Brood ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANNID_HORMAGAUNT_BROOD
+	card.card_name = "Hormagaunt Brood"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.required_unit_types = [CardData.UnitType.GAUNTS, CardData.UnitType.DEVOURER_BIO_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	# Gain 1 Defence Token
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	fx_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY (NESTED CONDITIONAL BRANCHES) ---
+	# Outer Gate: Check if Ground Combat conditions match
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_AT_LEAST_2_UNITS
+	
+	# --- IF OUTER TRUE: Ground Combat Sacrifice (Tier 0) ---
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 3
+	branch_true.specific_unit_tier = 0
+	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.choices.append(branch_true)
+	
+	# --- IF OUTER FALSE: Explicitly check Void Combat conditions ---
+	fork_1 = CardEffect.new()
+	fork_1.effect_type = CardData.EffectType.CONDITIONAL
+	fork_1.condition_type = CardData.ConditionType.IS_VOID_COMBAT_AND_HAS_AT_LEAST_2_UNITS
+	
+	# --- IF INNER TRUE: Void Combat Sacrifice (Tier 0) ---
+	branch_fork_true = CardEffect.new()
+	branch_fork_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS
+	branch_fork_true.target_type = CardData.TargetType.SELF
+	branch_fork_true.value = 3
+	branch_fork_true.specific_unit_tier = 0
+	branch_fork_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_fork_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fork_1.choices.append(branch_fork_true)
+	
+	# Pipe the void branch check directly into the ground check's failure route
+	fx_u_1.else_choices.append(fork_1)
+	
+	# Append the master conditional gate to the card execution stack
+	card.unit_ability.append(fx_u_1)
+	
 	db[card.card_id] = card
 	
 	# ==========================================================================

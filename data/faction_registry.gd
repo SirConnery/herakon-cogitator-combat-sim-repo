@@ -10,6 +10,7 @@ enum FactionID {
 	ORKS,
 	ELDAR,
 	IMPERIAL_GUARD,
+	TYRANNIDS,
 	NECRONS,
 }
 
@@ -118,6 +119,27 @@ static func get_database() -> Dictionary:
 			# Ships
 			{"unit_type": CardData.UnitType.LUNAR_CLASS_CRUISERS, "unit_name": "Lunar Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
 			{"unit_type": CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS, "unit_name": "Emperor Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 3}
+		]
+	}
+	
+	# =========================================================================
+	# --- TYRANIDS ---
+	# =========================================================================
+	db[FactionID.TYRANNIDS] = {
+		"name": "Tyrannids",
+		"debug_deck": [6001],
+		"upgrade_deck": [6001],
+		"starting_combat_deck": [6001],
+		"combat_deck": [6001],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 1, "morale_value": 3},
+			{"unit_type": CardData.UnitType.TYRANNID_WARRIORS, "unit_name": "Tyrannid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CARNIFEXES, "unit_name": "Carnifexes", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.HIEROPHANT_BIO_TITANS, "unit_name": "Bio Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 5, "health_value": 4, "morale_value": 3},
+			# Ships
+			{"unit_type": CardData.UnitType.DEVOURER_BIO_SHIPS, "unit_name": "Devourers", "tier": 0, "is_ship": true, "unit_count": 6, "combat_value": 1, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.LEVIATHAN_HIVE_SHIPS, "unit_name": "Hive Ships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 3, "health_value": 6, "morale_value": 4}
 		]
 	}
 	

@@ -495,7 +495,7 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 		fx.max_value,            # Index 11
 		fx.gain_per_unit_type,   # Index 12
 		fx.gain_dice_type,       # Index 13
-		fx.specific_unit_tier,      # Index 14
+		fx.specific_unit_tier,   # Index 14
 	]
 
 

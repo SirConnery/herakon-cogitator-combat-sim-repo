@@ -828,6 +828,16 @@ static func _count_unrouted_units(side_data: Dictionary) -> int:
 				count += 1
 	return count
 
+static func has_at_least_2_units(player_state: Dictionary) -> bool:
+	var count: int = 0
+	for squad in player_state["squads"]:
+		for hp in squad["alive_figures"]:
+			if hp > 0:
+				count += 1
+				if count >= 2:
+					return true
+	return false
+
 ## Count if you have more unrouted units than opponent
 static func _has_more_unrouted_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
 	return _count_unrouted_units(side_data) > _count_unrouted_units(opp_side_data)
@@ -1775,6 +1785,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DESTROY_LOWEST_TIER: _execute_destroy_lowest_tier,
 	CardData.EffectType.DESTROY_HIGHEST_TIER: _execute_destroy_highest_tier,
 	CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST: _execute_destroy_specific_tier_prioritize_unrouted_first,
+	CardData.EffectType.DESTROY_SPECIFIC_UNIT_TO_GAIN_TOKENS: _execute_destroy_specific_unit_to_gain_tokens,
 	
 	CardData.EffectType.DELAYED_UNTIL_START_OF_DAMAGE_STEP: _execute_delay_until_damage_step,
 	
@@ -2009,6 +2020,10 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = has_specific_tier_units(opp_side_data, 0)
 		CardData.ConditionType.OPPONENT_HAS_TIER_1_UNITS:
 			condition_passed = has_specific_tier_units(opp_side_data, 1)
+		CardData.ConditionType.IS_GROUND_COMBAT_AND_HAS_AT_LEAST_2_UNITS:
+			condition_passed = has_at_least_2_units(side_data)
+		CardData.ConditionType.IS_VOID_COMBAT_AND_HAS_AT_LEAST_2_UNITS:
+			condition_passed = has_at_least_2_units(side_data)
 		
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_OPPONENT:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data,opp_side_data)
@@ -3418,6 +3433,99 @@ static func _execute_destroy_specific_tier_prioritize_unrouted_first(fx: Array, 
 			on_event.call("ability_triggered", [card_id, " Destroyed %s tier %d unit(s) (Prioritizing Unrouted): [%s]" % [target_role, target_tier_filter, list_string], "skull_icon"])
 		else:
 			on_event.call("ability_triggered", [card_id, " Effect skipped: No matching tier %d units found on %s's board." % [target_tier_filter, target_role], "skip_icon"])
+
+static func _execute_destroy_specific_unit_to_gain_tokens(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	# --- 0. MAP EXACT ARRAY INDICES FROM YOUR LAYOUT ---
+	var target_type: int = fx[1]
+	var token_val: int = fx[2]                                 # Index 2 = token value payout
+	var target_tier_filter: int = fx[14] if fx.size() > 14 else -1 # Index 14 = specific unit tier
+	var target_mode: int = fx[8] if fx.size() > 8 else 0      # Index 8 = destruction_mode
+	var pool_type: int = fx[9] if fx.size() > 9 else 0         # Index 9 = gain_token_type
+	
+	var count_to_destroy := 1                                 # Standard cost execution size
+
+	# --- 1. SYSTEM ROUTING ---
+	var target_side_data := side_data
+	var target_role := role
+	
+	if target_type != 0: # 0 = Self, anything else = Opponent
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		target_side_data = side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+		
+	if target_side_data.is_empty():
+		return
+
+	# --- 2. TARGETED DESTRUCTION PROCESSING ---
+	var destroyed_count := 0
+	var victim_names: Array[String] = []
+
+	while destroyed_count < count_to_destroy:
+		var target_squad: Dictionary = {}
+		var target_fig_idx: int = -1
+		
+		for squad in target_side_data["squads"]:
+			var squad_tier: int = squad.get("tier", 0)
+			
+			# Filter out right away if this squad doesn't match our exact target tier
+			if squad_tier != target_tier_filter:
+				continue
+				
+			for i in range(squad["alive_figures"].size()):
+				if squad["alive_figures"][i] <= 0:
+					continue
+					
+				var is_routed: bool = squad["figures_routed"][i]
+				if target_mode == CardData.DestructionMode.ROUTED and not is_routed: continue
+				if target_mode == CardData.DestructionMode.UNROUTED and is_routed: continue
+				
+				# First valid matching candidate locked in
+				if target_squad.is_empty():
+					target_squad = squad
+					target_fig_idx = i
+					continue
+					
+				# Mode ANY logic tie-breaker optimization: prioritize unrouted targets
+				if target_mode == CardData.DestructionMode.ANY:
+					var current_target_routed: bool = target_squad["figures_routed"][target_fig_idx]
+					if not is_routed and current_target_routed:
+						target_squad = squad
+						target_fig_idx = i
+						
+		if not target_squad.is_empty() and target_fig_idx != -1:
+			victim_names.append(target_squad["name"])
+			_destroy_figure(target_squad, target_fig_idx, target_role, on_event)
+			destroyed_count += 1
+		else:
+			break # Exit evaluation loops when no eligible units remain
+
+	# --- 3. CONDITIONAL REWARD & TELEMETRY ---
+	if destroyed_count > 0:
+		# A. Fire destruction telemetry matching your system logs style
+		if on_event.is_valid():
+			var list_string := ", ".join(victim_names)
+			var mode_label: String = CardData.DestructionMode.keys()[target_mode]
+			on_event.call("ability_triggered", [card_id, " Destroyed %s tier %d unit(s) (%s Mode): [%s]" % [target_role, target_tier_filter, mode_label, list_string], "skull_icon"])
+		
+		# B. Process conditional token gains
+		var is_opponent: bool = (target_type != 0)
+		var effective_token := _validate_token_type(pool_type)
+		var label := "Offence" if effective_token == CardData.CombatTokenType.OFFENSE else "Defence"
+		
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, "Resolved GAIN_COMBAT_TOKEN: %s gained +%d %s Token(s) via Sacrifice." % [target_role, token_val, label], "token_icon"])
+			
+		var parent_state: Dictionary = side_data.get("parent_state", {})
+		_gain_or_lose_tokens(token_pools, role, effective_token, token_val, is_opponent, parent_state)
+		
+		# C. Dispatch master UI counters sync pass
+		if on_event.is_valid():
+			var target_base_idx := 0 if target_role == "Attacker" else 2
+			on_event.call("tokens_updated", [target_role, token_pools[target_base_idx], token_pools[target_base_idx + 1]])
+	else:
+		# D. Fire clean skip warning when player has nothing valid left to sacrifice
+		if on_event.is_valid():
+			var mode_label: String = CardData.DestructionMode.keys()[target_mode]
+			on_event.call("ability_triggered", [card_id, " Effect skipped: No matching tier %d units (%s Mode) found on %s's board." % [target_tier_filter, mode_label, target_role], "skip_icon"])
 
 
 #endregion
