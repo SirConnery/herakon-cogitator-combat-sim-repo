@@ -115,6 +115,11 @@ enum CardID {
 	TAU_KROOT_HUNTING_PACKS      = 8001,
 	TAU_STEALTH_TEAMS            = 8002,
 	TAU_CROSSFIRE                = 8003,
+	TAU_TACTICAL_RETREAT         = 8004,
+	TAU_PATHFINDER_TEAMS         = 8005,
+	TAU_MONT_KA                  = 8006,
+	TAU_KAUYON                   = 8007,
+	TAU_EVASION                  = 8008,
 	
 	
 	
@@ -3173,7 +3178,7 @@ static func get_database() -> Dictionary:
 	card.defence_icons = 1
 	card.required_unit_types = []
 	
-	# --- GENERAL ABILITY 1 ---
+	# --- GENERAL ABILITY 1: CONDITIONAL TOKEN SCALING ---
 	fx_1 = CardEffect.new()
 	fx_1.effect_type = CardData.EffectType.CONDITIONAL
 	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_3_TIER_0_UNITS
@@ -3195,19 +3200,26 @@ static func get_database() -> Dictionary:
 	
 	card.general_ability.append(fx_1)
 	
-	# --- GENERAL ABILITY 2 (DELAYED) ---
+	# --- GENERAL ABILITY 2: IMMEDIATE SNAPSHOT PASS ---
+	# Takes the snapshot state instantly when the card is played
 	fx_2 = CardEffect.new()
-	fx_2.effect_type = CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP
+	fx_2.effect_type = CardData.EffectType.TAKE_TERMAGANT_BROOD_ABILITY_2_SNAPSHOT
 	fx_2.target_type = CardData.TargetType.SELF
-	
-	# Inner payload effect captured when the engine arrives at the end of assessment pass
-	node = CardEffect.new()
-	node.effect_type = CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND
-	node.target_type = CardData.TargetType.SELF
-	node.value = 1 # Acts as the integer scaling multiplier coefficient
-	
-	fx_2.choices = [node]
 	card.general_ability.append(fx_2)
+	
+	# --- GENERAL ABILITY 3: DELAYED CASUALTY EVALUATION ---
+	# Gated execution that sleeps until the damage step completes assessment loops
+	fx_3 = CardEffect.new()
+	fx_3.effect_type = CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP
+	fx_3.target_type = CardData.TargetType.SELF
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.RESOLVE_TERMAGANT_BROOD_ABILITY_2
+	node.target_type = CardData.TargetType.SELF
+	node.value = 1 # Scaling multiplier coefficient
+	
+	fx_3.choices.append(node)
+	card.general_ability.append(fx_3)
 	
 	db[card.card_id] = card
 	
@@ -4228,6 +4240,149 @@ static func get_database() -> Dictionary:
 	fx_u_1.value = 2
 	fx_u_1.pool_type = CardData.CombatTokenType.OFFENSE
 	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8004: Tactical Retreat ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_TACTICAL_RETREAT
+	card.card_name = "Tactical Retreat"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 0
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2
+	fx_u_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8005: Pathfinder Teams ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_PATHFINDER_TEAMS
+	card.card_name = "Pathfinder Teams"
+	card.card_tier = CardData.CardTier.STARTER
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.PLAY_RANDOM_CARD_AND_RESOLVE_ABILITIES
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8006: Mont'ka ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_MONT_KA
+	card.card_name = "Mont'ka"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 1
+	card.defence_icons = 0
+	card.required_unit_types = [CardData.UnitType.CRISIS_BATTLE_SUITS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE
+	
+	# True Branch: Spend up to 2 Morale dice to gain 2 Offence tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.max_spend = 2
+	branch_true.pool_type = CardData.DicePoolType.MORALE
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.choices.append(branch_true)
+	
+	# Else Branch: Spend up to 2 Defence dice to gain 2 Offence tokens
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 2
+	branch_else.max_spend = 2
+	branch_else.pool_type = CardData.DicePoolType.DEFENSE
+	branch_else.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.else_choices.append(branch_else)
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8007: Kauyon ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_KAUYON
+	card.card_name = "Kauyon"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 0
+	card.defence_icons = 2
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	fx_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8008: Evasion ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_EVASION
+	card.card_name = "Evasion"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 0
+	card.defence_icons = 1
+	card.morale_icons = 1
+	card.required_unit_types = []
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	# Note: Assign a pool_type if your engine requires an explicit dice designation here
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY 1: IMMEDIATE SNAPSHOT PASS ---
+	# Captures the baseline state of your Fire Warriors and Protector Cruisers right when the card fires
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.TAKE_TAU_EVASION_SNAPSHOT
+	fx_u_1.target_type = CardData.TargetType.SELF
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2: DELAYED EVASION EVALUATION ---
+	# Sleeps through the damage step calculations, then compares results and triggers the restoration loop
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP
+	fx_u_2.target_type = CardData.TargetType.SELF
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.RESOLVE_TAU_EVASION
+	node.target_type = CardData.TargetType.SELF
+	node.value = 1
+	
+	fx_u_2.choices.append(node)
+	card.unit_ability.append(fx_u_2)
 	
 	db[card.card_id] = card
 	

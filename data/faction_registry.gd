@@ -169,11 +169,11 @@ static func get_database() -> Dictionary:
 	# --- T'AU EMPIRE ---
 	# =========================================================================
 	db[FactionID.TAU_EMPIRE] = {
-		"name": "TAU",
-		"debug_deck": [8002],
-		"upgrade_deck": [8001],
-		"starting_combat_deck": [8001],
-		"combat_deck": [8001],
+		"name": "Tau",
+		"debug_deck": [8008],
+		"upgrade_deck": [8005],
+		"starting_combat_deck": [8001,8001,8002,8002,8003,8003,8004,8004,8005,8005],
+		"combat_deck": [],
 		"units": [
 			# Ground Units
 			{"unit_type": CardData.UnitType.FIRE_WARRIORS, "unit_name": "Fire Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 1, "morale_value": 2},

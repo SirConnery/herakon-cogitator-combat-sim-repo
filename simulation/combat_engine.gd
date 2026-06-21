@@ -130,14 +130,9 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["additional_damage_on_suffering_damage"] = 0
 		def["additional_damage_on_suffering_damage"] = 0
 		
-		# Damage allocation
+		# Damage allocation modes
 		atk["maximize_casualties_targeting_is_active"] = false
 		def["maximize_casualties_targeting_is_active"] = false
-		
-		# Reset unit destroyed and routed tracking
-		state["global_gaunts_or_devourers_routed_this_round"] = 0
-		state["global_gaunts_or_devourers_destroyed_this_round"] = 0
-		
 		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
@@ -205,10 +200,8 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		def["parent_state"] = state
 
 		# ==================================================================
-		# GATE 1: THE CARD PLAY PHASE SNAPSHOT
+		# GATE 1: THE CARD PLAY PHASE
 		# ==================================================================
-		var card_phase_snapshot := _snapshot_termagant_brood(state)
-
 		# Step A: Resolve Attacker and execute immediate turn-order reactive check
 		var pre_atk_o: int = token_pools[0]
 		var pre_atk_d: int = token_pools[1]
@@ -220,15 +213,10 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		var pre_def_d: int = token_pools[3]
 		_resolve_instant_ability(def_card_id, card_db, token_pools, Side.DEFENDER, state, on_event)
 		_check_weirdboyz_after_defender_resolves(state, round_index, token_pools, pre_def_o, pre_def_d, on_event)
-		
-		# Calculate and log all bug casualties derived from card plays
-		_apply_termagant_brood_snapshot_deltas(state, card_phase_snapshot)
 
 		# ==================================================================
-		# GATE 2: THE COMBAT DAMAGE LOOP PHASE SNAPSHOT
+		# GATE 2: THE COMBAT DAMAGE LOOP PHASE
 		# ==================================================================
-		var damage_phase_snapshot := _snapshot_termagant_brood(state)
-
 		# --- DYNAMIC MULTI-PASS DAMAGE LOOP WRAPPER ---
 		var extra_steps: int = state.get("extra_damage_steps_this_round", 0)
 		
@@ -239,9 +227,6 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 				
 			# Route arguments out to our dedicated damage evaluation processor cleanly
 			_assess_damage_step(state, card_db, round_index, pass_index, token_pools, atk_card_id, def_card_id, on_event)
-
-		# Calculate and log all bug casualties derived from dice/token allocation damage
-		_apply_termagant_brood_snapshot_deltas(state, damage_phase_snapshot)
 
 		# Clear link states at the end of the round context pipeline completely
 		atk.erase("parent_state")
@@ -264,7 +249,7 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		if on_event.is_valid(): on_event.call("victory_by_wipeout", ["Defender"])
 		return false
 
-	# --- FIXED: Fetch the exact snapshot round index dynamically (supports early breaks) ---
+	# --- Fetch the exact snapshot round index dynamically (supports early breaks) ---
 	var final_round_idx: int = state.get("current_round_index", 2)
 
 	# Fetch the cumulative live pools exactly once for the final active round state
@@ -720,50 +705,34 @@ static func _log_current_token_pools(on_event: Callable, token_pools: Array, pha
 
 #region Helper Functions
 
-static func _snapshot_termagant_brood(state: Dictionary) -> Dictionary:
-	var snapshot := {}
-	for side in [Side.ATTACKER, Side.DEFENDER]:
-		var side_data: Dictionary = state[side]
-		var squads: Array = side_data.get("squads", [])
-		for squad_idx in range(squads.size()):
-			var squad: Dictionary = squads[squad_idx]
-			var unit_type = squad.get("unit_type", -1)
-			
-			if unit_type == CardData.UnitType.GAUNTS or unit_type == CardData.UnitType.DEVOURER_BIO_SHIPS:
-				var key := str(side) + "_" + str(squad_idx)
-				snapshot[key] = {
-					"alive": squad["alive_figures"].duplicate(),
-					"routed": squad["figures_routed"].duplicate()
-				}
-	return snapshot
+## Direct targeted rally for a specific figure index within a squad
+static func _rally_specific_figure(squad: Dictionary, figure_idx: int, role: String, card_id: int, on_event: Callable) -> void:
+	squad["figures_routed"][figure_idx] = false
+	if on_event.is_valid():
+		var hp: int = squad["alive_figures"][figure_idx]
+		on_event.call("unit_rallied", [role, squad["name"], hp, card_id])
 
 
-static func _apply_termagant_brood_snapshot_deltas(state: Dictionary, old_snapshot: Dictionary) -> void:
-	for side in [Side.ATTACKER, Side.DEFENDER]:
-		var side_data: Dictionary = state[side]
-		var squads: Array = side_data.get("squads", [])
-		for squad_idx in range(squads.size()):
-			var key := str(side) + "_" + str(squad_idx)
-			if not old_snapshot.has(key):
-				continue
-				
-			var old_data: Dictionary = old_snapshot[key]
-			var squad: Dictionary = squads[squad_idx]
-			
-			var current_alive: Array = squad["alive_figures"]
-			var current_routed: Array = squad["figures_routed"]
-			
-			var old_alive: Array = old_data["alive"]
-			var old_routed: Array = old_data["routed"]
-			
-			for i in range(old_alive.size()):
-				# 1. Figure converted from Alive (>0 HP) to Dead (<=0 HP) during this window
-				if old_alive[i] > 0 and current_alive[i] <= 0:
-					state["global_gaunts_or_devourers_destroyed_this_round"] += 1
-				
-				# 2. Figure was cleanly routed during this window, remaining alive at the checkpoint
-				if old_routed[i] == false and current_routed[i] == true and current_alive[i] > 0:
-					state["global_gaunts_or_devourers_routed_this_round"] += 1
+## Scans all squads to find and rally the single living, routed figure with highest health
+static func _rally_highest_health_figure(side_data: Dictionary, role: String, card_id: int, on_event: Callable) -> bool:
+	var target_squad: Dictionary = {}
+	var target_idx: int = -1
+	var highest_health: int = -1
+	
+	for squad in side_data["squads"]:
+		for i in range(squad["alive_figures"].size()):
+			var hp: int = squad["alive_figures"][i]
+			if hp > 0 and squad["figures_routed"][i]:
+				if hp > highest_health:
+					highest_health = hp
+					target_squad = squad
+					target_idx = i
+					
+	if not target_squad.is_empty():
+		_rally_specific_figure(target_squad, target_idx, role, card_id, on_event)
+		return true
+		
+	return false
 
 static func is_ground_combat(side_data: Dictionary) -> bool:
 	var parent_state: Dictionary = side_data.get("parent_state", {})
@@ -2121,6 +2090,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.DISCARD_BEST_FACEUP_CARD: _execute_discard_best_faceup_card,
 	CardData.EffectType.DISCARD_STEAL_ICONS: _execute_discard_steal_icons,
 	CardData.EffectType.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES: _execute_play_random_card_do_not_resolve_abilities,
+	CardData.EffectType.PLAY_RANDOM_CARD_AND_RESOLVE_ABILITIES: _execute_play_random_card_and_resolve_abilities,
 	CardData.EffectType.PLAY_TOP_CARD_OF_COMBAT_DECK_DO_NOT_RESOLVE_ABILITIES: _execute_play_top_card_of_deck_do_not_resolve_abilities,
 	
 	CardData.EffectType.SPAWN_UNIT: _execute_spawn_unit,
@@ -2162,11 +2132,16 @@ static var EFFECT_RESOLVERS = {
 	
 	# Tyrannid
 	CardData.EffectType.STEAL_HIGHEST_DICE_TYPE: _execute_steal_highest_dice_type,
-	CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND: _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round,
+	CardData.EffectType.TAKE_TERMAGANT_BROOD_ABILITY_2_SNAPSHOT: _execute_take_termagant_brood_ability_2_snapshot,
+	CardData.EffectType.RESOLVE_TERMAGANT_BROOD_ABILITY_2: _execute_resolve_termagant_brood_ability_2,
 	CardData.EffectType.ACTIVATE_MAXIMIZED_CASUALTIES_TARGETING: _execute_activate_maximized_casualties_targeting,
 	
 	# Necron
 	CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_RETREAT_UNIT: _execute_prime_no_damage_taken_retreat,
+	
+	# Tau
+	CardData.EffectType.TAKE_TAU_EVASION_SNAPSHOT: _execute_take_tau_evasion_snapshot,
+	CardData.EffectType.RESOLVE_TAU_EVASION: _execute_resolve_tau_evasion,
 }
 
 #endregion
@@ -3414,24 +3389,8 @@ static func _execute_rally(fx: Array, _token_pools: Array, side_data: Dictionary
 		on_event.call("ability_triggered", [card_id, "Resolved RALLY effect (Max Targets: %d)" % val, "rally_icon"])
 		
 	for rally_count in range(val):
-		var target_squad: Dictionary = {}
-		var target_idx: int = -1
-		var highest_health: int = -1
-		
-		for squad in side_data["squads"]:
-			for i in range(squad["alive_figures"].size()):
-				var hp: int = squad["alive_figures"][i]
-				if hp > 0 and squad["figures_routed"][i]:
-					if hp > highest_health:
-						highest_health = hp
-						target_squad = squad
-						target_idx = i
-						
-		if not target_squad.is_empty():
-			target_squad["figures_routed"][target_idx] = false
-			if on_event.is_valid():
-				on_event.call("unit_rallied", [role, target_squad["name"], highest_health, card_id])
-		else:
+		# Break early if a pass finds no remaining routed figures to recover
+		if not _rally_highest_health_figure(side_data, role, card_id, on_event):
 			break
 
 
@@ -3653,6 +3612,35 @@ static func _execute_play_random_card_do_not_resolve_abilities(_fx: Array, _toke
 	# Passing chosen_card_id lets the backend resolve its real name automatically!
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [chosen_card_id, " Played from hand via ability. No abilities resolved for this card.", "cards_played_icon"])
+
+static func _execute_play_random_card_and_resolve_abilities(_fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var parent_state: Dictionary = side_data.get("parent_state", {})
+	if parent_state.is_empty():
+		return
+		
+	var hand: Array = side_data.get("cards_in_hand", [])
+	if hand.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Play failed: No cards remaining in hand.", "x_icon"])
+		return
+		
+	# --- 1. EXTRACT RANDOM CARD FROM HAND ---
+	var rand_idx := randi() % hand.size()
+	var chosen_card_id: int = hand.pop_at(rand_idx)
+	
+	# --- 2. INJECT INTO PLAY AREA VIA HELPER ---
+	_add_card_to_play_area(side_data, chosen_card_id, -1)
+	
+	# --- 3. TELEMETRY LOG PASS ---
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [chosen_card_id, " Played from hand via ability! Triggering card actions...", "cards_played_icon"])
+		
+	# --- 4. MAP AND RUN MAIN RESOLVER PIPELINE ---
+	var card_db: Dictionary = parent_state.get("card_db", {})
+	var side_id := Side.ATTACKER if role == "Attacker" else Side.DEFENDER
+	
+	# Cascade execution directly into the main instant ability resolver loop
+	_resolve_instant_ability(chosen_card_id, card_db, token_pools, side_id, parent_state, on_event)
 
 static func _execute_play_top_card_of_deck_do_not_resolve_abilities(_fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var parent_state: Dictionary = side_data.get("parent_state", {})
@@ -4939,33 +4927,149 @@ static func _execute_steal_highest_dice_type(fx: Array, _token_pools: Array, sid
 	_add_dice_to_pool(player_side_data, player_role, 1, determined_pool, card_id, side_data, on_event)
 
 # Tyranid Termagant Brood ability 2
-static func _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+static func _execute_take_termagant_brood_ability_2_snapshot(_fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, _card_id: int, _units_valid: bool, _on_event: Callable) -> void:
 	var state: Dictionary = side_data.get("parent_state", {})
 	if state.is_empty(): 
 		return
+		
+	var snapshot := {}
+	for side in [Side.ATTACKER, Side.DEFENDER]:
+		var side_data_node: Dictionary = state[side]
+		var squads: Array = side_data_node.get("squads", [])
+		for squad_idx in range(squads.size()):
+			var squad: Dictionary = squads[squad_idx]
+			var unit_type = squad.get("unit_type", -1)
+			
+			# Isolate tracking targets exclusively
+			if unit_type == CardData.UnitType.GAUNTS or unit_type == CardData.UnitType.DEVOURER_BIO_SHIPS:
+				var key := str(side) + "_" + str(squad_idx)
+				snapshot[key] = {
+					"alive": squad["alive_figures"].duplicate(),
+					"routed": squad["figures_routed"].duplicate()
+				}
+				
+	# Store the snapshot layout safely within this player's round memory dictionary
+	side_data["gaunt_devourer_snapshot"] = snapshot
 	
-	# Determine target side: Use side_data if targeting Self (0), otherwise grab the opponent
+
+# Tyranid Termagant Brood ability 2
+static func _execute_resolve_termagant_brood_ability_2(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	# Fail-safe escape if snapshot memory is missing
+	if not side_data.has("gaunt_devourer_snapshot"):
+		return
+		
+	var old_snapshot: Dictionary = side_data["gaunt_devourer_snapshot"]
+	side_data.erase("gaunt_devourer_snapshot")
+	
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+		
+	# Determine target profile state destination block (Self vs Opponent)
 	var target_side: Dictionary = side_data if fx[1] == 0 else state.get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
 	if target_side.is_empty(): 
 		return
+		
+	var total_casualties := 0
 	
-	# 1. Read and combine both global tracking parameters
-	var routed_bugs: int = state.get("global_gaunts_or_devourers_routed_this_round", 0)
-	var destroyed_bugs: int = state.get("global_gaunts_or_devourers_destroyed_this_round", 0)
-	var total_casualties: int = routed_bugs + destroyed_bugs
-	
+	# Run verification delta pass over all active battlefield nodes
+	for side in [Side.ATTACKER, Side.DEFENDER]:
+		var side_data_node: Dictionary = state[side]
+		var squads: Array = side_data_node.get("squads", [])
+		for squad_idx in range(squads.size()):
+			var key := str(side) + "_" + str(squad_idx)
+			if not old_snapshot.has(key):
+				continue
+				
+			var old_data: Dictionary = old_snapshot[key]
+			var squad: Dictionary = squads[squad_idx]
+			
+			var current_alive: Array = squad["alive_figures"]
+			var current_routed: Array = squad["figures_routed"]
+			var old_alive: Array = old_data["alive"]
+			var old_routed: Array = old_data["routed"]
+			
+			for i in range(old_alive.size()):
+				# Pass 1: Figure converted from Alive (>0 HP) to Dead (<=0 HP)
+				if old_alive[i] > 0 and current_alive[i] <= 0:
+					total_casualties += 1
+				# Pass 2: Figure was cleanly routed during this specific damage processing pass
+				elif old_routed[i] == false and current_routed[i] == true and current_alive[i] > 0:
+					total_casualties += 1
+					
 	if total_casualties == 0: 
 		return
 		
-	# 2. Calculate final amount (fx[2] can act as a scaling multiplier, e.g., 1 DR per bug)
+	# Calculate scaling modifications and append directly to the next-round buffer
 	var multiplier: int = fx[2] if fx.size() > 2 and fx[2] is int else 1
 	var amount: int = total_casualties * multiplier
 	
-	# 3. Mutate the targeted profile state for the NEXT round buffer
 	target_side["next_round_additional_damage_reduction"] += amount
 	
 	if on_event.is_valid():
 		var t_role = target_side.get("name", "Unknown")
-		on_event.call("ability_triggered", [card_id, " Biomass Recycling: %s analyzed %d casualties to gain +%d Damage Reduction for the NEXT round!" % [t_role, total_casualties, amount], "shield_icon"])
+		on_event.call("ability_triggered", [card_id, " %s analyzed %d casualties to gain +%d Damage Reduction for the NEXT round!" % [t_role, total_casualties, amount], "shield_icon"])
+
+static func _execute_take_tau_evasion_snapshot(_fx: Array, _token_pools: Array, side_data: Dictionary, _role: String, _card_id: int, _units_valid: bool, _on_event: Callable) -> void:
+	var snapshot := {}
+	var squads: Array = side_data.get("squads", [])
+	
+	for squad_idx in range(squads.size()):
+		var squad: Dictionary = squads[squad_idx]
+		var unit_type = squad.get("unit_type", -1)
+		
+		# Track only tactical target groups
+		if unit_type == CardData.UnitType.FIRE_WARRIORS or unit_type == CardData.UnitType.PROTECTOR_CRUISERS:
+			var key := str(squad_idx)
+			snapshot[key] = {
+				"alive": squad["alive_figures"].duplicate(),
+				"routed": squad["figures_routed"].duplicate()
+			}
+			
+	side_data["active_tau_restoration_snapshot"] = snapshot
+
+
+static func _execute_resolve_tau_evasion(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if not side_data.has("active_tau_restoration_snapshot"):
+		return
+		
+	var old_snapshot: Dictionary = side_data["active_tau_restoration_snapshot"]
+	side_data.erase("active_tau_restoration_snapshot")
+	
+	var squads: Array = side_data.get("squads", [])
+	
+	# Process using snapshot keys to guarantee index mapping safety
+	for key in old_snapshot.keys():
+		var squad_idx: int = key.to_int()
+		if squad_idx >= squads.size():
+			continue
+			
+		var old_data: Dictionary = old_snapshot[key]
+		var squad: Dictionary = squads[squad_idx]
+		
+		var current_alive: Array = squad["alive_figures"]
+		var current_routed: Array = squad["figures_routed"]
+		var old_alive: Array = old_data["alive"]
+		var old_routed: Array = old_data["routed"]
+		
+		for i in range(old_alive.size()):
+			if old_alive[i] <= 0:
+				continue # Skip figures that entered the round already dead
+				
+			# Case 1: Figure was completely destroyed during this pass
+			if current_alive[i] <= 0:
+				var unit_type: int = squad.get("unit_type", -1)
+				
+				if unit_type == CardData.UnitType.FIRE_WARRIORS:
+					_spawn_unit(side_data, "Fire Warriors", CardData.UnitType.FIRE_WARRIORS, 0, 2, 1, 2, false)
+				elif unit_type == CardData.UnitType.PROTECTOR_CRUISERS:
+					_spawn_unit(side_data, "Protector Cruisers", CardData.UnitType.PROTECTOR_CRUISERS, 0, 3, 1, 2, true)
+					
+				if on_event.is_valid():
+					on_event.call("ability_triggered", [card_id, " %s deployed to replace lost casualties!" % squad["name"], "guard_icon"])
+					
+			# Case 2: Figure survived but was broken/routed during this pass
+			elif old_routed[i] == false and current_routed[i] == true:
+				_rally_specific_figure(squad, i, role, card_id, on_event)
 
 #endregion
