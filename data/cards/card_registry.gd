@@ -94,6 +94,8 @@ enum CardID {
 	TYRANID_SCYTHING_TALONS     = 6010,
 	TYRANID_CRUSHING_CLAWS      = 6011,
 	TYRANID_SYNAPTIC_CONTROL    = 6012,
+	TYRANID_GLORY_OF_THE_SWARM  = 6013,
+	TYRANID_OVERWHELMING_PRESENCE = 6014,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -3436,6 +3438,118 @@ static func get_database() -> Dictionary:
 	fx_u_2.choices.append(opt_2_b)
 	
 	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6013: Glory of the Swarm ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_GLORY_OF_THE_SWARM
+	card.card_name = "Glory of the Swarm"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 3
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.HIEROPHANT_BIO_TITANS, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CHOICE
+	
+	# Option A: Convert up to 8 Morale Dice directly into Offense Dice
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 8
+	opt_1_a.pool_type = CardData.DicePoolType.MORALE
+	opt_1_a.gain_dice_type = CardData.DicePoolType.OFFENSE
+	fx_1.choices.append(opt_1_a)
+	
+	# Option B: Convert up to 8 Morale Dice directly into Defense Dice
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 8
+	opt_1_b.pool_type = CardData.DicePoolType.MORALE
+	opt_1_b.gain_dice_type = CardData.DicePoolType.DEFENSE
+	fx_1.choices.append(opt_1_b)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY 1 ---
+	# Inspires a massive wave recovery, instantly unrouting the line
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2 ---
+	# Forces the damage allocation loop to execute the brutal casualty prioritization sweep
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.ACTIVATE_MAXIMIZED_CASUALTIES_TARGETING
+	fx_u_2.target_type = CardData.TargetType.OPPONENT
+	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6014: Overwhelming Presence ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_OVERWHELMING_PRESENCE
+	card.card_name = "Overwhelming Presence"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 1
+	card.defence_icons = 2
+	card.required_unit_types = [CardData.UnitType.HIEROPHANT_BIO_TITANS, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT
+	
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.CHOICE
+	
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.value = 3
+	opt_1_a.specific_unit_tier = 0
+	opt_1_a.destruction_mode = CardData.DestructionMode.UNROUTED
+	opt_1_a.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_2.choices.append(opt_1_a)
+	
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.value = 3
+	opt_1_b.specific_unit_tier = 0
+	opt_1_b.destruction_mode = CardData.DestructionMode.UNROUTED
+	opt_1_b.gain_token_type = CardData.CombatTokenType.DEFENSE
+	fx_2.choices.append(opt_1_b)
+	
+	fx_1.choices.append(fx_2)
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY (3x Sequential Triggers) ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_2.target_type = CardData.TargetType.OPPONENT
+	fx_u_2.value = 1
+	card.unit_ability.append(fx_u_2)
+	
+	fx_u_3 = CardEffect.new()
+	fx_u_3.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_3.target_type = CardData.TargetType.OPPONENT
+	fx_u_3.value = 1
+	card.unit_ability.append(fx_u_3)
 	
 	db[card.card_id] = card
 	

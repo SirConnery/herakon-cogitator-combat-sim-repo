@@ -130,10 +130,14 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["additional_damage_on_suffering_damage"] = 0
 		def["additional_damage_on_suffering_damage"] = 0
 		
+		# Damage allocation
+		atk["maximize_casualties_targeting_is_active"] = false
+		def["maximize_casualties_targeting_is_active"] = false
+		
 		# Reset unit destroyed and routed tracking
 		state["global_gaunts_or_devourers_routed_this_round"] = 0
 		state["global_gaunts_or_devourers_destroyed_this_round"] = 0
-
+		
 		
 		if _count_living_units(atk) == 0 or _count_living_units(def) == 0:
 			if on_event.is_valid():
@@ -409,6 +413,14 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 	# Fetch the tier-scoped routing protection threshold (-1 means inactive sentinel)
 	var max_protected_tier: int = player_state.get("cannot_rout_max_tier", -1)
 	
+	# --- CASUALTY MAXIMIZATION OVERRIDE FORWARDER ---
+	# Bypasses the default allocation strategies when the blackboard key is activated
+	if player_state.get("maximize_casualties_targeting_is_active", false):
+		return _apply_maximized_casualties_targeting(player_state, total_damage, max_protected_tier, hostile_card_id, on_event)
+
+	# --------------------------------------------------
+	# STANDARD COMBAT DAMAGE ALLOCATION LOOP
+	# --------------------------------------------------
 	while total_damage > 0:
 		var has_unrouted_units: bool = false
 		var has_any_living_units: bool = false
@@ -503,6 +515,88 @@ static func _find_perfect_absorption_target(squads: Array, total_damage: int, re
 					perfect_target = {"squad": squad, "index": i}
 					
 	return perfect_target
+
+# Triggered by Card abilities like Glory of the Swarm
+@warning_ignore("unused_parameter")
+static func _apply_maximized_casualties_targeting(player_state: Dictionary, total_damage: int, max_protected_tier: int, hostile_card_id: int, on_event: Callable) -> Array[Dictionary]:
+	var squads: Array = player_state["squads"]
+	var side_name: String = player_state["name"]
+	var newly_routed_units: Array[Dictionary] = []
+	
+	while total_damage > 0:
+		var has_any_living_units := false
+		for squad in squads:
+			for hp in squad["alive_figures"]:
+				if hp > 0:
+					has_any_living_units = true
+					break
+			if has_any_living_units:
+				break
+				
+		if not has_any_living_units:
+			total_damage = 0
+			break
+
+		var best_kill_target := {}
+		var min_hp_to_kill := 999999
+		
+		# Priority 1: Scan and destroy the absolute lowest health target within our kill threshold
+		for squad in squads:
+			for i in range(squad["alive_figures"].size()):
+				var hp: int = squad["alive_figures"][i]
+				if hp > 0 and hp <= total_damage:
+					if hp < min_hp_to_kill:
+						min_hp_to_kill = hp
+						best_kill_target = {"squad": squad, "index": i}
+						
+		if not best_kill_target.is_empty():
+			var target_squad: Dictionary = best_kill_target["squad"]
+			var target_idx: int = best_kill_target["index"]
+			var hp_to_kill: int = target_squad["alive_figures"][target_idx]
+			
+			var target_was_routed: bool = target_squad["figures_routed"][target_idx]
+			var target_tier: int = target_squad.get("tier", 99)
+			var target_routing_prevented := max_protected_tier != -1 and target_tier <= max_protected_tier
+			
+			if not target_was_routed and not target_routing_prevented:
+				newly_routed_units.append({"squad": target_squad, "index": target_idx})
+				
+			total_damage -= hp_to_kill
+			_destroy_figure(target_squad, target_idx, side_name, on_event)
+			continue # Re-evaluate remaining damage pool instantly
+			
+		# Priority 2: Leftover pool cannot cleanly kill anyone. Dump remainder into highest tier unit.
+		var highest_tier_target := {}
+		var max_tier := -1
+		
+		for squad in squads:
+			for i in range(squad["alive_figures"].size()):
+				var hp: int = squad["alive_figures"][i]
+				if hp > 0:
+					var tier: int = squad.get("tier", 0)
+					if tier > max_tier:
+						max_tier = tier
+						highest_tier_target = {"squad": squad, "index": i}
+						
+		if not highest_tier_target.is_empty():
+			var target_squad: Dictionary = highest_tier_target["squad"]
+			var target_idx: int = highest_tier_target["index"]
+			
+			var target_was_routed: bool = target_squad["figures_routed"][target_idx]
+			var target_tier: int = target_squad.get("tier", 99)
+			var target_routing_prevented := max_protected_tier != -1 and target_tier <= max_protected_tier
+			
+			if not target_was_routed and not target_routing_prevented:
+				_rout_unit(target_squad, target_idx, side_name, total_damage, newly_routed_units, on_event)
+				
+			target_squad["alive_figures"][target_idx] -= total_damage
+			total_damage = 0
+			break
+		else:
+			total_damage = 0
+			break
+			
+	return newly_routed_units
 
 #endregion
 
@@ -2065,7 +2159,8 @@ static var EFFECT_RESOLVERS = {
 	
 	# Tyrannid
 	CardData.EffectType.STEAL_HIGHEST_DICE_TYPE: _execute_steal_highest_dice_type,
-	CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND: _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round, 
+	CardData.EffectType.ADD_DAMAGE_REDUCTION_PER_GAUNT_DEVOURER_CASUALTY_FOR_NEXT_ROUND: _execute_add_damage_reduction_per_gaunt_devourer_casualty_for_next_round,
+	CardData.EffectType.ACTIVATE_MAXIMIZED_CASUALTIES_TARGETING: _execute_activate_maximized_casualties_targeting,
 	
 	# Necron
 	CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_RETREAT_UNIT: _execute_prime_no_damage_taken_retreat,
@@ -3280,6 +3375,22 @@ static func _execute_add_additional_damage_on_suffering_damage(fx: Array, _token
 	if on_event.is_valid():
 		var t_role = target_side.get("name", "Unknown")
 		on_event.call("ability_triggered", [card_id, " Spore Saturation: %s marked! Will suffer +%d additional damage upon taking hits." % [t_role, amount], "crossed_swords"])
+
+#endregion
+
+#region Damage Targeting functions
+
+static func _execute_activate_maximized_casualties_targeting(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	# Resolve targeting: Self (0) uses current side_data, Opponent (1) climbs to parent state to grab the opposite side
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): 
+		return
+	
+	target_side["maximize_casualties_targeting_is_active"] = true
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, "Damage dealt to %s will now ruthlessly target to maximize total casualties!" % t_role, "axe_icon"])
 
 #endregion
 
