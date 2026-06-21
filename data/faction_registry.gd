@@ -107,6 +107,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.IMPERIAL_GUARD] = {
 		"name": "Imperial Guard",
+		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
 		"upgrade_deck": [5006,5007,5008,5009,5010,5011,5012,5013,5014],
 		"starting_combat_deck": [5001,5001,5002,5002,5003,5003,5004,5004,5005,5005],
@@ -128,6 +129,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TYRANIDS] = {
 		"name": "Tyranids",
+		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
 		"upgrade_deck": [6006,6007,6008,6009,6010,6011,6012,6013,6014],
 		"starting_combat_deck": [6001,6001,6002,6002,6003,6003,6004,6004,6005,6005],
@@ -149,6 +151,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
+		"max_deployment_units": 3, # Data-Driven Rule: Hard limits deployment sizing ceilings to 3 units max
 		"debug_deck": [],
 		"upgrade_deck": [7006,7007,7008,7009,7010,7011,7012,7013,7014],
 		"starting_combat_deck": [7001,7001,7002,7002,7003,7003,7004,7004,7005,7005],

@@ -41,7 +41,7 @@ static func choose_weighted(weights: PackedFloat32Array) -> int:
 	var sum := 0.0
 	for w in weights:
 		sum += w
-	
+		
 	var roll := randf() * sum
 	var running_sum := 0.0
 	for i in range(weights.size()):
@@ -55,6 +55,10 @@ static func choose_weighted(weights: PackedFloat32Array) -> int:
 static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count: int, is_ground_combat: bool, factions_db: Dictionary) -> Dictionary:
 	var faction_raw = factions_db[faction_id]
 	
+	# --- Agnostic Dynamic Constraint Check: Cap deployment thresholds based on data definition parameters ---
+	if faction_raw.has("max_deployment_units"):
+		unit_count = min(faction_raw["max_deployment_units"], unit_count)
+		
 	# 1. Map theater-compliant units and extract their absolute capacity thresholds
 	var max_counts_by_tier := {}
 	var registry_units_by_tier := {}
@@ -69,6 +73,12 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 	# 2. Generate the randomized composition tiers matching stage weights AND database limits
 	var randomized_tiers := generate_composition(stage, unit_count, is_ground_combat, max_counts_by_tier)
 	
+	# --- Agnostic Dynamic Modifier Check: Process post-generation programmatic cohort additions ---
+	if faction_raw.has("post_generation_injection"):
+		for bonus_tier in faction_raw["post_generation_injection"]:
+			if registry_units_by_tier.has(bonus_tier):
+				randomized_tiers.append(bonus_tier)
+
 	# 3. Compile standalone single-figure instances safely using deep duplication
 	var selected_units_blueprints: Array = []
 	for tier in randomized_tiers:
@@ -97,7 +107,6 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 	}
 
 
-## Compiles the combat deck by mutating starter pairs from the database with rolled upgrade choices
 ## Compiles the combat deck by mutating starter pairs from the database with rolled upgrade choices
 static func compile_combat_deck(faction_raw: Dictionary, stage: Stage) -> Array:
 	# --- HANDLE MASTER TESTING DEBUG OVERRIDES ---
