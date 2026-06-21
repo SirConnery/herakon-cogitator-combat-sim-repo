@@ -127,7 +127,7 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TYRANIDS] = {
 		"name": "Tyranids",
-		"debug_deck": [6010],
+		"debug_deck": [6012],
 		"upgrade_deck": [6001],
 		"starting_combat_deck": [6001],
 		"combat_deck": [6001],

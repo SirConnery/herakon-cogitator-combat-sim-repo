@@ -92,6 +92,8 @@ enum CardID {
 	TYRANID_TERMAGANT_BROOD     = 6008,
 	TYRANID_WARRIOR_BROOD       = 6009,
 	TYRANID_SCYTHING_TALONS     = 6010,
+	TYRANID_CRUSHING_CLAWS      = 6011,
+	TYRANID_SYNAPTIC_CONTROL    = 6012,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -140,7 +142,8 @@ static func get_database() -> Dictionary:
 	# Used for modal choices (e.g., "Choose: Gain X OR Do Y")
 	var opt_1_a: CardEffect
 	var opt_1_b: CardEffect
-	#var opt_2_a: CardEffect
+	var opt_2_a: CardEffect
+	var opt_2_b: CardEffect
 	
 	# --- UPGRADED CHOICE OPTIONS (opt_u_) ---
 	# Used for choices that change or unlock when the card is upgraded
@@ -3309,6 +3312,130 @@ static func get_database() -> Dictionary:
 	fx_u_1.choices.append(branch_true)
 	
 	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6011: Crushing Claws ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_CRUSHING_CLAWS
+	card.card_name = "Crushing Claws"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 2
+	card.required_unit_types = [CardData.UnitType.CARNIFEXES, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS_AND_HAS_TIER_0_UNIT
+	
+	# IF TRUE: Melt a tier 0 unit to generate 3 Offence tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 3
+	branch_true.specific_unit_tier = 0
+	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_1.choices.append(branch_true)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.HAS_MORALE_DICE
+	
+	# --- IF TRUE BRANCH: Pay Morale to strip enemy Defense ---
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 1
+	branch_true.pool_type = CardData.DicePoolType.MORALE
+	fx_u_1.choices.append(branch_true)
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = 2
+	branch_true.pool_type = CardData.DicePoolType.DEFENSE
+	fx_u_1.choices.append(branch_true)
+	
+	# --- ELSE BRANCH: Pay Offence to strip enemy Defense ---
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	branch_else.pool_type = CardData.DicePoolType.OFFENSE
+	fx_u_1.else_choices.append(branch_else)
+	
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	branch_else.target_type = CardData.TargetType.OPPONENT
+	branch_else.value = 2
+	branch_else.pool_type = CardData.DicePoolType.DEFENSE
+	fx_u_1.else_choices.append(branch_else)
+	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6012: Synaptic Control ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_SYNAPTIC_CONTROL
+	card.card_name = "Synaptic Control"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.TYRANID_WARRIORS, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	fx_1.pool_type = CardData.DicePoolType.OFFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 1
+	card.general_ability.append(fx_2)
+	
+	# --- UNIT ABILITY 1 ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.RALLY
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2 ---
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.CHOICE
+	
+	# Option A: Gain Offense Tokens based on excess unrouted units
+	opt_2_a = CardEffect.new()
+	opt_2_a.effect_type = CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT
+	opt_2_a.target_type = CardData.TargetType.SELF
+	opt_2_a.value = 1
+	opt_2_a.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_u_2.choices.append(opt_2_a)
+	
+	# Option B: Gain Defense Tokens based on excess unrouted units
+	opt_2_b = CardEffect.new()
+	opt_2_b.effect_type = CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT
+	opt_2_b.target_type = CardData.TargetType.SELF
+	opt_2_b.value = 1
+	opt_2_b.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_u_2.choices.append(opt_2_b)
+	
+	card.unit_ability.append(fx_u_2)
 	
 	db[card.card_id] = card
 	

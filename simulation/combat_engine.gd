@@ -982,6 +982,22 @@ static func _count_unrouted_units(side_data: Dictionary) -> int:
 				count += 1
 	return count
 
+static func count_excess_unrouted_units_compared_to_opponent(player_side: Dictionary, opponent_side: Dictionary) -> int:
+	var player_count := 0
+	for squad in player_side["squads"]:
+		for i in range(squad["alive_figures"].size()):
+			if squad["alive_figures"][i] > 0 and not squad["figures_routed"][i]:
+				player_count += 1
+				
+	var opponent_count := 0
+	for squad in opponent_side["squads"]:
+		for i in range(squad["alive_figures"].size()):
+			if squad["alive_figures"][i] > 0 and not squad["figures_routed"][i]:
+				opponent_count += 1
+				
+	# Clamped to 0 using max() so it never returns a negative number if you are outnumbered
+	return max(0, player_count - opponent_count)
+
 static func has_at_least_2_units(player_state: Dictionary) -> bool:
 	var count: int = 0
 	for squad in player_state["squads"]:
@@ -1984,6 +2000,7 @@ static var EFFECT_RESOLVERS = {
 	
 	CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS: _execute_gain_token_per_specific_unrouted_units,
 	CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS: _execute_gain_token_per_different_unrouted_tier_units,
+	CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT: _execute_gain_tokens_for_unrouted_units_in_excess_to_opponent,
 	
 	CardData.EffectType.GAIN_EXTRA_ICONS_FOR_THIS_ROUND: _execute_gain_extra_icons_for_this_round,
 	CardData.EffectType.GAIN_EXTRA_ICONS_FOR_NEXT_ROUND: _execute_gain_extra_icons_for_next_round,
@@ -3062,6 +3079,41 @@ static func _execute_gain_token_per_different_unrouted_tier_units(fx: Array, tok
 		var target_base_idx := 0 if target_role == "Attacker" else 2
 		on_event.call("tokens_updated", [target_role, token_pools[target_base_idx], token_pools[target_base_idx + 1]])
 
+static func _execute_gain_tokens_for_unrouted_units_in_excess_to_opponent(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+		
+	var opp_side_key = Side.DEFENDER if role == "Attacker" else Side.ATTACKER
+	var opp_side: Dictionary = state.get(opp_side_key, {})
+	if opp_side.is_empty(): 
+		return
+		
+	# 1. Fetch numerical advantage using your custom helper
+	var excess_count: int = count_excess_unrouted_units_compared_to_opponent(side_data, opp_side)
+	if excess_count <= 0:
+		return
+		
+	var target_type: int = fx[1]   # fx[1] = target_type
+	var multiplier: int = fx[2]    # fx[2] = scaling value per excess unit
+	var pool_type: int = fx[3]     # fx[3] = token pool type string/enum index
+	
+	var is_opponent: bool = (target_type != 0)
+	var total_tokens: int = excess_count * multiplier
+	
+	# 2. Resolve true target identities for precise telemetry logs
+	var target_role := role
+	if is_opponent:
+		target_role = "Defender" if role == "Attacker" else "Attacker"
+		
+	var effective_token := _validate_token_type(pool_type)
+	var label := "Offence" if effective_token == CardData.CombatTokenType.OFFENSE else "Defence"
+	
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Overwhelming Swarm: %s gained +%d %s Token(s) from %d excess unrouted unit(s)!" % [target_role, total_tokens, label, excess_count], "token_icon"])
+		
+	# 3. Pipe directly down to your safe state allocation gateway
+	_gain_or_lose_tokens(token_pools, role, effective_token, total_tokens, is_opponent, state)
 
 
 #endregion
