@@ -70,28 +70,6 @@ This is documentation on how the combat sim works. You should be familiar with t
 -- 
 The data for diagnostics has been made with 10k iterations per matchup. So Faction (attacker) vs faction (defender) 10k times. Since each faction plays against each other as both attacker and defender total matches between them will be 20k.
 
-Below is the how each match is constructed.
-
-How damage is selected:
-When a side (attacker or defender) needs to allocate damage to their units the following is how the selection operates.
-
-Step 1: The \"Perfect Absorption\" Strategy (Zero Casualties)
-The AI scans all squads looking for a single, perfect target that can absorb the entire remaining damage pool in a single hit without dying.
-To choose this target, the engine checks if you have steady, unrouted units left on the field. It then applies a strict tactical hierarchy:
-•	Scenario A: The Front Line Holds (Unrouted Units Exist) If you have steady troops standing, already routed units are completely locked out and cannot take damage. The engine is forced to choose a healthy, unrouted unit with enough current Hit Points (HP) to survive the full damage pool.
-•	Scenario B: Complete Front-Line Collapse (No Unrouted Units Left) If every unit on your side of the battlefield is already routed the incoming damage hits an already routed unit that has enough HP to absorb the blow.
-If a perfect target is found in either scenario, it absorbs 100% of the damage pool, and the engine stops searching.
-
-
-
-Step 2: The \"Lethal Sacrifice\" Fallback (Casualty Management)
-If the damage pool is too large to be cleanly absorbed by a single unit in Step 1, the engine is forced to start killing units to chip away at the total damage. It looks for a Sacrifice Target to take a lethal blow.
-•	Damage Reduction: The engine selects a unit, records its remaining HP, and subtracts that exact amount from the incoming total_damage pool.
-•	Unit Destruction: The chosen unit's figure is completely destroyed and wiped from the battlefield.
-•	The \"Forced Overkill\" Rule (is_routing_lethal): If your game rules dictate that a panic/rout state is instantly fatal (is_routing_lethal = true), the engine will aggressively execute a healthy unit even if the remaining damage wouldn't normally kill it. It forces an overkill scenario because a partial hit would cause a panic state, which is treated as death anyway.
-Once the unit is sacrificed and the damage pool is reduced, the loop resets back to Step 1 with whatever damage is left over. It repeats this process until the damage pool hits 0 or all units are wiped out.
-
-
 Below is how each match is constructed.
 
 
@@ -123,9 +101,33 @@ Game Stage   |  Tier 0   |  Tier 2   |  Tier 3
 Early Game   |  100.0%   |   0.0%      |   0.0%
 Mid Game      |   57.1%     |  42.9%    |   0.0%
 Late Game    |   23.8%     |  47.6%    |  28.6%
---------------------------------------------------
+
+Faction specific additions:
+-	IG and Tyrannids get 1 extra tier 0 unit to start with
+-	Necron units are maxed at 3 units to start with
+
 Current possible weaknesses of the engine:
 -	Unit odds are equal among all factions. So swarmer factions will on average still have the same amount of units in combat as all others.
+
+
+How damage is selected:
+When a side (attacker or defender) needs to allocate damage to their units the following is how the selection operates.
+
+Step 1: The \"Perfect Absorption\" Strategy (Zero Casualties)
+The AI scans all squads looking for a single, perfect target that can absorb the entire remaining damage pool in a single hit without dying.
+To choose this target, the engine checks if you have steady, unrouted units left on the field. It then applies a strict tactical hierarchy:
+•	Scenario A: The Front Line Holds (Unrouted Units Exist) If you have steady troops standing, already routed units are completely locked out and cannot take damage. The engine is forced to choose a healthy, unrouted unit with enough current Hit Points (HP) to survive the full damage pool.
+•	Scenario B: Complete Front-Line Collapse (No Unrouted Units Left) If every unit on your side of the battlefield is already routed the incoming damage hits an already routed unit that has enough HP to absorb the blow.
+If a perfect target is found in either scenario, it absorbs 100% of the damage pool, and the engine stops searching.
+
+
+
+Step 2: The \"Lethal Sacrifice\" Fallback (Casualty Management)
+If the damage pool is too large to be cleanly absorbed by a single unit in Step 1, the engine is forced to start killing units to chip away at the total damage. It looks for a Sacrifice Target to take a lethal blow.
+•	Damage Reduction: The engine selects a unit, records its remaining HP, and subtracts that exact amount from the incoming total_damage pool.
+•	Unit Destruction: The chosen unit's figure is completely destroyed and wiped from the battlefield.
+•	The \"Forced Overkill\" Rule (is_routing_lethal): If your game rules dictate that a panic/rout state is instantly fatal (is_routing_lethal = true), the engine will aggressively execute a healthy unit even if the remaining damage wouldn't normally kill it. It forces an overkill scenario because a partial hit would cause a panic state, which is treated as death anyway.
+Once the unit is sacrificed and the damage pool is reduced, the loop resets back to Step 1 with whatever damage is left over. It repeats this process until the damage pool hits 0 or all units are wiped out.
 
 
 CARDS:
@@ -149,7 +151,7 @@ Abilities that spawn units on other areas or move units to other areas are ignor
 Special Card abilities clarifications
 SM
 Ambush
-Unit: If opponent has morale dice it is spent. Else the unit is destroyed.
+Unit: If opponent has morale dice it is spent. Else the unit is destroyed. Only triggers at the assess damage step when taking damage. 
 
 Fury of the Ultramar 
 General: Opponent rerolls 1 defence. Then 50/50 whether you also roll defence.
@@ -178,8 +180,83 @@ Gretchin
 Unit: Always destroy.
 
 Eldar
+Commands of the Autarch
+Chance to play double Commands of the Autarch gaining 0 icons for the round,
+
+Spiritseer’s Guidance
+Checks first whether routing destruction (Ambush unit ability) is active. Then routs a unit if it’s not active.
 Psychic Lance
 Unit: Always gain 4 tokens unless it is the 1st combat round and you are attacking.
+
+
+Imperial Guard
+Armoured Spearhead
+Unit: This ability is ignored since I can’t think of a configuration that would always be helpful.
+
+Tyranid
+Burrowing Organisms
+Always gain a reinforcement instead of placing a bastion.
+
+Rain of Spores
+Whole ability is ignored.
+
+Winged Horror
+If you have at least 2 units and a CL0 unit, destroy that unit.
+Always allow extra 2 damage in the next round.
+
+Termagant Brood
+If you have 3 or more gaunts take offence tokens, else take a reinforcement.
+
+Warrior Brood
+If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
+
+Scything Talons
+If you have at least 2 units, destroy a Carnifex.
+
+Crushing Claws
+If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
+
+Glory of the Swarm
+Spend all available Morale, gain offence or defence (random)
+
+Overwhelming Presence
+If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
+Opponent always chooses to lose dice, if they have 0 dice they still choose to lose dice.
+
+Necron
+Foretelling Cryptek
+If you have no morale dice gain 1 morale dice, else gain random dice. Always spend 1 Morale to gain 1 tier 1 unit in ground combat
+
+Lychguard
+If you have unrouted units and opponent has no routed units, then always choose to rout.
+
+Overlord’s Will
+Always reroll.
+
+Triarch Praetorians
+If you have routed units always rally.
+Always reroll.
+
+Shard of the Nightbringer
+Prioritize destruction. 
+Prioritize CL1 first.
+
+TAU
+Pathfinder Teams
+Changed to a general ability so another card is always played.
+
+Mont’ka
+Skipped general ability since there is no generic way I can make this good.
+Unit ability prioritizes spending 2 morale first, if not 2 morale, then spends 2 defence.
+
+Known Issues:
+-	Sim does not respect unit limits for spawning higher tier units with cards like Drop Pod Assault, Chaos United and Foretelling Cryptek
+
+Kauyon
+Skipped second general ability since there are so many out of combat prerequisites.
+Regroup
+A middle ground solution for this card. If you have 8 dice and routed units, spend 2 random dice to rally 1 unit.
+
 "
 
 [node name="SingleCombatView" parent="MainTabs" unique_id=1865234252 instance=ExtResource("2_ks8t7")]
