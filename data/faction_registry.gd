@@ -171,7 +171,7 @@ static func get_database() -> Dictionary:
 	db[FactionID.TAU_EMPIRE] = {
 		"name": "Tau",
 		"debug_deck": [],
-		"upgrade_deck": [8006, 8007,8008,8009,8010,8011,8012,8013,8014],
+		"upgrade_deck": [8006,8007,8008,8009,8010,8011,8012,8013,8014],
 		"starting_combat_deck": [8001,8001,8002,8002,8003,8003,8004,8004,8005,8005],
 		"combat_deck": [],
 		"units": [

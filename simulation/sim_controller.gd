@@ -5,7 +5,7 @@ class_name SimController
 #region Mass Combat Sim variables
 # ─── RUN MODE CONFIGURATION ───
 var iterations_per_matchup: int = 5000
-@export_range(1, 24) var simulation_workers: int = 16
+@export_range(1, 24) var simulation_workers := 20
 @export var simulate_void: bool = false
 
 # ─── MATRIX BATCH CONFIGURATION ───
@@ -15,7 +15,10 @@ var factions_to_sim: Array[FactionRegistry.FactionID] = [
 	FactionRegistry.FactionID.ORKS,
 	FactionRegistry.FactionID.ELDAR,
 	FactionRegistry.FactionID.IMPERIAL_GUARD,
+	FactionRegistry.FactionID.TYRANIDS,
 	FactionRegistry.FactionID.NECRONS,
+	FactionRegistry.FactionID.TAU_EMPIRE,
+
 ]
 
 #endregion

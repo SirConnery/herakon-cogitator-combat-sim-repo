@@ -175,19 +175,25 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		if on_event.is_valid():
 			_log_phase_telemetry("round_start", state, card_db, round_index, on_event, token_pools)
 
-		# --- PLAY COMBAT CARDS ---
-		atk_idx = randi() % atk["cards_in_hand"].size()
-		def_idx = randi() % def["cards_in_hand"].size()
-
-		atk_card_id = atk["cards_in_hand"].pop_at(atk_idx)
-		def_card_id = def["cards_in_hand"].pop_at(def_idx)
+		# --- PLAY COMBAT CARDS (Safe Hand-Check Gates) ---
+		if not atk["cards_in_hand"].is_empty():
+			atk_idx = randi() % atk["cards_in_hand"].size()
+			atk_card_id = atk["cards_in_hand"].pop_at(atk_idx)
+		else:
+			atk_card_id = 0 # Fall back to your registered dummy Card 0 safely
+			
+		if not def["cards_in_hand"].is_empty():
+			def_idx = randi() % def["cards_in_hand"].size()
+			def_card_id = def["cards_in_hand"].pop_at(def_idx)
+		else:
+			def_card_id = 0 # Fall back to your registered dummy Card 0 safely
 
 		atk["play_area"][round_index] = atk_card_id
 		def["play_area"][round_index] = def_card_id
 
 		# Evaluate and store requirements snapshot before state transitions
-		atk["unit_abilities_unlocked"][round_index] = _check_card_unit_reqs_met(atk_card_id, card_db, atk)
-		def["unit_abilities_unlocked"][round_index] = _check_card_unit_reqs_met(def_card_id, card_db, def)
+		atk["unit_abilities_unlocked"][round_index] = _check_card_unit_reqs_met(atk_card_id, card_db, atk) if atk_card_id != 0 else false
+		def["unit_abilities_unlocked"][round_index] = _check_card_unit_reqs_met(def_card_id, card_db, def) if def_card_id != 0 else false
 
 		# --- INSTANTIATE LOCAL OPERATION SCRATCHPADS ---
 		token_pools[0] = 0 
@@ -2170,6 +2176,10 @@ static var EFFECT_RESOLVERS = {
 #region Main Resolvers (IMPORTANT)
 
 static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, token_pools: Array, side_id: int, state: Dictionary, on_event: Callable) -> void:
+	# Insulation Guard: Instantly bypass processing if no card was played or if it's the Dummy Card 0
+	if active_card_id == 0 or not card_db.has(active_card_id):
+		return
+		
 	var card_data: Array = card_db[active_card_id]
 	var effects_list: Array = card_data[3]
 	if effects_list.is_empty():
@@ -2215,7 +2225,6 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 		else:
 			if effect_type != CardData.EffectType.MIRROR_OPPONENT_TOKEN_GAINS:
 				print("    -> ⚠️ Engine skipped non-instant or unresolved effect archetype: %d" % effect_type)
-				
 
 
 # ==============================================================================
@@ -2353,9 +2362,9 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = _has_any_unrouted_units(side_data)
 		CardData.ConditionType.HAS_NO_UNROUTED_UNITS:
 			condition_passed = not _has_any_unrouted_units(side_data)
-		CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_UNROUTED_UNITS:
-			condition_passed = _has_any_unrouted_units(side_data) and _has_any_unrouted_units(side_data)
-			
+		CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_NO_ROUTED_UNITS:
+			condition_passed = _has_any_unrouted_units(side_data) and not _has_any_routed_units(opp_side_data)
+		
 		# --- OPPONENT UNIT STATUS CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_ROUTED_UNITS:
 			condition_passed = _has_any_routed_units(opp_side_data)

@@ -3554,21 +3554,21 @@ static func get_database() -> Dictionary:
 	fx_1.choices.append(fx_2)
 	card.general_ability.append(fx_1)
 	
-	# --- UNIT ABILITY (3x Sequential Triggers) ---
+	# --- UNIT ABILITY (3x Sequential LOSE_DICE Triggers) ---
 	fx_u_1 = CardEffect.new()
-	fx_u_1.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_1.effect_type = CardData.EffectType.LOSE_DICE
 	fx_u_1.target_type = CardData.TargetType.OPPONENT
 	fx_u_1.value = 1
 	card.unit_ability.append(fx_u_1)
 	
 	fx_u_2 = CardEffect.new()
-	fx_u_2.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_2.effect_type = CardData.EffectType.LOSE_DICE
 	fx_u_2.target_type = CardData.TargetType.OPPONENT
 	fx_u_2.value = 1
 	card.unit_ability.append(fx_u_2)
 	
 	fx_u_3 = CardEffect.new()
-	fx_u_3.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
+	fx_u_3.effect_type = CardData.EffectType.LOSE_DICE
 	fx_u_3.target_type = CardData.TargetType.OPPONENT
 	fx_u_3.value = 1
 	card.unit_ability.append(fx_u_3)
@@ -3878,7 +3878,7 @@ static func get_database() -> Dictionary:
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
 	fx_1.effect_type = CardData.EffectType.CONDITIONAL
-	fx_1.condition_type = CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_UNROUTED_UNITS
+	fx_1.condition_type = CardData.ConditionType.HAS_UNROUTED_UNITS_AND_OPPONENT_HAS_NO_ROUTED_UNITS
 	
 	# IF TRUE: Rout self lowest tier AND Rout opponent lowest tier
 	opt_1_a = CardEffect.new()
@@ -4015,20 +4015,23 @@ static func get_database() -> Dictionary:
 	
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
-	fx_1.effect_type = CardData.EffectType.CHOICE
-	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_ROUTED_UNITS
 	
-	opt_1_a = CardEffect.new()
-	opt_1_a.effect_type = CardData.EffectType.RALLY
-	opt_1_a.target_type = CardData.TargetType.SELF
-	opt_1_a.value = 1
+	# True Branch: Rally 1 unit on your side
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.RALLY
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 1
+	fx_1.choices.append(branch_true)
 	
-	opt_1_b = CardEffect.new()
-	opt_1_b.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
-	opt_1_b.target_type = CardData.TargetType.SELF
-	opt_1_b.value = 1
+	# Else Branch: Spawn 1 reinforcement token on your side
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	fx_1.else_choices.append(branch_else)
 	
-	fx_1.choices = [opt_1_a, opt_1_b]
 	card.general_ability.append(fx_1)
 	
 	# --- UNIT ABILITY ---
@@ -4077,7 +4080,7 @@ static func get_database() -> Dictionary:
 	fx_1.effect_type = CardData.EffectType.CONDITIONAL
 	fx_1.condition_type = CardData.ConditionType.OPPONENT_HAS_TIER_0_UNITS
 	
-	# IF TRUE: Now explicitly filters for Tier 0 targets via your specific destruction highway
+	# IF TRUE: Destroy
 	branch_true = CardEffect.new()
 	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_PRIORITIZE_UNROUTED_FIRST
 	branch_true.target_type = CardData.TargetType.OPPONENT
