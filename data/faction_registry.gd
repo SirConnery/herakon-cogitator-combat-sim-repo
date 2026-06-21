@@ -12,6 +12,7 @@ enum FactionID {
 	IMPERIAL_GUARD,
 	TYRANIDS,
 	NECRONS,
+	TAU_EMPIRE,
 }
 
 static func get_database() -> Dictionary:
@@ -127,10 +128,10 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TYRANIDS] = {
 		"name": "Tyranids",
-		"debug_deck": [6014],
-		"upgrade_deck": [6001],
-		"starting_combat_deck": [6001],
-		"combat_deck": [6001],
+		"debug_deck": [],
+		"upgrade_deck": [6006,6007,6008,6009,6010,6011,6012,6013,6014],
+		"starting_combat_deck": [6001,6001,6002,6002,6003,6003,6004,6004,6005,6005],
+		"combat_deck": [],
 		"units": [
 			# Ground Units
 			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 1, "morale_value": 3},
@@ -161,6 +162,27 @@ static func get_database() -> Dictionary:
 			# Ships
 			{"unit_type": CardData.UnitType.HARVEST_SHIPS, "unit_name": "Harvest Ships", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 3, "morale_value": 1},
 			{"unit_type": CardData.UnitType.CAIRN_TOMB_SHIPS, "unit_name": "Cairn Tomb Ships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 6, "morale_value": 4}
+		]
+	}
+	
+	# =========================================================================
+	# --- T'AU EMPIRE ---
+	# =========================================================================
+	db[FactionID.TAU_EMPIRE] = {
+		"name": "TAU",
+		"debug_deck": [8002],
+		"upgrade_deck": [8001],
+		"starting_combat_deck": [8001],
+		"combat_deck": [8001],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.FIRE_WARRIORS, "unit_name": "Fire Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CRISIS_BATTLE_SUITS, "unit_name": "Crisis Battlesuits", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.HAMMERHEAD_GUNSHIPS, "unit_name": "Hammerhead Gunships", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.SUPREMACY_ARMOURS, "unit_name": "Supremacy Armours", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 3},
+			# Ships
+			{"unit_type": CardData.UnitType.PROTECTOR_CRUISERS, "unit_name": "Protector Cruisers", "tier": 0, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CUSTODIAN_CARRIERS, "unit_name": "Custodian Carriers", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 5, "health_value": 4, "morale_value": 4}
 		]
 	}
 	

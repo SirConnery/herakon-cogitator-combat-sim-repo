@@ -112,6 +112,10 @@ enum CardID {
 	NECRON_SHARD_OF_THE_DECEIVER = 7013,
 	NECRON_SHARD_OF_THE_NIGHTBRINGER = 7014,
 	
+	TAU_KROOT_HUNTING_PACKS      = 8001,
+	TAU_STEALTH_TEAMS            = 8002,
+	TAU_CROSSFIRE                = 8003,
+	
 	
 	
 	
@@ -1548,7 +1552,7 @@ static func get_database() -> Dictionary:
 	# --- GENERAL ABILITY 2 ---
 	fx_2 = CardEffect.new()
 	fx_2.effect_type = CardData.EffectType.CONDITIONAL
-	fx_2.condition_type = CardData.ConditionType.OUTNUMBERING
+	fx_2.condition_type = CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_ENEMY
 	
 	node = CardEffect.new()
 	node.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
@@ -1670,7 +1674,7 @@ static func get_database() -> Dictionary:
 	# --- UNIT ABILITY ---
 	fx_u_1 = CardEffect.new()
 	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
-	fx_u_1.condition_type = CardData.ConditionType.OUTNUMBERING
+	fx_u_1.condition_type = CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_ENEMY
 	
 	opt_1_a = CardEffect.new()
 	opt_1_a.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
@@ -4103,6 +4107,126 @@ static func get_database() -> Dictionary:
 	fx_u_1.choices = [branch_u_true]
 	fx_u_1.else_choices = [fx_u_2]
 	
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8001: Kroot Hunting Packs ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_KROOT_HUNTING_PACKS
+	card.card_name = "Kroot Hunting Packs"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.defence_icons = 0
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_LESS_LIVING_UNITS_THAN_ENEMY
+	
+	# True Branch Action 1: Self gains +1 Defense Token
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 1
+	branch_true.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_1.choices.append(branch_true)
+	
+	# True Branch Action 2: Opponent loses 1 Offense Die
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	fx_2.target_type = CardData.TargetType.OPPONENT
+	fx_2.value = 1
+	fx_2.pool_type = CardData.DicePoolType.OFFENSE
+	fx_1.choices.append(fx_2)
+	
+	# Else Branch Action: Self gains +1 Offense Token
+	branch_else = CardEffect.new()
+	branch_else.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_else.target_type = CardData.TargetType.SELF
+	branch_else.value = 1
+	branch_else.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_1.else_choices.append(branch_else)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.DicePoolType.OFFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8002: Stealth Teams ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_STEALTH_TEAMS
+	card.card_name = "Stealth Teams"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.defence_icons = 0
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 1
+	fx_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.LOSE_DICE
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 1
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8003: Crossfire ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_CROSSFIRE
+	card.card_name = "Crossfire"
+	card.card_tier = CardData.CardTier.STARTER
+	card.offence_icons = 1
+	card.defence_icons = 0
+	card.required_unit_types = [
+		CardData.UnitType.FIRE_WARRIORS, 
+		CardData.UnitType.CRISIS_BATTLE_SUITS, 
+		CardData.UnitType.PROTECTOR_CRUISERS
+	]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	# Payload delivered inside the delay timing branch
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = -3
+	branch_true.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_1.choices.append(branch_true)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2
+	fx_u_1.pool_type = CardData.CombatTokenType.OFFENSE
 	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card

@@ -1106,6 +1106,9 @@ static func has_at_least_2_units(player_state: Dictionary) -> bool:
 static func _has_more_unrouted_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
 	return _count_unrouted_units(side_data) > _count_unrouted_units(opp_side_data)
 
+static func _has_more_living_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
+	return _count_living_units(side_data) > _count_living_units(opp_side_data)
+
 static func _has_more_tier_0_units_than_opponent(side_data: Dictionary, opp_side_data: Dictionary) -> bool:
 	return _count_tier_0_units(side_data) > _count_tier_0_units(opp_side_data)
 
@@ -2304,9 +2307,10 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = is_attacker
 		CardData.ConditionType.IS_DEFENDING:
 			condition_passed = not is_attacker
-		CardData.ConditionType.OUTNUMBERING:
+		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_ENEMY:
 			condition_passed = _has_more_unrouted_units_than_opponent(side_data, opp_side_data)
-		
+		CardData.ConditionType.HAS_LESS_LIVING_UNITS_THAN_ENEMY:
+			condition_passed =  not _has_more_living_units_than_opponent(side_data, opp_side_data)
 		# --- PLAYER DICE POOL CHECKS ---
 		CardData.ConditionType.HAS_OFFENCE_DICE:
 			condition_passed = _has_specific_dice(side_data, 1, 1)
