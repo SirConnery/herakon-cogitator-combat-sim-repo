@@ -761,6 +761,23 @@ static func _has_specific_dice(side_data: Dictionary, pool_type: int, amount: in
 			
 	return side_data.get(target_stat, 0) >= amount
 
+static func _count_specific_dice_amount(side_data: Dictionary, pool_type: int) -> int:
+	if side_data.is_empty():
+		return 0
+		
+	# Wildcard: Return the total sum of all dice pools combined
+	if pool_type == 0:
+		return side_data.get(Stat.OFFENCE, 0) + side_data.get(Stat.DEFENCE, 0) + side_data.get(Stat.MORALE, 0)
+		
+	var target_stat := Stat.OFFENCE
+	match pool_type:
+		2: # CardData.DicePoolType.DEFENSE
+			target_stat = Stat.DEFENCE
+		3: # CardData.DicePoolType.MORALE
+			target_stat = Stat.MORALE
+			
+	return side_data.get(target_stat, 0)
+
 static func get_token_amount(token_pools: Array, role: String, pool_type: int) -> int:
 	if token_pools.size() < 4:
 		return 0
@@ -2142,6 +2159,9 @@ static var EFFECT_RESOLVERS = {
 	# Tau
 	CardData.EffectType.TAKE_TAU_EVASION_SNAPSHOT: _execute_take_tau_evasion_snapshot,
 	CardData.EffectType.RESOLVE_TAU_EVASION: _execute_resolve_tau_evasion,
+	CardData.EffectType.CHANGE_ALL_OPPONENTS_HEALTH_VALUE_FOR_THIS_ROUND: _execute_change_all_opponent_health_values_for_this_round,
+	CardData.EffectType.RESTORE_ALL_OPPONENTS_HEALTH_VALUES_TO_ORIGINAL: _execute_restore_all_opponent_health_values_to_original,
+	CardData.EffectType.FOR_THE_GREATER_GOOD_UNIT_ABILITY: _execute_for_the_greater_good_unit_ability,
 }
 
 #endregion
@@ -2287,6 +2307,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 		CardData.ConditionType.HAS_LESS_LIVING_UNITS_THAN_ENEMY:
 			condition_passed =  not _has_more_living_units_than_opponent(side_data, opp_side_data)
 		# --- PLAYER DICE POOL CHECKS ---
+		CardData.ConditionType.HAS_8_DICE:
+			condition_passed = _count_specific_dice_amount(side_data, 0) >= 8
 		CardData.ConditionType.HAS_OFFENCE_DICE:
 			condition_passed = _has_specific_dice(side_data, 1, 1)
 		CardData.ConditionType.HAS_NO_OFFENCE_DICE:
@@ -2301,6 +2323,7 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = not _has_specific_dice(side_data, 3, 1)
 		CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE:
 			condition_passed = _has_specific_dice(side_data, 3, 2)
+		
 			
 		# --- OPPONENT DICE POOL CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_OFFENCE_DICE:
@@ -2392,7 +2415,8 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side_dat
 			condition_passed = is_ground_combat(side_data) and _has_specific_dice(side_data, 3, 1)
 		CardData.ConditionType.HAS_UNROUTED_UNITS_AND_ROUTING_DESTRUCTION_IS_NOT_ACTIVE:
 			condition_passed = _has_any_unrouted_units(side_data) and not _is_rout_destruction_active(opp_side_data)
-		
+		CardData.ConditionType.HAS_8_DICE_AND_HAS_ROUTED_UNITS:
+			condition_passed = _count_specific_dice_amount(side_data, 0) >= 8 and _has_any_routed_units(side_data)
 		_:
 			condition_passed = true
 			
@@ -4357,6 +4381,9 @@ static func _execute_delay_until_end_of_damage_step(fx: Array, token_pools: Arra
 
 #endregion
 
+#region Change Health values abilities
+
+#endregion
 
 #region Faction Instant Card abilities
 
@@ -5071,5 +5098,116 @@ static func _execute_resolve_tau_evasion(_fx: Array, _token_pools: Array, side_d
 			# Case 2: Figure survived but was broken/routed during this pass
 			elif old_routed[i] == false and current_routed[i] == true:
 				_rally_specific_figure(squad, i, role, card_id, on_event)
+
+
+# Tau Supremacy Unit ability
+static func _execute_change_all_opponent_health_values_for_this_round(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+		
+	# Target the opponent side dynamically
+	var opp_side = Side.DEFENDER if role == "Attacker" else Side.ATTACKER
+	var opp_data: Dictionary = state.get(opp_side, {})
+	if opp_data.is_empty():
+		return
+		
+	# Hard crash via assertions if the effect definition is invalid or missing critical parameters
+	assert(fx.size() > 2, "Engine Error: Card %d failed to execute health mutation. The 'fx' payload array lacks an entry at index 2." % card_id)
+	assert(fx[2] is int, "Engine Error: Card %d failed to execute health mutation. The parameter at index 2 must be an integer value." % card_id)
+	
+	var target_hp: int = fx[2]
+	var snapshot := {}
+	var squads: Array = opp_data.get("squads", [])
+	
+	for squad_idx in range(squads.size()):
+		var squad: Dictionary = squads[squad_idx]
+		var key := str(squad_idx)
+		
+		# Cache the original base max health value
+		var original_hp: int = squad["health_value"]
+		snapshot[key] = original_hp
+		
+		# Enforce reduction filter: only apply target_hp if it is lower than native health
+		var applied_hp: int = min(original_hp, target_hp)
+		squad["health_value"] = applied_hp
+		
+		# Clamp all currently living figures down to the calculated applied threshold instantly
+		for i in range(squad["alive_figures"].size()):
+			if squad["alive_figures"][i] > 0:
+				squad["alive_figures"][i] = min(squad["alive_figures"][i], applied_hp)
+				
+	# Save the snapshot collection cleanly inside the player's round scratchpad memory
+	side_data["opponent_health_snapshot"] = snapshot
+	
+	if on_event.is_valid():
+		var opp_role = opp_data.get("name", "Opponent")
+		on_event.call("ability_triggered", [card_id, " %s units' maximum health capped to a ceiling of %d for the round!" % [opp_role, target_hp], "skull_icon"])
+
+# Tau Supremacy Unit ability
+static func _execute_restore_all_opponent_health_values_to_original(_fx: Array, _token_pools: Array, side_data: Dictionary, role: String, _card_id: int, _units_valid: bool, _on_event: Callable) -> void:
+	if not side_data.has("opponent_health_snapshot"):
+		return
+		
+	var snapshot: Dictionary = side_data["opponent_health_snapshot"]
+	side_data.erase("opponent_health_snapshot") # Erase key from register instantly
+	
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+		
+	var opp_side = Side.DEFENDER if role == "Attacker" else Side.ATTACKER
+	var opp_data: Dictionary = state.get(opp_side, {})
+	var squads: Array = opp_data.get("squads", [])
+	
+	# Revert squad definitions back to baseline database identities safely
+	for key in snapshot.keys():
+		var squad_idx: int = key.to_int()
+		if squad_idx >= squads.size():
+			continue
+			
+		var squad: Dictionary = squads[squad_idx]
+		var original_hp: int = snapshot[key]
+		
+		squad["health_value"] = original_hp
+		# Note: Do not need to manually reset the alive_figures array items.
+		# Main loop's start-of-round setup step handles full-healing active profiles cleanly.
+
+# Tau Greater Good unit ability
+static func _execute_for_the_greater_good_unit_ability(fx: Array, token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state: Dictionary = side_data.get("parent_state", {})
+	if state.is_empty(): 
+		return
+		
+	# 1. Target the opponent side dynamically
+	var opp_side = Side.DEFENDER if role == "Attacker" else Side.ATTACKER
+	var opp_data: Dictionary = state.get(opp_side, {})
+	if opp_data.is_empty():
+		return
+		
+	var opp_role := "Defender" if role == "Attacker" else "Attacker"
+	
+	# Extract requested loss count from effect definition (defaulting to 3 if unspecified)
+	var requested_loss: int = fx[2] if fx.size() > 2 and fx[2] is int else 3
+	
+	# 2. Calculate the shortfall BEFORE modifying the pool
+	var current_morale: int = opp_data.get(Stat.MORALE, 0)
+	var shortfall: int = max(0, requested_loss - current_morale)
+	
+	# 3. Execute the actual dice loss pass using your existing engine pipeline
+	_remove_dice_from_pool(opp_data, opp_role, requested_loss, 3, card_id, side_data, on_event)
+	
+	# 4. If the opponent couldn't provide all requested dice, convert the shortfall to tokens
+	if shortfall > 0:
+		var tokens_to_gain: int = shortfall * 2
+		
+		# Pipe token modification through your central helper
+		_gain_or_lose_tokens(token_pools, role, CardData.CombatTokenType.OFFENSE, tokens_to_gain, false, state)
+		
+		# Broadcast token updates to sync visual counters
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Shortfall Conversion: Gained +%d Offence Token(s) from %d missing enemy Morale dice!" % [tokens_to_gain, shortfall], "token_icon"])
+			var self_base_idx := 0 if role == "Attacker" else 2
+			on_event.call("tokens_updated", [role, token_pools[self_base_idx], token_pools[self_base_idx + 1]])
 
 #endregion

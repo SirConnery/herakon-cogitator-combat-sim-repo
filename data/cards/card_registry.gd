@@ -120,6 +120,12 @@ enum CardID {
 	TAU_MONT_KA                  = 8006,
 	TAU_KAUYON                   = 8007,
 	TAU_EVASION                  = 8008,
+	TAU_FEIGNED_RETREAT          = 8009,
+	TAU_FIREFIGHT                = 8010,
+	TAU_REGROUP                  = 8011,
+	TAU_FIRE_AND_MOVEMENT        = 8012,
+	TAU_SUPREMACY                = 8013,
+	TAU_FOR_THE_GREATER_GOOD     = 8014,
 	
 	
 	
@@ -4353,14 +4359,13 @@ static func get_database() -> Dictionary:
 	card.offence_icons = 0
 	card.defence_icons = 1
 	card.morale_icons = 1
-	card.required_unit_types = []
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
 	
 	# --- GENERAL ABILITY ---
 	fx_1 = CardEffect.new()
 	fx_1.effect_type = CardData.EffectType.GAIN_DICE
 	fx_1.target_type = CardData.TargetType.SELF
 	fx_1.value = 1
-	# Note: Assign a pool_type if your engine requires an explicit dice designation here
 	card.general_ability.append(fx_1)
 	
 	# --- UNIT ABILITY 1: IMMEDIATE SNAPSHOT PASS ---
@@ -4383,6 +4388,259 @@ static func get_database() -> Dictionary:
 	
 	fx_u_2.choices.append(node)
 	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8009: Feigned Retreat ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_FEIGNED_RETREAT
+	card.card_name = "Feigned Retreat"
+	card.card_tier = CardData.CardTier.TIER_0
+	card.offence_icons = 0
+	card.defence_icons = 2
+	card.required_unit_types = [CardData.UnitType.FIRE_WARRIORS, CardData.UnitType.PROTECTOR_CRUISERS]
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.pool_type = CardData.DicePoolType.DEFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.REROLL
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 2
+	fx_2.pool_type = CardData.DicePoolType.DEFENSE
+	card.general_ability.append(fx_2)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2
+	fx_u_1.pool_type = CardData.CombatTokenType.OFFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8010: Firefight ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_FIREFIGHT
+	card.card_name = "Firefight"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 3
+	card.required_unit_types = [CardData.UnitType.CRISIS_BATTLE_SUITS, CardData.UnitType.HAMMERHEAD_GUNSHIPS, CardData.UnitType.CUSTODIAN_CARRIERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.OPPONENT
+	branch_true.value = -3
+	branch_true.pool_type = CardData.CombatTokenType.OFFENSE
+	fx_1.choices.append(branch_true)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY 1: DEFENSE TOKEN GAIN ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 1
+	fx_u_1.pool_type = CardData.CombatTokenType.DEFENSE
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2: MODAL CHOICE TARGETING ---
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.CHOICE
+	fx_u_2.target_type = CardData.TargetType.SELF
+	
+	# Option A: Force opponent to lose 1 Offence Die
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.OPPONENT
+	opt_1_a.value = 1
+	opt_1_a.pool_type = CardData.DicePoolType.OFFENSE
+	fx_u_2.choices.append(opt_1_a)
+	
+	# Option B: Force opponent to lose 1 Morale Die
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.LOSE_SPECIFIC_DICE
+	opt_1_b.target_type = CardData.TargetType.OPPONENT
+	opt_1_b.value = 1
+	opt_1_b.pool_type = CardData.DicePoolType.MORALE
+	fx_u_2.choices.append(opt_1_b)
+	
+	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8011: Regroup ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_REGROUP
+	card.card_name = "Regroup"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 1
+	card.defence_icons = 1
+	card.morale_icons = 1
+	card.required_unit_types = [CardData.UnitType.HAMMERHEAD_GUNSHIPS, CardData.UnitType.CUSTODIAN_CARRIERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_1.condition_type = CardData.ConditionType.HAS_8_DICE_AND_HAS_ROUTED_UNITS
+	
+	# IF TRUE Action 1: Self loses 2 Dice
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.LOSE_DICE
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	fx_1.choices.append(branch_true)
+	
+	# IF TRUE Action 2: Self Rallies 1 unit
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.RALLY
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.value = 1
+	fx_1.choices.append(fx_2)
+	
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.GAIN_DICE
+	fx_u_1.target_type = CardData.TargetType.SELF
+	fx_u_1.value = 2
+	card.unit_ability.append(fx_u_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8012: Fire And Movement ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_FIRE_AND_MOVEMENT
+	card.card_name = "Fire And Movement"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 2
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.HAMMERHEAD_GUNSHIPS, CardData.UnitType.CUSTODIAN_CARRIERS]
+	
+	# --- GENERAL ABILITY: THREE-WAY REROLL CHOICE ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.CHOICE
+	fx_1.target_type = CardData.TargetType.SELF
+	
+	# Option A: Reroll all Offence dice
+	opt_1_a = CardEffect.new()
+	opt_1_a.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_1_a.target_type = CardData.TargetType.SELF
+	opt_1_a.pool_type = CardData.DicePoolType.OFFENSE
+	fx_1.choices.append(opt_1_a)
+	
+	# Option B: Reroll all Defence dice
+	opt_1_b = CardEffect.new()
+	opt_1_b.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_1_b.target_type = CardData.TargetType.SELF
+	opt_1_b.pool_type = CardData.DicePoolType.DEFENSE
+	fx_1.choices.append(opt_1_b)
+	
+	# Option C: Reroll all Morale dice
+	opt_2_a = CardEffect.new()
+	opt_2_a.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	opt_2_a.target_type = CardData.TargetType.SELF
+	opt_2_a.pool_type = CardData.DicePoolType.MORALE
+	fx_1.choices.append(opt_2_a)
+	
+	card.general_ability.append(fx_1)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8013: Supremacy ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_SUPREMACY
+	card.card_name = "Supremacy"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 3
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.SUPREMACY_ARMOURS, CardData.UnitType.CUSTODIAN_CARRIERS]
+	
+	# --- GENERAL ABILITY 1 ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	fx_1.target_type = CardData.TargetType.SELF
+	fx_1.value = 2
+	fx_1.pool_type = CardData.CombatTokenType.OFFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- GENERAL ABILITY 2 ---
+	fx_2 = CardEffect.new()
+	fx_2.effect_type = CardData.EffectType.CONVERT_DICE_TO_RANDOM_DIFFERENT_DICE
+	fx_2.target_type = CardData.TargetType.SELF
+	fx_2.pool_type = CardData.DicePoolType.MORALE
+	fx_2.max_spend = 2
+	card.general_ability.append(fx_2)
+	
+	# --- UNIT ABILITY 1: HEALTH MUTATION GATING ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CHANGE_ALL_OPPONENTS_HEALTH_VALUE_FOR_THIS_ROUND
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 3
+	card.unit_ability.append(fx_u_1)
+	
+	# --- UNIT ABILITY 2: DELAYED RESTORATION PIPELINE ---
+	fx_u_2 = CardEffect.new()
+	fx_u_2.effect_type = CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP
+	fx_u_2.target_type = CardData.TargetType.SELF
+	
+	node = CardEffect.new()
+	node.effect_type = CardData.EffectType.RESTORE_ALL_OPPONENTS_HEALTH_VALUES_TO_ORIGINAL
+	node.target_type = CardData.TargetType.SELF
+	
+	fx_u_2.choices.append(node)
+	card.unit_ability.append(fx_u_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 8014: For The Greater Good ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TAU_FOR_THE_GREATER_GOOD
+	card.card_name = "For The Greater Good"
+	card.card_tier = CardData.CardTier.TIER_3
+	card.offence_icons = 2
+	card.defence_icons = 0
+	card.morale_icons = 3
+	card.required_unit_types = [CardData.UnitType.SUPREMACY_ARMOURS, CardData.UnitType.CUSTODIAN_CARRIERS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.REROLL_ALL_SPECIFIC_DICE
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.pool_type = CardData.DicePoolType.OFFENSE
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.FOR_THE_GREATER_GOOD_UNIT_ABILITY
+	fx_u_1.target_type = CardData.TargetType.OPPONENT
+	fx_u_1.value = 3
+	fx_u_1.pool_type = CardData.DicePoolType.MORALE
+	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
 	
