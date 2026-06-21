@@ -126,6 +126,10 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		atk["next_round_additional_damage_increase"] = 0
 		def["next_round_additional_damage_increase"] = 0
 		
+		# Additional damage if suffering damage
+		atk["additional_damage_on_suffering_damage"] = 0
+		def["additional_damage_on_suffering_damage"] = 0
+		
 		# Reset unit destroyed and routed tracking
 		state["global_gaunts_or_devourers_routed_this_round"] = 0
 		state["global_gaunts_or_devourers_destroyed_this_round"] = 0
@@ -394,6 +398,14 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 			])
 		return newly_routed_units # Exit immediately with 0 units routed or damaged
 
+	# --- CONDITIONAL VULNERABILITY INTERCEPT ---
+	# If the unit is about to take any damage, inflate the incoming damage pool dynamically
+	if total_damage > 0 and player_state.get("additional_damage_on_suffering_damage", 0) > 0:
+		var extra_dmg: int = player_state["additional_damage_on_suffering_damage"]
+		total_damage += extra_dmg
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [hostile_card_id, " Vulnerability: %s suffers +%d additional damage!" % [side_name, extra_dmg], "crossed_swords"])
+
 	# Fetch the tier-scoped routing protection threshold (-1 means inactive sentinel)
 	var max_protected_tier: int = player_state.get("cannot_rout_max_tier", -1)
 	
@@ -426,7 +438,6 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 				if on_event.is_valid():
 					on_event.call("damage_absorbed", [side_name, target_squad["name"], total_damage, true])
 			else:
-				# Pull from the exact structural tier key, defaulting high if missing
 				var target_tier: int = target_squad.get("tier", 99)
 				var target_routing_prevented := max_protected_tier != -1 and target_tier <= max_protected_tier
 				
@@ -434,7 +445,6 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 					if on_event.is_valid():
 						on_event.call("ability_triggered", [hostile_card_id, " Show No Fear active! %s absorbs %d damage without routing." % [target_squad["name"], total_damage], "shield_icon"])
 				else:
-					# Redirect state updates and tracking filters through the unified helper loop
 					_rout_unit(target_squad, target_idx, side_name, total_damage, newly_routed_units, on_event)
 				
 			target_squad["alive_figures"][target_idx] -= total_damage
@@ -455,21 +465,18 @@ static func apply_damage(player_state: Dictionary, total_damage: int, round_inde
 		var final_was_routed: bool = final_squad["figures_routed"][final_idx]
 		var hp_to_kill: int = final_squad["alive_figures"][final_idx]
 		
-		# Pull from the exact structural tier key, defaulting high if missing
 		var final_tier: int = final_squad.get("tier", 99)
 		var final_routing_prevented := max_protected_tier != -1 and final_tier <= max_protected_tier
 		
-		# Protect passive threshold tracking lookups from registering false routes under active protection
 		if not final_was_routed and not final_routing_prevented:
 			newly_routed_units.append({"squad": final_squad, "index": final_idx})
 
 		if hp_to_kill > total_damage and is_routing_lethal and not final_was_routed:
 			if on_event.is_valid():
-				on_event.call("ability_triggered", [hostile_card_id, "   AI executes healthy %s: Forced overkill because Routing is Lethal!" % final_squad["name"], "axe_icon"])
+				on_event.call("ability_triggered", [hostile_card_id, "    AI executes healthy %s: Forced overkill because Routing is Lethal!" % final_squad["name"], "axe_icon"])
 
 		total_damage -= hp_to_kill
 		
-		# Standardized figure destruction and memory cleanup pipeline pass
 		_destroy_figure(final_squad, final_idx, side_name, on_event)
 		
 	return newly_routed_units
@@ -1985,6 +1992,7 @@ static var EFFECT_RESOLVERS = {
 	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_THIS_ROUND: _execute_add_additional_damage_reduction_for_this_round,
 	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_INCREASE_FOR_NEXT_ROUND: _execute_add_additional_damage_increase_for_next_round,
 	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_REDUCTION_FOR_NEXT_ROUND: _execute_add_additional_damage_reduction_for_next_round,
+	CardData.EffectType.ADD_ADDITIONAL_DAMAGE_ON_SUFFERING_DAMAGE: _execute_add_additional_damage_on_suffering_damage,
 	
 	CardData.EffectType.RALLY: _execute_rally, 
 	CardData.EffectType.RALLY_ALL_FRIENDLY_UNITS: _execute_rally_all_friendly_units,
@@ -3206,6 +3214,20 @@ static func _execute_add_additional_damage_reduction_for_next_round(fx: Array, _
 	if on_event.is_valid():
 		var t_role = target_side.get("name", "Unknown")
 		on_event.call("ability_triggered", [card_id, " Foresight: %s gained +%d Damage Reduction for the NEXT round!" % [t_role, amount], "shield_icon"])
+
+static func _execute_add_additional_damage_on_suffering_damage(fx: Array, _token_pools: Array, side_data: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if fx[2] is Array: return
+	
+	# One-liner: Use side_data if targeting Self (0), otherwise grab the opponent side profile
+	var target_side: Dictionary = side_data if fx[1] == 0 else side_data.get("parent_state", {}).get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+	if target_side.is_empty(): return
+	
+	var amount: int = fx[2]
+	target_side["additional_damage_on_suffering_damage"] += amount
+	
+	if on_event.is_valid():
+		var t_role = target_side.get("name", "Unknown")
+		on_event.call("ability_triggered", [card_id, " Spore Saturation: %s marked! Will suffer +%d additional damage upon taking hits." % [t_role, amount], "crossed_swords"])
 
 #endregion
 

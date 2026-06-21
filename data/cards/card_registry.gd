@@ -91,6 +91,7 @@ enum CardID {
 	TYRANID_RIPPER_SWARMS       = 6007,
 	TYRANID_TERMAGANT_BROOD     = 6008,
 	TYRANID_WARRIOR_BROOD       = 6009,
+	TYRANID_SCYTHING_TALONS     = 6010,
 	
 	NECRON_ATTACK_SUBROUTINES    = 7001,
 	NECRON_WARRIOR_PHALANX       = 7002,
@@ -3263,6 +3264,51 @@ static func get_database() -> Dictionary:
 	fx_2.choices.append(opt_1_a)
 	
 	card.unit_ability.append(fx_2)
+	
+	db[card.card_id] = card
+	
+	# ==========================================================================
+	# --- CARD 6010: Scything Talons ---
+	# ==========================================================================
+	card = CardData.new()
+	card.card_id = CardID.TYRANID_SCYTHING_TALONS
+	card.card_name = "Scything Talons"
+	card.card_tier = CardData.CardTier.TIER_2
+	card.offence_icons = 2
+	card.defence_icons = 1
+	card.required_unit_types = [CardData.UnitType.CARNIFEXES, CardData.UnitType.LEVIATHAN_HIVE_SHIPS]
+	
+	# --- GENERAL ABILITY ---
+	fx_1 = CardEffect.new()
+	fx_1.effect_type = CardData.EffectType.ADD_ADDITIONAL_DAMAGE_ON_SUFFERING_DAMAGE
+	fx_1.target_type = CardData.TargetType.OPPONENT
+	fx_1.value = 3
+	card.general_ability.append(fx_1)
+	
+	# --- UNIT ABILITY ---
+	fx_u_1 = CardEffect.new()
+	fx_u_1.effect_type = CardData.EffectType.CONDITIONAL
+	fx_u_1.condition_type = CardData.ConditionType.HAS_AT_LEAST_2_UNITS
+	
+	# First effect on true branch: Destroy a Tier 2 unit to harvest 3 Offence Tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 3
+	branch_true.specific_unit_tier = 2
+	branch_true.destruction_mode = CardData.DestructionMode.UNROUTED
+	branch_true.gain_token_type = CardData.CombatTokenType.OFFENSE
+	fx_u_1.choices.append(branch_true)
+	
+	# Second effect on true branch: Additional payload generation of 2 Defence Tokens
+	branch_true = CardEffect.new()
+	branch_true.effect_type = CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS
+	branch_true.target_type = CardData.TargetType.SELF
+	branch_true.value = 2
+	branch_true.pool_type = CardData.CombatTokenType.DEFENSE
+	fx_u_1.choices.append(branch_true)
+	
+	card.unit_ability.append(fx_u_1)
 	
 	db[card.card_id] = card
 	
