@@ -68,7 +68,7 @@ text = "
 Foreword:
 This is documentation on how the combat sim works. You should be familiar with the game’s rules since they won’t be explained here.
 -- 
-The data for diagnostics has been made with 10k iterations per matchup. So Faction (attacker) vs faction (defender) 10k times. Since each faction plays against each other as both attacker and defender total matches between them will be 20k.
+The data for diagnostics has been made with 5k iterations per matchup. So Faction (attacker) vs faction (defender) 10k times. Since each faction plays against each other as both attacker and defender total matches between them will be 10k.
 
 Below is how each match is constructed.
 
