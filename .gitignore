@@ -16,6 +16,4 @@ data_*/
 mono_crash.*.json
 
 # Data files
-/export
-/export
-*.dat
+/export/raw_data

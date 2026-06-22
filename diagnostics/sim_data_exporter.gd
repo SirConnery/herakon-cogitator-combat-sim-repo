@@ -5,7 +5,7 @@ var _buffer: Array[Array] = []
 var _buffer_limit := 10000
 
 # Default fallback path, dynamically overwritten by the simulation controller
-var file_path_binary := "res://export/simulation_raw_data.dat"
+var file_path_binary := "res://export/raw_data/simulation_raw_data.dat"
 
 func clear_previous_data() -> void:
 	# Wipe old logs before starting a fresh generation loop

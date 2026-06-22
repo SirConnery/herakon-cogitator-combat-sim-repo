@@ -2,7 +2,7 @@ class_name SimDataCompressor
 extends RefCounted
 
 func _run() -> void:
-	var source := "res://export/simulation_ground_data.dat"
+	var source := "res://export/raw_data/simulation_ground_data.dat"
 	var dest := "res://export/simulation_summary_data.dat"
 	
 	print("--- Starting Manual Compression ---")
@@ -51,10 +51,10 @@ static func compress_raw_log(source_path: String, destination_path: String) -> v
 		card_matchup_cache[f_id] = {}
 
 	# 2. RUN CONSOLIDATED PROCESSING PASS
-	var count := 0
+	var _count := 0
 	while read_file.get_position() < read_file.get_length():
 		var data = read_file.get_var()
-		count += 1
+		_count += 1
 		
 		if data is Array and data.size() >= 7:
 			var stage_id: int = data[1]

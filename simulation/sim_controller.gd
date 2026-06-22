@@ -84,7 +84,7 @@ func _execute_simulation_heavy_lifting() -> void:
 			continue
 			
 		var file_suffix := "ground" if active_ground_combat else "void"
-		exporter.file_path_binary = "res://export/simulation_%s_data.dat" % file_suffix
+		exporter.file_path_binary = "res://export/raw_data/simulation_%s_data.dat" % file_suffix
 		exporter.clear_previous_data() 
 
 		# Compile queue using flat arrays
