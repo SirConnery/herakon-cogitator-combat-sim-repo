@@ -2,6 +2,7 @@ extends Control
 
 @onready var simulate_mass_combat_btn: Button = %SimulateMassCombatBtn
 @onready var mass_sim_progress_bar: ProgressBar = %MassSimProgressBar
+@onready var compress_data_btn: Button = %CompressDataBtn
 
 @onready var ui: UI = owner
 
@@ -17,7 +18,11 @@ func _ready() -> void:
 func init_connections() -> void:
 	simulate_mass_combat_btn.pressed.connect(simulate_mass_combat_btn_pressed)
 	G_SimEvents.mass_sim_completed.connect(_on_mass_sim_completed)
+	compress_data_btn.pressed.connect(compress_data)
 
+func compress_data() -> void:
+	var compressor: SimDataCompressor = SimDataCompressor.new()
+	compressor._run()
 
 func setup_heartbeat_timer() -> void:
 	# Create a dedicated UI polling timer childed completely inside this view

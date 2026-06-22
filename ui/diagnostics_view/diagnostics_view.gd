@@ -77,7 +77,7 @@ func populate_diagnostics_dashboard() -> void:
 	
 	popup_notice.show()
 	sim_controller = ui.sim_controller
-	var binary_path := "res://export/simulation_ground_data.dat"
+	var binary_path := "res://export/simulation_summary_data.dat"
 	
 	# Kept only your hard scene containers and tab sheets here to protect structural elements
 	var all_containers: Array[Control] = [
@@ -95,7 +95,7 @@ func populate_diagnostics_dashboard() -> void:
 		if container != null:
 			UI_Utils.clear_children(container)
 		
-	# 🎯 WEB COMPATIBILITY FIX: Bypass FileAccess.file_exists() which returns false inside .pck web bundles.
+	# WEB COMPATIBILITY FIX: Bypass FileAccess.file_exists() which returns false inside .pck web bundles.
 	var file = FileAccess.open(binary_path, FileAccess.READ)
 	
 	# Safely abort if the file doesn't exist or isn't baked into the build yet
@@ -140,102 +140,21 @@ func populate_diagnostics_dashboard() -> void:
 	for f_id in sim_controller.factions_to_sim:
 		card_matchup_cache[f_id] = {}
 
-	# 3. HIGH-SPEED SINGLE PASS BINARY STREAM PARSER
-	# ⚡ WEB THREAD SAFETY: Setup frame-slicing variables to mitigate single-thread locks
-	var lines_processed_this_frame := 0
-	var chunk_size := 500
-
-	while file.get_position() < file.get_length():
-		var data = file.get_var()
-		lines_processed_this_frame += 1
-		
-		# ⚡ FRAME-SLICE YIELD: Yields processing back to main browser viewport loop to prevent visual hanging
-		if lines_processed_this_frame >= chunk_size:
-			lines_processed_this_frame = 0
-			await Engine.get_main_loop().process_frame
-		
-		# FIX: Adjusted step validation layout up to match the 7-element exporter payload
-		if data is Array and data.size() >= 7:
-			# data[0] is match_index (safely skipped for calculations)
-			var stage_id: int = data[1]       # FIX: stage index is 1
-			var atk_id: int = data[2]         # FIX: atk_id index is 2
-			var def_id: int = data[3]         # FIX: def_id index is 3
-			var atk_won: bool = bool(data[4]) # FIX: atk_won index is 4
-			var atk_deck: Array = data[5]     # FIX: atk_deck index is 5
-			var def_deck: Array = data[6]     # FIX: def_deck index is 6
-			
-			if matrix_cache[-1].has(atk_id) and matrix_cache[-1].has(def_id):
-				# Leaderboard global updates
-				matrix_cache[-1][atk_id]["atk_games"] += 1
-				matrix_cache[-1][def_id]["def_games"] += 1
-				if atk_won:
-					matrix_cache[-1][atk_id]["atk_wins"] += 1
-				else:
-					matrix_cache[-1][def_id]["def_wins"] += 1
-				
-				# Matchups Global Matrix (-1) updates
-				head_to_head_matrix[-1][atk_id][def_id]["atk_games"] += 1
-				head_to_head_matrix[-1][def_id][atk_id]["def_games"] += 1
-				if atk_won:
-					head_to_head_matrix[-1][atk_id][def_id]["atk_wins"] += 1
-				else:
-					head_to_head_matrix[-1][def_id][atk_id]["def_wins"] += 1
-				
-				# Stage-specific calculations
-				if matrix_cache.has(stage_id):
-					matrix_cache[stage_id][atk_id]["atk_games"] += 1
-					matrix_cache[stage_id][def_id]["def_games"] += 1
-					if atk_won:
-						matrix_cache[stage_id][atk_id]["atk_wins"] += 1
-					else:
-						matrix_cache[stage_id][def_id]["def_wins"] += 1
-						
-					# Matchups Stage-Specific Matrix updates
-					head_to_head_matrix[stage_id][atk_id][def_id]["atk_games"] += 1
-					head_to_head_matrix[stage_id][def_id][atk_id]["def_games"] += 1
-					if atk_won:
-						head_to_head_matrix[stage_id][atk_id][def_id]["atk_wins"] += 1
-					else:
-						head_to_head_matrix[stage_id][def_id][atk_id]["def_wins"] += 1
-						
-			# HIGH-SPEED IN-LINE DEDUPLICATION AND TACTICAL SPLIT AGGREGATION
-			var unique_atk_cards := {}
-			var unique_def_cards := {}
-			for card_id in atk_deck: unique_atk_cards[int(card_id)] = true
-			for card_id in def_deck: unique_def_cards[int(card_id)] = true
-			
-			# Tabulate Attacker Lane Data (Routes simultaneously to Global and Faction caches)
-			for card_id in unique_atk_cards:
-				for tracking_id in [-1, atk_id]:
-					if not card_stats_cache[tracking_id].has(card_id):
-						card_stats_cache[tracking_id][card_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-					card_stats_cache[tracking_id][card_id]["atk_games"] += 1
-					if atk_won:
-						card_stats_cache[tracking_id][card_id]["atk_wins"] += 1
-						
-				# Gather Attacker Matchup Metrics (Current card owner vs defender)
-				if not card_matchup_cache[atk_id].has(card_id): card_matchup_cache[atk_id][card_id] = {}
-				if not card_matchup_cache[atk_id][card_id].has(def_id):
-					card_matchup_cache[atk_id][card_id][def_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-				card_matchup_cache[atk_id][card_id][def_id]["atk_games"] += 1
-				if atk_won: card_matchup_cache[atk_id][card_id][def_id]["atk_wins"] += 1
-						
-			# Tabulate Defender Lane Data (Routes simultaneously to Global and Faction caches)
-			for card_id in unique_def_cards:
-				for tracking_id in [-1, def_id]:
-					if not card_stats_cache[tracking_id].has(card_id):
-						card_stats_cache[tracking_id][card_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-					card_stats_cache[tracking_id][card_id]["def_games"] += 1
-					if not atk_won:
-						card_stats_cache[tracking_id][card_id]["def_wins"] += 1
-						
-				# Gather Defender Matchup Metrics (Current card owner vs attacker)
-				if not card_matchup_cache[def_id].has(card_id): card_matchup_cache[def_id][card_id] = {}
-				if not card_matchup_cache[def_id][card_id].has(atk_id):
-					card_matchup_cache[def_id][card_id][atk_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-				card_matchup_cache[def_id][card_id][atk_id]["def_games"] += 1
-				if not atk_won: card_matchup_cache[def_id][card_id][atk_id]["def_wins"] += 1
+	# ==============================================================================
+	# 3. HIGH-SPEED SUMMARY CONTRACT EXTRACTION LAYER
+	# ==============================================================================
+	# Replaces the massive parsing loop pass with an instant single-frame unpack.
+	var summary_package = file.get_var()
 	file.close()
+
+	if summary_package is Dictionary:
+		matrix_cache = summary_package.get("matrix_cache", matrix_cache)
+		head_to_head_matrix = summary_package.get("head_to_head_matrix", head_to_head_matrix)
+		card_stats_cache = summary_package.get("card_stats_cache", card_stats_cache)
+		card_matchup_cache = summary_package.get("card_matchup_cache", card_matchup_cache)
+	else:
+		push_error("❌ Diagnostics View Error: Summary data package structure is corrupted or invalid.")
+		return
 
 	# 4. RESOLVE IDENTITY NAMING STRINGS
 	var raw_factions: Dictionary = FactionRegistry.get_database()
