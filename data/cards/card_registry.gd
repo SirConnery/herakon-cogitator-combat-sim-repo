@@ -2527,7 +2527,7 @@ static func get_database() -> Dictionary:
 	node.effect_type = CardData.EffectType.ROUT_LOWEST_TIER_OR_SPEND_DICE
 	node.target_type = CardData.TargetType.OPPONENT
 	node.value = 1
-	node.pool_type = 0
+	node.pool_type = CardData.DicePoolType.RANDOM
 	
 	fx_u_1.choices = [node]
 	card.unit_ability.append(fx_u_1)
@@ -2567,13 +2567,13 @@ static func get_database() -> Dictionary:
 	opt_1_a.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
 	opt_1_a.target_type = CardData.TargetType.SELF
 	opt_1_a.value = 2
-	opt_1_a.pool_type = 1
+	opt_1_a.pool_type = CardData.DicePoolType.OFFENSE
 	
 	opt_1_b = CardEffect.new()
 	opt_1_b.effect_type = CardData.EffectType.GAIN_SPECIFIC_DICE
 	opt_1_b.target_type = CardData.TargetType.SELF
 	opt_1_b.value = 2
-	opt_1_b.pool_type = 3
+	opt_1_b.pool_type = CardData.DicePoolType.DEFENSE
 	
 	fx_u_1.choices = [opt_1_a, opt_1_b]
 	card.unit_ability.append(fx_u_1)
