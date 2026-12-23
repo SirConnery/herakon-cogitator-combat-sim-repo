@@ -226,14 +226,41 @@ func _populate_card_dropdown(dropdown: OptionButton, faction_id: int, active_dec
 	if sim == null: return
 	dropdown.clear()
 	
-	var raw_factions = FactionRegistry.get_database()
+	var raw_factions: Dictionary = FactionRegistry.get_cached_database()
 	if not raw_factions.has(faction_id): return
-		
-	var upgrade_pool: Array = raw_factions[faction_id].get("upgrade_deck", [])
+
+	var faction_data: Dictionary = raw_factions[faction_id]
+	var seen_ids: Dictionary = {}
+
+	var starter_pool: Array = faction_data.get("starting_combat_deck", [])
+	var unique_starters: Array[int] = []
+	for card_id in starter_pool:
+		var cid: int = int(card_id)
+		if not seen_ids.has(cid):
+			seen_ids[cid] = true
+			unique_starters.append(cid)
+
+	if not unique_starters.is_empty():
+		dropdown.add_separator("Starter Cards")
+		for card_id in unique_starters:
+			var card_name: String = sim.get_card_metadata(card_id, "card_name")
+			var count_in_deck: int = active_deck.count(card_id)
+			dropdown.add_item("%s (Selected: %d)" % [card_name, count_in_deck], card_id)
+
+	var upgrade_pool: Array = faction_data.get("upgrade_deck", [])
+	var unique_upgrades: Array[int] = []
 	for card_id in upgrade_pool:
-		var card_name: String = sim.get_card_metadata(card_id, "card_name")
-		var count_in_deck = active_deck.count(card_id)
-		dropdown.add_item("%s (Selected: %d)" % [card_name, count_in_deck], card_id)
+		var cid: int = int(card_id)
+		if not seen_ids.has(cid):
+			seen_ids[cid] = true
+			unique_upgrades.append(cid)
+
+	if not unique_upgrades.is_empty():
+		dropdown.add_separator("Upgrade Cards")
+		for card_id in unique_upgrades:
+			var card_name: String = sim.get_card_metadata(card_id, "card_name")
+			var count_in_deck: int = active_deck.count(card_id)
+			dropdown.add_item("%s (Selected: %d)" % [card_name, count_in_deck], card_id)
 	
 	dropdown.selected = -1
 	dropdown.text = "Draft Cards (%d/10)" % active_deck.size()

@@ -2,14 +2,15 @@ extends Object
 class_name CombatConditions
 
 
-static func evaluate(condition_rule: int, token_pools: Array, side: Dictionary, opp_side: Dictionary, is_attacker: bool, opp_role: String) -> bool:
+static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_side: Array, side_id: int) -> bool:
+	var opp_id: int = 1 - side_id
 	match condition_rule:
 		CardData.ConditionType.IS_GROUND_COMBAT:
 			return CombatUnitOps.is_ground_combat(side)
 		CardData.ConditionType.IS_ATTACKING:
-			return is_attacker
+			return side_id == CombatSchema.Side.ATTACKER
 		CardData.ConditionType.IS_DEFENDING:
-			return not is_attacker
+			return side_id == CombatSchema.Side.DEFENDER
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_ENEMY:
 			return CombatUnitOps.has_more_unrouted_units_than_opponent(side, opp_side)
 		CardData.ConditionType.HAS_LESS_LIVING_UNITS_THAN_ENEMY:
@@ -96,9 +97,9 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Dictionary, 
 
 		# --- FACTION SPECIFIC ATOMIC CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_TWO_OR_MORE_DEFENSE_TOKENS:
-			return CombatUnitOps.get_token_amount(token_pools, opp_role, 2) >= 2
+			return CombatUnitOps.get_token_amount(token_pools, opp_id, 2) >= 2
 		CardData.ConditionType.OPPONENT_HAS_FEWER_THAN_TWO_DEFENSE_TOKENS:
-			return CombatUnitOps.get_token_amount(token_pools, opp_role, 2) < 2
+			return CombatUnitOps.get_token_amount(token_pools, opp_id, 2) < 2
 		CardData.ConditionType.HAS_CULTISTS:
 			return CombatUnitOps.has_specific_unit(side, CardData.UnitType.CULTISTS)
 		CardData.ConditionType.CANNOT_GAIN_DEFENSE_TOKENS_THIS_ROUND_IS_ACTIVE:

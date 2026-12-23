@@ -9,11 +9,14 @@ const Stat = CombatSchema.Stat
 const PoolType = CombatSchema.PoolType
 const AbilityBlock = CombatSchema.AbilityBlock
 const U = CombatSchema.U
+const S = CombatSchema.S
+const M = CombatSchema.M
 const Fx = CombatSchema.Fx
 const CardField = CombatSchema.CardField
 const TokenSlot = CombatSchema.TokenSlot
 const DmgCtx = CombatSchema.DmgCtx
 const IconSlot = CombatSchema.IconSlot
+const DelayedItem = CombatSchema.DelayedItem
 
 
 # ==============================================================================
@@ -128,154 +131,169 @@ static var EFFECT_RESOLVERS: Dictionary = {
 # MAIN MATCH LOOP
 # ==============================================================================
 
-static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Callable = Callable()) -> bool:
-	var atk: Dictionary = state[Side.ATTACKER]
-	var def: Dictionary = state[Side.DEFENDER]
+static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable = Callable()) -> bool:
+	var atk: Array = state[M.ATTACKER]
+	var def: Array = state[M.DEFENDER]
+	var rng: RandomNumberGenerator = state[M.RNG]
+	var has_log: bool = on_event.is_valid()
 
-	atk["unit_abilities_unlocked"] = [false, false, false]
-	def["unit_abilities_unlocked"] = [false, false, false]
+	atk[S.UNIT_ABILITIES_UNLOCKED] = [false, false, false]
+	def[S.UNIT_ABILITIES_UNLOCKED] = [false, false, false]
 
-	atk["next_round_additional_damage_reduction"] = 0
-	def["next_round_additional_damage_reduction"] = 0
-	atk["next_round_additional_damage_increase"] = 0
-	def["next_round_additional_damage_increase"] = 0
+	atk[S.NEXT_ROUND_ADD_DMG_RED] = 0
+	def[S.NEXT_ROUND_ADD_DMG_RED] = 0
+	atk[S.NEXT_ROUND_ADD_DMG_INC] = 0
+	def[S.NEXT_ROUND_ADD_DMG_INC] = 0
 
-	var atk_dice_offence := 0
-	var atk_dice_defence := 0
-	var atk_dice_morale := 0
-	var def_dice_offence := 0
-	var def_dice_defence := 0
-	var def_dice_morale := 0
-	var atk_dice_to_roll := 0
-	var def_dice_to_roll := 0
+	var atk_dice_offence: int = 0
+	var atk_dice_defence: int = 0
+	var atk_dice_morale: int = 0
+	var def_dice_offence: int = 0
+	var def_dice_defence: int = 0
+	var def_dice_morale: int = 0
+	var atk_dice_to_roll: int = 0
+	var def_dice_to_roll: int = 0
 
-	var atk_idx := 0
-	var def_idx := 0
-	var atk_card_id := 0
-	var def_card_id := 0
-	var token_pools := [0, 0, 0, 0]
+	var atk_idx: int = 0
+	var def_idx: int = 0
+	var atk_card_id: int = 0
+	var def_card_id: int = 0
+	var token_pools: Array = [0, 0, 0, 0]
 
-	if on_event.is_valid():
-		on_event.call("combat_start", [atk, def])
+	if has_log:
+		on_event.call("combat_start", [{"name": atk[S.NAME]}, {"name": def[S.NAME]}])
 
 	# --- PHASE 1: ROLL DICE PHASE ---
-	for unit in atk["units"]:
+	for unit in atk[S.UNITS]:
 		atk_dice_to_roll += unit[U.COMBAT]
-	for unit in def["units"]:
+	for unit in def[S.UNITS]:
 		def_dice_to_roll += unit[U.COMBAT]
 
 	atk_dice_to_roll = min(8, atk_dice_to_roll)
 	def_dice_to_roll = min(8, def_dice_to_roll)
 
 	for i in range(atk_dice_to_roll):
-		match CombatSchema.roll_custom_die_index():
+		match CombatSchema.roll_custom_die_index(rng):
 			0: atk_dice_offence += 1
 			1: atk_dice_defence += 1
 			2: atk_dice_morale += 1
 
 	for i in range(def_dice_to_roll):
-		match CombatSchema.roll_custom_die_index():
+		match CombatSchema.roll_custom_die_index(rng):
 			0: def_dice_offence += 1
 			1: def_dice_defence += 1
 			2: def_dice_morale += 1
 
-	atk[Stat.OFFENCE] = atk_dice_offence
-	atk[Stat.DEFENCE] = atk_dice_defence
-	atk[Stat.MORALE] = atk_dice_morale
+	atk[S.OFFENCE] = atk_dice_offence
+	atk[S.DEFENCE] = atk_dice_defence
+	atk[S.MORALE] = atk_dice_morale
 
-	def[Stat.OFFENCE] = def_dice_offence
-	def[Stat.DEFENCE] = def_dice_defence
-	def[Stat.MORALE] = def_dice_morale
+	def[S.OFFENCE] = def_dice_offence
+	def[S.DEFENCE] = def_dice_defence
+	def[S.MORALE] = def_dice_morale
 
-	if on_event.is_valid():
+	if has_log:
 		on_event.call("roll_dice_phase", [])
 		CombatTelemetry.log_current_dice_pools(on_event, atk, def, "round_start")
 		CombatTelemetry.log_current_unit_morale(on_event, atk, def, "round_start")
 
+	# Attach shared match references once for the entire 3-round loop (cleared immediately after to break cycles)
+	state[M.CARD_DB] = card_db
+	atk[S.PARENT_STATE] = state
+	def[S.PARENT_STATE] = state
+
 	# --- PHASE 2: THREE-ROUND COMBAT LOOP ---
 	for round_index in range(3):
-		state["current_round_index"] = round_index
-		state["extra_damage_steps_this_round"] = 0
-		state["all_units_damage_immune"] = false
+		state[M.ROUND_INDEX] = round_index
+		state[M.EXTRA_DAMAGE_STEPS] = 0
+		state[M.ALL_DAMAGE_IMMUNE] = false
 
-		atk["rout_destruction_effect"] = null
-		def["rout_destruction_effect"] = null
-		atk["no_damage_taken_retreat_effect"] = null
-		def["no_damage_taken_retreat_effect"] = null
+		atk[S.ROUT_DESTRUCTION_FX] = null
+		def[S.ROUT_DESTRUCTION_FX] = null
+		atk[S.NO_DMG_RETREAT_FX] = null
+		def[S.NO_DMG_RETREAT_FX] = null
 
-		atk["additional_damage_reduction"] = atk["next_round_additional_damage_reduction"]
-		def["additional_damage_reduction"] = def["next_round_additional_damage_reduction"]
-		atk["additional_damage_increase"] = atk["next_round_additional_damage_increase"]
-		def["additional_damage_increase"] = def["next_round_additional_damage_increase"]
+		atk[S.ADD_DMG_RED] = atk[S.NEXT_ROUND_ADD_DMG_RED]
+		def[S.ADD_DMG_RED] = def[S.NEXT_ROUND_ADD_DMG_RED]
+		atk[S.ADD_DMG_INC] = atk[S.NEXT_ROUND_ADD_DMG_INC]
+		def[S.ADD_DMG_INC] = def[S.NEXT_ROUND_ADD_DMG_INC]
 
-		atk["next_round_additional_damage_reduction"] = 0
-		def["next_round_additional_damage_reduction"] = 0
-		atk["next_round_additional_damage_increase"] = 0
-		def["next_round_additional_damage_increase"] = 0
+		atk[S.NEXT_ROUND_ADD_DMG_RED] = 0
+		def[S.NEXT_ROUND_ADD_DMG_RED] = 0
+		atk[S.NEXT_ROUND_ADD_DMG_INC] = 0
+		def[S.NEXT_ROUND_ADD_DMG_INC] = 0
 
-		atk["additional_damage_on_suffering_damage"] = 0
-		def["additional_damage_on_suffering_damage"] = 0
+		atk[S.ADD_DMG_ON_SUFFERING] = 0
+		def[S.ADD_DMG_ON_SUFFERING] = 0
 
-		atk["maximize_casualties_targeting_is_active"] = false
-		def["maximize_casualties_targeting_is_active"] = false
+		atk[S.MAXIMIZE_CASUALTIES] = false
+		def[S.MAXIMIZE_CASUALTIES] = false
 
 		if CombatUnitOps.count_living_units(atk) == 0 or CombatUnitOps.count_living_units(def) == 0:
-			if on_event.is_valid():
+			if has_log:
 				on_event.call("early_termination", [])
 			break
 
-		atk["extra_icons"] = [0, 0, 0]
-		def["extra_icons"] = [0, 0, 0]
+		var atk_next_ex = atk[S.NEXT_ROUND_EXTRA_ICONS]
+		if atk_next_ex != null:
+			atk[S.EXTRA_ICONS] = atk_next_ex
+			atk[S.NEXT_ROUND_EXTRA_ICONS] = null
+		else:
+			var atk_ex_vec: Array = atk[S.EXTRA_ICONS]
+			atk_ex_vec[0] = 0
+			atk_ex_vec[1] = 0
+			atk_ex_vec[2] = 0
 
-		if atk.has("next_round_extra_icons"):
-			atk["extra_icons"] = atk["next_round_extra_icons"]
-			atk.erase("next_round_extra_icons")
-		if def.has("next_round_extra_icons"):
-			def["extra_icons"] = def["next_round_extra_icons"]
-			def.erase("next_round_extra_icons")
+		var def_next_ex = def[S.NEXT_ROUND_EXTRA_ICONS]
+		if def_next_ex != null:
+			def[S.EXTRA_ICONS] = def_next_ex
+			def[S.NEXT_ROUND_EXTRA_ICONS] = null
+		else:
+			var def_ex_vec: Array = def[S.EXTRA_ICONS]
+			def_ex_vec[0] = 0
+			def_ex_vec[1] = 0
+			def_ex_vec[2] = 0
 
-		atk["cannot_rout_max_tier"] = -1
-		def["cannot_rout_max_tier"] = -1
-		atk["cannot_gain_defense_tokens"] = false
-		def["cannot_gain_defense_tokens"] = false
+		atk[S.CANNOT_ROUT_MAX_TIER] = -1
+		def[S.CANNOT_ROUT_MAX_TIER] = -1
+		atk[S.CANNOT_GAIN_DEF_TOKENS] = false
+		def[S.CANNOT_GAIN_DEF_TOKENS] = false
 
-		for unit in atk["units"]:
+		for unit in atk[S.UNITS]:
 			if unit[U.HP] > 0:
 				unit[U.HP] = unit[U.MAX_HP]
-		for unit in def["units"]:
+		for unit in def[S.UNITS]:
 			if unit[U.HP] > 0:
 				unit[U.HP] = unit[U.MAX_HP]
 
-		if on_event.is_valid():
+		if has_log:
 			CombatTelemetry.log_phase_telemetry("round_start", state, card_db, round_index, on_event, token_pools)
 
 		# --- PLAY COMBAT CARDS ---
-		if not atk["cards_in_hand"].is_empty():
-			atk_idx = randi() % atk["cards_in_hand"].size()
-			atk_card_id = atk["cards_in_hand"].pop_at(atk_idx)
+		var atk_hand: Array = atk[S.HAND]
+		if not atk_hand.is_empty():
+			atk_idx = CombatSchema.rand_index(atk_hand.size(), rng)
+			atk_card_id = atk_hand.pop_at(atk_idx)
 		else:
 			atk_card_id = 0
 
-		if not def["cards_in_hand"].is_empty():
-			def_idx = randi() % def["cards_in_hand"].size()
-			def_card_id = def["cards_in_hand"].pop_at(def_idx)
+		var def_hand: Array = def[S.HAND]
+		if not def_hand.is_empty():
+			def_idx = CombatSchema.rand_index(def_hand.size(), rng)
+			def_card_id = def_hand.pop_at(def_idx)
 		else:
 			def_card_id = 0
 
-		atk["play_area"][round_index] = atk_card_id
-		def["play_area"][round_index] = def_card_id
+		atk[S.PLAY_AREA][round_index] = atk_card_id
+		def[S.PLAY_AREA][round_index] = def_card_id
 
-		atk["unit_abilities_unlocked"][round_index] = CombatUnitOps.check_card_unit_reqs_met(atk_card_id, card_db, atk) if atk_card_id != 0 else false
-		def["unit_abilities_unlocked"][round_index] = CombatUnitOps.check_card_unit_reqs_met(def_card_id, card_db, def) if def_card_id != 0 else false
+		atk[S.UNIT_ABILITIES_UNLOCKED][round_index] = CombatUnitOps.check_card_unit_reqs_met(atk_card_id, card_db, atk) if atk_card_id != 0 else false
+		def[S.UNIT_ABILITIES_UNLOCKED][round_index] = CombatUnitOps.check_card_unit_reqs_met(def_card_id, card_db, def) if def_card_id != 0 else false
 
 		token_pools[TokenSlot.ATK_OFF] = 0
 		token_pools[TokenSlot.ATK_DEF] = 0
 		token_pools[TokenSlot.DEF_OFF] = 0
 		token_pools[TokenSlot.DEF_DEF] = 0
-
-		state["card_db"] = card_db
-		atk["parent_state"] = state
-		def["parent_state"] = state
 
 		# --- GATE 1: CARD PLAY PHASE ---
 		var pre_atk_o: int = token_pools[TokenSlot.ATK_OFF]
@@ -289,40 +307,41 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 		CombatEffectsFaction.check_weirdboyz_after_defender_resolves(state, round_index, token_pools, pre_def_o, pre_def_d, on_event)
 
 		# --- GATE 2: COMBAT DAMAGE LOOP PHASE ---
-		var extra_steps: int = state.get("extra_damage_steps_this_round", 0)
+		var extra_steps: int = state[M.EXTRA_DAMAGE_STEPS]
 		for pass_index in range(1 + extra_steps):
 			if pass_index > 0 and (CombatUnitOps.count_living_units(atk) == 0 or CombatUnitOps.count_living_units(def) == 0):
 				break
 			_assess_damage_step(state, card_db, round_index, pass_index, token_pools, atk_card_id, def_card_id, on_event)
 
-		atk.erase("parent_state")
-		def.erase("parent_state")
-		state.erase("card_db")
+	# Break state <-> side cyclic references before returning
+	atk[S.PARENT_STATE] = null
+	def[S.PARENT_STATE] = null
+	state[M.CARD_DB] = null
 
 	# --- FINAL WIN CONDITION EVALUATION ---
 	var atk_survivors: int = CombatUnitOps.count_living_units(atk)
 	var def_survivors: int = CombatUnitOps.count_living_units(def)
 
 	if atk_survivors == 0 and def_survivors == 0:
-		if on_event.is_valid(): on_event.call("victory_mutual_annihilation", [])
+		if has_log: on_event.call("victory_mutual_annihilation", [])
 		return false
 
 	if def_survivors == 0:
-		if on_event.is_valid(): on_event.call("victory_by_wipeout", ["Attacker"])
+		if has_log: on_event.call("victory_by_wipeout", ["Attacker"])
 		return true
 
 	if atk_survivors == 0:
-		if on_event.is_valid(): on_event.call("victory_by_wipeout", ["Defender"])
+		if has_log: on_event.call("victory_by_wipeout", ["Defender"])
 		return false
 
-	var final_round_idx: int = state.get("current_round_index", 2)
-	var final_atk_card_icons := CombatUnitOps.get_live_card_icons(atk, card_db, final_round_idx)
-	var final_def_card_icons := CombatUnitOps.get_live_card_icons(def, card_db, final_round_idx)
+	var final_round_idx: int = state[M.ROUND_INDEX]
+	var final_atk_card_icons: Array = CombatUnitOps.get_live_card_icons(atk, card_db, final_round_idx)
+	var final_def_card_icons: Array = CombatUnitOps.get_live_card_icons(def, card_db, final_round_idx)
 
-	var final_atk_morale: int = CombatUnitOps.calculate_current_morale_from_units(atk) + atk[Stat.MORALE] + final_atk_card_icons[IconSlot.MORALE]
-	var final_def_morale: int = CombatUnitOps.calculate_current_morale_from_units(def) + def[Stat.MORALE] + final_def_card_icons[IconSlot.MORALE]
+	var final_atk_morale: int = CombatUnitOps.calculate_current_morale_from_units(atk) + atk[S.MORALE] + final_atk_card_icons[IconSlot.MORALE]
+	var final_def_morale: int = CombatUnitOps.calculate_current_morale_from_units(def) + def[S.MORALE] + final_def_card_icons[IconSlot.MORALE]
 
-	if on_event.is_valid():
+	if has_log:
 		on_event.call("tiebreaker_morale", [final_atk_morale, final_def_morale])
 
 	return final_atk_morale >= final_def_morale
@@ -332,14 +351,15 @@ static func run_full_match(state: Dictionary, card_db: Dictionary, on_event: Cal
 # ASSESS DAMAGE STEP & DAMAGE ALLOCATION
 # ==============================================================================
 
-static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_index: int, pass_index: int, token_pools: Array, atk_card_id: int, def_card_id: int, on_event: Callable) -> void:
-	var atk: Dictionary = state[Side.ATTACKER]
-	var def: Dictionary = state[Side.DEFENDER]
+static func _assess_damage_step(state: Array, card_db: Dictionary, round_index: int, pass_index: int, token_pools: Array, atk_card_id: int, def_card_id: int, on_event: Callable) -> void:
+	var atk: Array = state[M.ATTACKER]
+	var def: Array = state[M.DEFENDER]
+	var has_log: bool = on_event.is_valid()
 
-	var atk_card_icons := CombatUnitOps.get_live_card_icons(atk, card_db, round_index)
-	var def_card_icons := CombatUnitOps.get_live_card_icons(def, card_db, round_index)
+	var atk_card_icons: Array = CombatUnitOps.get_live_card_icons(atk, card_db, round_index)
+	var def_card_icons: Array = CombatUnitOps.get_live_card_icons(def, card_db, round_index)
 
-	if on_event.is_valid():
+	if has_log:
 		if pass_index > 0:
 			on_event.call("ability_triggered", [atk_card_id, "--- BONUS DAMAGE STEP (Pass %d) ---" % pass_index, "zap_icon"])
 		CombatTelemetry.log_phase_telemetry("damage_step", state, card_db, round_index, on_event, token_pools, atk_card_icons, def_card_icons)
@@ -347,18 +367,18 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 	if pass_index == 0:
 		_process_delayed_effects_start_of_damage_step(state)
 
-	var atk_ex: Array = atk.get("extra_icons", [0, 0, 0])
-	var def_ex: Array = def.get("extra_icons", [0, 0, 0])
+	var atk_ex: Array = atk[S.EXTRA_ICONS]
+	var def_ex: Array = def[S.EXTRA_ICONS]
 
-	var context := [0, 0, 0, 0, 0, 0]
-	context[DmgCtx.ATK_OFF] = atk[Stat.OFFENCE] + atk_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.ATK_OFF] + atk_ex[IconSlot.OFFENCE]
-	context[DmgCtx.ATK_DEF] = atk[Stat.DEFENCE] + atk_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.ATK_DEF] + atk_ex[IconSlot.DEFENCE]
-	context[DmgCtx.DEF_OFF] = def[Stat.OFFENCE] + def_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.DEF_OFF] + def_ex[IconSlot.OFFENCE]
-	context[DmgCtx.DEF_DEF] = def[Stat.DEFENCE] + def_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.DEF_DEF] + def_ex[IconSlot.DEFENCE]
+	var context: Array = [0, 0, 0, 0, 0, 0]
+	context[DmgCtx.ATK_OFF] = atk[S.OFFENCE] + atk_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.ATK_OFF] + atk_ex[IconSlot.OFFENCE]
+	context[DmgCtx.ATK_DEF] = atk[S.DEFENCE] + atk_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.ATK_DEF] + atk_ex[IconSlot.DEFENCE]
+	context[DmgCtx.DEF_OFF] = def[S.OFFENCE] + def_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.DEF_OFF] + def_ex[IconSlot.OFFENCE]
+	context[DmgCtx.DEF_DEF] = def[S.DEFENCE] + def_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.DEF_DEF] + def_ex[IconSlot.DEFENCE]
 
 	_execute_timing_hook(CardData.TimingWindow.BEFORE_DAMAGE, state, context, round_index, card_db, on_event)
 
-	if on_event.is_valid():
+	if has_log:
 		on_event.call("damage_pre_calculated", ["Attacker", context[DmgCtx.ATK_OFF], context[DmgCtx.ATK_DEF]])
 		on_event.call("damage_pre_calculated", ["Defender", context[DmgCtx.DEF_OFF], context[DmgCtx.DEF_DEF]])
 
@@ -367,10 +387,10 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 
 	_execute_timing_hook(CardData.TimingWindow.DURING_DAMAGE, state, context, round_index, card_db, on_event)
 
-	var atk_di: int = atk.get("additional_damage_increase", 0)
-	var atk_dr: int = atk.get("additional_damage_reduction", 0)
-	var def_di: int = def.get("additional_damage_increase", 0)
-	var def_dr: int = def.get("additional_damage_reduction", 0)
+	var atk_di: int = atk[S.ADD_DMG_INC]
+	var atk_dr: int = atk[S.ADD_DMG_RED]
+	var def_di: int = def[S.ADD_DMG_INC]
+	var def_dr: int = def[S.ADD_DMG_RED]
 
 	# 1. Attacker hitting Defender
 	if atk_di > 0 or def_dr > 0:
@@ -380,10 +400,10 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 		var reduced_base_damage: int = max(0, base_damage - remaining_reduction)
 		context[DmgCtx.DMG_TO_DEF] = reduced_base_damage + unblockable_damage
 
-		if on_event.is_valid():
+		if has_log:
 			if unblockable_damage > 0:
 				on_event.call("ability_triggered", [atk_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
-			var absorbed := base_damage - reduced_base_damage
+			var absorbed: int = base_damage - reduced_base_damage
 			if absorbed > 0:
 				on_event.call("ability_triggered", [def_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
 
@@ -395,34 +415,35 @@ static func _assess_damage_step(state: Dictionary, card_db: Dictionary, round_in
 		var reduced_base_damage: int = max(0, base_damage - remaining_reduction)
 		context[DmgCtx.DMG_TO_ATK] = reduced_base_damage + unblockable_damage
 
-		if on_event.is_valid():
+		if has_log:
 			if unblockable_damage > 0:
 				on_event.call("ability_triggered", [def_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
-			var absorbed := base_damage - reduced_base_damage
+			var absorbed: int = base_damage - reduced_base_damage
 			if absorbed > 0:
 				on_event.call("ability_triggered", [atk_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
 
-	if on_event.is_valid():
+	if has_log:
 		on_event.call("damage_resolved", ["Attacker", context[DmgCtx.DMG_TO_ATK]])
 		on_event.call("damage_resolved", ["Defender", context[DmgCtx.DMG_TO_DEF]])
 
-	var def_routing_lethal := CombatUnitOps.is_routing_lethal(def, atk)
-	var atk_routing_lethal := CombatUnitOps.is_routing_lethal(atk, def)
+	var def_routing_lethal: bool = CombatUnitOps.is_routing_lethal(def, atk)
+	var atk_routing_lethal: bool = CombatUnitOps.is_routing_lethal(atk, def)
 
-	state["defender_newly_routed"] = apply_damage(def, context[DmgCtx.DMG_TO_DEF], round_index, def_routing_lethal, atk_card_id, on_event)
-	state["attacker_newly_routed"] = apply_damage(atk, context[DmgCtx.DMG_TO_ATK], round_index, atk_routing_lethal, def_card_id, on_event)
+	state[M.DEF_NEWLY_ROUTED] = apply_damage(def, context[DmgCtx.DMG_TO_DEF], round_index, def_routing_lethal, atk_card_id, on_event)
+	state[M.ATK_NEWLY_ROUTED] = apply_damage(atk, context[DmgCtx.DMG_TO_ATK], round_index, atk_routing_lethal, def_card_id, on_event)
 
 	_execute_timing_hook(CardData.TimingWindow.AFTER_DAMAGE, state, context, round_index, card_db, on_event)
 	_process_delayed_effects_end_of_damage_step(state)
 
 
-static func apply_damage(side: Dictionary, total_damage: int, round_index: int, is_routing_lethal: bool, hostile_card_id: int, on_event: Callable) -> Array[Array]:
-	var units: Array = side["units"]
-	var side_name: String = side["name"]
+static func apply_damage(side: Array, total_damage: int, round_index: int, is_routing_lethal: bool, hostile_card_id: int, on_event: Callable) -> Array[Array]:
+	var units: Array = side[S.UNITS]
+	var side_name: String = side[S.NAME]
 	var newly_routed_units: Array[Array] = []
+	var has_log: bool = on_event.is_valid()
 
 	if CombatUnitOps.is_damage_immunity_active(side):
-		if on_event.is_valid():
+		if has_log:
 			on_event.call("ability_triggered", [
 				hostile_card_id,
 				" Damage Immunity Active! All units on both sides are immune to damage this round.",
@@ -430,20 +451,20 @@ static func apply_damage(side: Dictionary, total_damage: int, round_index: int, 
 			])
 		return newly_routed_units
 
-	if total_damage > 0 and side.get("additional_damage_on_suffering_damage", 0) > 0:
-		var extra_dmg: int = side["additional_damage_on_suffering_damage"]
+	var extra_dmg: int = side[S.ADD_DMG_ON_SUFFERING]
+	if total_damage > 0 and extra_dmg > 0:
 		total_damage += extra_dmg
-		if on_event.is_valid():
+		if has_log:
 			on_event.call("ability_triggered", [hostile_card_id, " Vulnerability: %s suffers +%d additional damage!" % [side_name, extra_dmg], "crossed_swords"])
 
-	var max_protected_tier: int = side.get("cannot_rout_max_tier", -1)
+	var max_protected_tier: int = side[S.CANNOT_ROUT_MAX_TIER]
 
-	if side.get("maximize_casualties_targeting_is_active", false):
+	if side[S.MAXIMIZE_CASUALTIES]:
 		return _apply_maximized_casualties_targeting(side, total_damage, max_protected_tier, hostile_card_id, on_event)
 
 	while total_damage > 0:
-		var has_unrouted_units := false
-		var has_any_living_units := false
+		var has_unrouted_units: bool = false
+		var has_any_living_units: bool = false
 
 		for unit in units:
 			if unit[U.HP] > 0:
@@ -455,15 +476,15 @@ static func apply_damage(side: Dictionary, total_damage: int, round_index: int, 
 			break
 
 		# STEP 1: PERFECT ABSORPTION (0 DEATHS STRATEGY)
-		var perfect_target := CombatUnitOps.find_perfect_absorption_target(units, total_damage, has_unrouted_units, is_routing_lethal)
+		var perfect_target: Array = CombatUnitOps.find_perfect_absorption_target(units, total_damage, has_unrouted_units, is_routing_lethal)
 		if not perfect_target.is_empty():
 			if perfect_target[U.ROUTED]:
-				if on_event.is_valid():
+				if has_log:
 					on_event.call("damage_absorbed", [side_name, perfect_target[U.NAME], total_damage, true])
 			else:
 				var target_routing_prevented: bool = max_protected_tier != -1 and perfect_target[U.TIER] <= max_protected_tier
 				if target_routing_prevented:
-					if on_event.is_valid():
+					if has_log:
 						on_event.call("ability_triggered", [hostile_card_id, " Show No Fear active! %s absorbs %d damage without routing." % [perfect_target[U.NAME], total_damage], "shield_icon"])
 				else:
 					CombatUnitOps.rout_unit(perfect_target, side_name, total_damage, newly_routed_units, on_event)
@@ -472,7 +493,7 @@ static func apply_damage(side: Dictionary, total_damage: int, round_index: int, 
 			break
 
 		# STEP 2: LETHAL DAMAGE FALLBACKS
-		var sacrifice_target := CombatUnitOps.find_lethal_sacrifice_target(units, total_damage, round_index, has_unrouted_units, is_routing_lethal)
+		var sacrifice_target: Array = CombatUnitOps.find_lethal_sacrifice_target(units, total_damage, round_index, has_unrouted_units, is_routing_lethal)
 		if sacrifice_target.is_empty():
 			break
 
@@ -484,7 +505,7 @@ static func apply_damage(side: Dictionary, total_damage: int, round_index: int, 
 			newly_routed_units.append(sacrifice_target)
 
 		if hp_to_kill > total_damage and is_routing_lethal and not final_was_routed:
-			if on_event.is_valid():
+			if has_log:
 				on_event.call("ability_triggered", [hostile_card_id, "    AI executes healthy %s: Forced overkill because Routing is Lethal!" % sacrifice_target[U.NAME], "axe_icon"])
 
 		total_damage -= hp_to_kill
@@ -494,13 +515,13 @@ static func apply_damage(side: Dictionary, total_damage: int, round_index: int, 
 
 
 @warning_ignore("unused_parameter")
-static func _apply_maximized_casualties_targeting(side: Dictionary, total_damage: int, max_protected_tier: int, hostile_card_id: int, on_event: Callable) -> Array[Array]:
-	var units: Array = side["units"]
-	var side_name: String = side["name"]
+static func _apply_maximized_casualties_targeting(side: Array, total_damage: int, max_protected_tier: int, hostile_card_id: int, on_event: Callable) -> Array[Array]:
+	var units: Array = side[S.UNITS]
+	var side_name: String = side[S.NAME]
 	var newly_routed_units: Array[Array] = []
 
 	while total_damage > 0:
-		var has_any_living_units := false
+		var has_any_living_units: bool = false
 		for unit in units:
 			if unit[U.HP] > 0:
 				has_any_living_units = true
@@ -510,7 +531,7 @@ static func _apply_maximized_casualties_targeting(side: Dictionary, total_damage
 
 		# Priority 1: Destroy the lowest-health target within kill threshold
 		var best_kill_target: Array = []
-		var min_hp_to_kill := 999999
+		var min_hp_to_kill: int = 999999
 
 		for unit in units:
 			var hp: int = unit[U.HP]
@@ -530,7 +551,7 @@ static func _apply_maximized_casualties_targeting(side: Dictionary, total_damage
 
 		# Priority 2: Dump leftover non-lethal damage into highest-tier living unit
 		var highest_tier_target: Array = []
-		var max_tier := -1
+		var max_tier: int = -1
 		for unit in units:
 			if unit[U.HP] > 0 and unit[U.TIER] > max_tier:
 				max_tier = unit[U.TIER]
@@ -551,142 +572,115 @@ static func _apply_maximized_casualties_targeting(side: Dictionary, total_damage
 # ==============================================================================
 
 @warning_ignore("unused_parameter")
-static func _execute_timing_hook(window: int, state: Dictionary, context: Array, round_index: int, card_db: Dictionary, on_event: Callable) -> void:
+static func _execute_timing_hook(window: int, state: Array, context: Array, round_index: int, card_db: Dictionary, on_event: Callable) -> void:
 	match window:
 		CardData.TimingWindow.AFTER_DAMAGE:
-			var atk: Dictionary = state[Side.ATTACKER]
-			var def: Dictionary = state[Side.DEFENDER]
+			var has_log: bool = on_event.is_valid()
 
-			var sides_to_check := [
-				{
-					"player": atk,
-					"opponent": def,
-					"routed_list": state.get("defender_newly_routed", []),
-					"role": "Attacker",
-					"opp_role": "Defender",
-					"damage_taken": context[DmgCtx.DMG_TO_ATK]
-				},
-				{
-					"player": def,
-					"opponent": atk,
-					"routed_list": state.get("attacker_newly_routed", []),
-					"role": "Defender",
-					"opp_role": "Attacker",
-					"damage_taken": context[DmgCtx.DMG_TO_DEF]
-				}
-			]
-
-			for entry in sides_to_check:
-				var player_side: Dictionary = entry["player"]
-				var active_card_id: int = player_side["play_area"][round_index]
+			for s_id in range(2):
+				var opp_id: int = 1 - s_id
+				var player_side: Array = state[s_id]
+				var active_card_id: int = player_side[S.PLAY_AREA][round_index]
 
 				# 1. Passive: No Damage Taken Retaliation
-				if entry["damage_taken"] == 0:
-					var no_dmg_fx = player_side.get("no_damage_taken_retreat_effect", null)
+				var damage_taken: int = context[DmgCtx.DMG_TO_ATK] if s_id == Side.ATTACKER else context[DmgCtx.DMG_TO_DEF]
+				if damage_taken == 0:
+					var no_dmg_fx = player_side[S.NO_DMG_RETREAT_FX]
 					if no_dmg_fx != null:
-						player_side.erase("no_damage_taken_retreat_effect")
+						player_side[S.NO_DMG_RETREAT_FX] = null
 
-						if on_event.is_valid():
-							on_event.call("ability_triggered", [active_card_id, " %s took 0 damage and opponent must retreat a unit." % entry["role"], "zap_icon"])
+						if has_log:
+							on_event.call("ability_triggered", [active_card_id, " %s took 0 damage and opponent must retreat a unit." % CombatSchema.ROLE_NAMES[s_id], "zap_icon"])
 
-						var strike_cmd: Array = no_dmg_fx.duplicate(true)
+						var strike_cmd: Array = no_dmg_fx.duplicate()
 						strike_cmd[Fx.TYPE] = CardData.EffectType.RETREAT_LOWEST_TIER
 						strike_cmd[Fx.TARGET] = 1
 
 						var eff_type: int = strike_cmd[Fx.TYPE]
 						if EFFECT_RESOLVERS.has(eff_type):
-							EFFECT_RESOLVERS[eff_type].call(strike_cmd, [], player_side, entry["role"], active_card_id, true, on_event)
+							EFFECT_RESOLVERS[eff_type].call(strike_cmd, [], player_side, s_id, active_card_id, true, on_event)
 
 				# 2. Passive: Rout / Ransom Destruction
-				var fx = player_side.get("rout_destruction_effect", null)
+				var fx = player_side[S.ROUT_DESTRUCTION_FX]
 				if fx == null:
 					continue
 
-				var newly_routed: Array = entry["routed_list"]
+				var newly_routed: Array = state[M.DEF_NEWLY_ROUTED] if s_id == Side.ATTACKER else state[M.ATK_NEWLY_ROUTED]
 				if newly_routed.is_empty():
 					continue
 
 				var ransom_cost: int = int(fx[Fx.VALUE])
 				var source_pool_type: int = fx[Fx.POOL]
-
-				var target_stat_key: int = -1
-				var pool_name := ""
-				match source_pool_type:
-					1:
-						target_stat_key = Stat.OFFENCE
-						pool_name = "Offence"
-					2:
-						target_stat_key = Stat.DEFENCE
-						pool_name = "Defence"
-					3:
-						target_stat_key = Stat.MORALE
-						pool_name = "Morale"
-
+				var target_stat_key: int = CombatSchema.STAT_BY_POOL.get(source_pool_type, -1)
 				if target_stat_key == -1:
 					continue
 
-				var master_header_logged := false
-				var opp_side: Dictionary = entry["opponent"]
+				var pool_name: String = CombatSchema.POOL_LABELS_UK.get(source_pool_type, "")
+				var master_header_logged: bool = false
+				var opp_side: Array = state[opp_id]
+				var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
 
 				for unit in newly_routed:
 					if unit[U.HP] <= 0:
 						continue
 
-					if not master_header_logged and on_event.is_valid():
+					if not master_header_logged and has_log:
 						on_event.call("ability_triggered", [active_card_id, "Passive Threat Snapped: Ambush conditions met! Demanding survival ransoms.", "boom_icon"])
 						master_header_logged = true
 
-					if opp_side.get(target_stat_key, 0) >= ransom_cost:
+					if opp_side[target_stat_key] >= ransom_cost:
 						opp_side[target_stat_key] -= ransom_cost
-						if on_event.is_valid():
+						if has_log:
 							on_event.call("ability_triggered", [active_card_id, " Opponent spends %d %s die ransom! %s unit survives." % [ransom_cost, pool_name, unit[U.NAME]], "rally_icon"])
 					else:
-						if on_event.is_valid():
+						if has_log:
 							on_event.call("ability_triggered", [active_card_id, " Ransom unpaid! Instant execution resolved on %s." % unit[U.NAME], "axe_icon"])
-						CombatUnitOps.destroy_unit(unit, entry["opp_role"], on_event)
+						CombatUnitOps.destroy_unit(unit, opp_role, on_event)
 
 
-static func _process_delayed_effects_start_of_damage_step(state: Dictionary) -> void:
-	if not state.has("delayed_effects_start_of_damage_step") or state["delayed_effects_start_of_damage_step"].is_empty():
+static func _process_delayed_effects_start_of_damage_step(state: Array) -> void:
+	var queue: Array = state[M.DELAYED_START]
+	if queue.is_empty():
 		return
 
-	var execution_queue: Array = state["delayed_effects_start_of_damage_step"].duplicate()
-	state["delayed_effects_start_of_damage_step"].clear()
+	var execution_queue: Array = queue.duplicate()
+	queue.clear()
 
 	for item in execution_queue:
-		var fx: Array = item["fx"]
+		var fx: Array = item[DelayedItem.FX]
 		var effect_type: int = fx[Fx.TYPE]
 		if EFFECT_RESOLVERS.has(effect_type):
 			EFFECT_RESOLVERS[effect_type].call(
 				fx,
-				item["token_pools"],
-				item["side"],
-				item["role_label"],
-				item["active_card_id"],
-				item["has_valid_units"],
-				item["on_event"]
+				item[DelayedItem.TOKEN_POOLS],
+				item[DelayedItem.SIDE],
+				item[DelayedItem.SIDE_ID],
+				item[DelayedItem.CARD_ID],
+				item[DelayedItem.UNITS_VALID],
+				item[DelayedItem.ON_EVENT]
 			)
 
 
-static func _process_delayed_effects_end_of_damage_step(state: Dictionary) -> void:
-	if not state.has("delayed_effects_end_of_damage_step") or state["delayed_effects_end_of_damage_step"].is_empty():
+static func _process_delayed_effects_end_of_damage_step(state: Array) -> void:
+	var queue: Array = state[M.DELAYED_END]
+	if queue.is_empty():
 		return
 
-	var execution_queue: Array = state["delayed_effects_end_of_damage_step"].duplicate()
-	state["delayed_effects_end_of_damage_step"].clear()
+	var execution_queue: Array = queue.duplicate()
+	queue.clear()
 
 	for item in execution_queue:
-		var fx: Array = item["fx"]
+		var fx: Array = item[DelayedItem.FX]
 		var effect_type: int = fx[Fx.TYPE]
 		if EFFECT_RESOLVERS.has(effect_type):
 			EFFECT_RESOLVERS[effect_type].call(
 				fx,
-				item["token_pools"],
-				item["side"],
-				item["role_label"],
-				item["active_card_id"],
-				item["has_valid_units"],
-				item["on_event"]
+				item[DelayedItem.TOKEN_POOLS],
+				item[DelayedItem.SIDE],
+				item[DelayedItem.SIDE_ID],
+				item[DelayedItem.CARD_ID],
+				item[DelayedItem.UNITS_VALID],
+				item[DelayedItem.ON_EVENT]
 			)
 
 
@@ -694,7 +688,7 @@ static func _process_delayed_effects_end_of_damage_step(state: Dictionary) -> vo
 # ABILITY RESOLUTION & META-DISPATCHERS
 # ==============================================================================
 
-static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, token_pools: Array, side_id: int, state: Dictionary, on_event: Callable) -> void:
+static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, token_pools: Array, side_id: int, state: Array, on_event: Callable) -> void:
 	if active_card_id == 0 or not card_db.has(active_card_id):
 		return
 
@@ -703,21 +697,22 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 	if effects_list.is_empty():
 		return
 
-	var role_label := "Attacker" if side_id == Side.ATTACKER else "Defender"
-	var side: Dictionary = state[side_id]
+	var has_log: bool = on_event.is_valid()
+	var role_label: String = CombatSchema.ROLE_NAMES[side_id] if has_log else ""
+	var side: Array = state[side_id]
 
-	var has_valid_units := true
+	var has_valid_units: bool = true
 	for fx in effects_list:
 		if fx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT:
 			var req_types: Array = fx[Fx.REQ_UNIT_TYPES]
 			if not req_types.is_empty() and not CombatUnitOps.has_active_unit_type(side, req_types):
 				has_valid_units = false
-				if on_event.is_valid():
+				if has_log:
 					on_event.call("unit_ability_not_resolved", [role_label, active_card_id, req_types])
 				break
 
-	var general_phase_started := false
-	var unit_phase_started := false
+	var general_phase_started: bool = false
+	var unit_phase_started: bool = false
 
 	for fx in effects_list:
 		var is_unit_fx: bool = (fx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT)
@@ -728,24 +723,24 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 
 		if not is_unit_fx and not general_phase_started:
 			general_phase_started = true
-			if on_event.is_valid(): on_event.call("ability_block_started", [role_label, "General"])
+			if has_log: on_event.call("ability_block_started", [role_label, "General"])
 		elif is_unit_fx and not unit_phase_started:
 			unit_phase_started = true
-			if on_event.is_valid(): on_event.call("ability_block_started", [role_label, "Unit"])
+			if has_log: on_event.call("ability_block_started", [role_label, "Unit"])
 
 		if EFFECT_RESOLVERS.has(effect_type):
-			EFFECT_RESOLVERS[effect_type].call(fx, token_pools, side, role_label, active_card_id, has_valid_units, on_event)
+			EFFECT_RESOLVERS[effect_type].call(fx, token_pools, side, side_id, active_card_id, has_valid_units, on_event)
 		else:
 			if effect_type != CardData.EffectType.MIRROR_OPPONENT_TOKEN_GAINS:
 				print("    -> ⚠️ Engine skipped non-instant or unresolved effect archetype: %d" % effect_type)
 
 
-static func _execute_choice_selection(fx: Array, token_pools: Array, side: Dictionary, role: String, card_id: int, units_valid: bool, on_event: Callable) -> void:
+static func _execute_choice_selection(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, units_valid: bool, on_event: Callable) -> void:
 	var options = fx[Fx.VALUE]
 	if not options is Array or options.is_empty():
 		return
 
-	var opp_side := CombatSchema.get_opponent_side(side, role)
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
 	var valid_options: Array = []
 
 	for sub_fx in options:
@@ -759,13 +754,13 @@ static func _execute_choice_selection(fx: Array, token_pools: Array, side: Dicti
 				if CombatUnitOps.has_any_routed_units(side):
 					valid_options.append(sub_fx)
 			CardData.EffectType.GAIN_DICE, CardData.EffectType.GAIN_SPECIFIC_DICE:
-				var current_total: int = side[Stat.OFFENCE] + side[Stat.DEFENCE] + side[Stat.MORALE]
+				var current_total: int = side[S.OFFENCE] + side[S.DEFENCE] + side[S.MORALE]
 				if current_total < 8:
 					valid_options.append(sub_fx)
 			CardData.EffectType.REROLL:
-				var target_ctx: Dictionary = opp_side if target_type == 1 else side
+				var target_ctx: Array = opp_side if target_type == 1 else side
 				var pool_to_check: int = sub_fx[Fx.POOL]
-				if pool_to_check == 2 and not target_ctx.is_empty() and target_ctx[Stat.DEFENCE] > 0:
+				if pool_to_check == 2 and not target_ctx.is_empty() and target_ctx[S.DEFENCE] > 0:
 					valid_options.append(sub_fx)
 				elif pool_to_check != 2 and not target_ctx.is_empty():
 					valid_options.append(sub_fx)
@@ -773,7 +768,8 @@ static func _execute_choice_selection(fx: Array, token_pools: Array, side: Dicti
 				valid_options.append(sub_fx)
 
 	var final_pool: Array = valid_options if not valid_options.is_empty() else options
-	var chosen_sub_fx = final_pool[randi() % final_pool.size()].duplicate(true)
+	var rng: RandomNumberGenerator = CombatSchema.get_rng(side)
+	var chosen_sub_fx = final_pool[CombatSchema.rand_index(final_pool.size(), rng)]
 
 	if not chosen_sub_fx is Array or chosen_sub_fx.is_empty():
 		return
@@ -781,26 +777,23 @@ static func _execute_choice_selection(fx: Array, token_pools: Array, side: Dicti
 	var sub_effect_type: int = chosen_sub_fx[Fx.TYPE]
 	if sub_effect_type == CardData.EffectType.NONE:
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Tactical Choice: %s elected to pass on their optional action." % role, "brain_icon"])
+			on_event.call("ability_triggered", [card_id, " Tactical Choice: %s elected to pass on their optional action." % CombatSchema.ROLE_NAMES[side_id], "brain_icon"])
 		return
 
 	if EFFECT_RESOLVERS.has(sub_effect_type):
-		EFFECT_RESOLVERS[sub_effect_type].call(chosen_sub_fx, token_pools, side, role, card_id, units_valid, on_event)
+		EFFECT_RESOLVERS[sub_effect_type].call(chosen_sub_fx, token_pools, side, side_id, card_id, units_valid, on_event)
 
 
-static func _execute_generic_conditional(fx: Array, token_pools: Array, side: Dictionary, role: String, card_id: int, units_valid: bool, on_event: Callable) -> void:
+static func _execute_generic_conditional(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, units_valid: bool, on_event: Callable) -> void:
 	var sub_effects: Array = fx[Fx.VALUE]
 	var condition_rule: int = fx[Fx.CONDITION] if fx.size() > Fx.CONDITION else 0
 	var else_effects: Array = fx[Fx.ELSE_CHOICES] if fx.size() > Fx.ELSE_CHOICES else []
 
-	var parent_state: Dictionary = side.get("parent_state", {})
-	if parent_state.is_empty(): return
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state == null: return
 
-	var is_attacker := (role == "Attacker")
-	var opp_side: Dictionary = parent_state.get(Side.DEFENDER if is_attacker else Side.ATTACKER, {})
-	var opp_role := "Defender" if is_attacker else "Attacker"
-
-	var condition_passed := CombatConditions.evaluate(condition_rule, token_pools, side, opp_side, is_attacker, opp_role)
+	var opp_side: Array = parent_state[1 - side_id]
+	var condition_passed: bool = CombatConditions.evaluate(condition_rule, token_pools, side, opp_side, side_id)
 
 	if condition_passed:
 		if on_event.is_valid():
@@ -808,7 +801,7 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side: Di
 		for sub_fx in sub_effects:
 			var sub_effect_type: int = sub_fx[Fx.TYPE]
 			if EFFECT_RESOLVERS.has(sub_effect_type):
-				EFFECT_RESOLVERS[sub_effect_type].call(sub_fx, token_pools, side, role, card_id, units_valid, on_event)
+				EFFECT_RESOLVERS[sub_effect_type].call(sub_fx, token_pools, side, side_id, card_id, units_valid, on_event)
 	else:
 		if not else_effects.is_empty():
 			if on_event.is_valid():
@@ -816,29 +809,28 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side: Di
 			for else_fx in else_effects:
 				var else_effect_type: int = else_fx[Fx.TYPE]
 				if EFFECT_RESOLVERS.has(else_effect_type):
-					EFFECT_RESOLVERS[else_effect_type].call(else_fx, token_pools, side, role, card_id, units_valid, on_event)
+					EFFECT_RESOLVERS[else_effect_type].call(else_fx, token_pools, side, side_id, card_id, units_valid, on_event)
 		else:
 			if on_event.is_valid():
 				on_event.call("ability_triggered", [card_id, " Conditions not fulfilled. Ability skipped.", "x_icon"])
 
 
-static func _execute_play_random_card_and_resolve_abilities(_fx: Array, token_pools: Array, side: Dictionary, role: String, card_id: int, _units_valid: bool, on_event: Callable) -> void:
-	var parent_state: Dictionary = side.get("parent_state", {})
-	if parent_state.is_empty(): return
+static func _execute_play_random_card_and_resolve_abilities(_fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state == null: return
 
-	var hand: Array = side.get("cards_in_hand", [])
+	var hand: Array = side[S.HAND]
 	if hand.is_empty():
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Play failed: No cards remaining in hand.", "x_icon"])
 		return
 
-	var rand_idx := randi() % hand.size()
+	var rand_idx: int = CombatSchema.rand_index(hand.size(), parent_state[M.RNG])
 	var chosen_card_id: int = hand.pop_at(rand_idx)
 	CombatUnitOps.add_card_to_play_area(side, chosen_card_id, -1)
 
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [chosen_card_id, " Played from hand via ability! Triggering card actions...", "cards_played_icon"])
 
-	var card_db: Dictionary = parent_state.get("card_db", {})
-	var side_id: int = Side.ATTACKER if role == "Attacker" else Side.DEFENDER
+	var card_db: Dictionary = parent_state[M.CARD_DB]
 	_resolve_instant_ability(chosen_card_id, card_db, token_pools, side_id, parent_state, on_event)

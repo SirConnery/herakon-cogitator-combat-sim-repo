@@ -5,10 +5,10 @@ class_name CombatSchema
 # ZERO-COST SIMULATION SCHEMA ENUMS (Compile directly to integer literals)
 # ==============================================================================
 
-enum Side { ATTACKER, DEFENDER }
-enum Stat { OFFENCE, DEFENCE, MORALE }
-enum PoolType { GENERIC, OFFENCE, DEFENCE, MORALE }
-enum AbilityBlock { GENERAL, UNIT }
+enum Side { ATTACKER = 0, DEFENDER = 1 }
+enum Stat { OFFENCE = 0, DEFENCE = 1, MORALE = 2 }
+enum PoolType { GENERIC = 0, OFFENCE = 1, DEFENCE = 2, MORALE = 3 }
+enum AbilityBlock { GENERAL = 0, UNIT = 1 }
 
 ## Flat runtime unit Array layout (lock-free, no ObjectDB mutex across WorkerThreadPool)
 enum U {
@@ -21,6 +21,52 @@ enum U {
 	MORALE = 6,
 	HP = 7,
 	ROUTED = 8,
+}
+
+## Flat runtime Side Array layout (Attacker / Defender).
+## Indices 0, 1, 2 match Stat.OFFENCE, Stat.DEFENCE, Stat.MORALE directly!
+enum S {
+	OFFENCE = 0,
+	DEFENCE = 1,
+	MORALE = 2,
+	NAME = 3,
+	FACTION_ID = 4,
+	UNITS = 5,
+	DECK = 6,
+	HAND = 7,
+	PLAY_AREA = 8,
+	UNIT_ABILITIES_UNLOCKED = 9,
+	EXTRA_ICONS = 10,
+	NEXT_ROUND_EXTRA_ICONS = 11,
+	ADD_DMG_INC = 12,
+	ADD_DMG_RED = 13,
+	NEXT_ROUND_ADD_DMG_INC = 14,
+	NEXT_ROUND_ADD_DMG_RED = 15,
+	ADD_DMG_ON_SUFFERING = 16,
+	MAXIMIZE_CASUALTIES = 17,
+	CANNOT_ROUT_MAX_TIER = 18,
+	CANNOT_GAIN_DEF_TOKENS = 19,
+	ROUT_DESTRUCTION_FX = 20,
+	NO_DMG_RETREAT_FX = 21,
+	SNAPSHOTS = 22,
+	PARENT_STATE = 23,
+}
+
+## Flat runtime Match State Array layout.
+## Indices 0, 1 match Side.ATTACKER, Side.DEFENDER directly!
+enum M {
+	ATTACKER = 0,
+	DEFENDER = 1,
+	CARD_DB = 2,
+	IS_GROUND = 3,
+	ROUND_INDEX = 4,
+	EXTRA_DAMAGE_STEPS = 5,
+	ALL_DAMAGE_IMMUNE = 6,
+	ATK_NEWLY_ROUTED = 7,
+	DEF_NEWLY_ROUTED = 8,
+	DELAYED_START = 9,
+	DELAYED_END = 10,
+	RNG = 11,
 }
 
 ## Flattened CardEffect Array layout (built in SimController._flatten_single_effect)
@@ -75,19 +121,67 @@ enum IconSlot {
 	MORALE = 2,
 }
 
+## Flat 7-element delayed effect queue entry layout
+enum DelayedItem {
+	FX = 0,
+	TOKEN_POOLS = 1,
+	SIDE = 2,
+	SIDE_ID = 3,
+	CARD_ID = 4,
+	UNITS_VALID = 5,
+	ON_EVENT = 6,
+}
 
 # ==============================================================================
-# CORE FACTORY & PRIMITIVE HELPERS
+# HOISTED CONSTANT LOOKUP TABLES (Zero per-call allocations)
+# ==============================================================================
+const ROLE_NAMES := ["Attacker", "Defender"]
+const STAT_BY_POOL := {1: Stat.OFFENCE, 2: Stat.DEFENCE, 3: Stat.MORALE}
+const STAT_LABELS := ["Offense", "Defense", "Morale"]
+const POOL_LABELS := {1: "Offense", 2: "Defense", 3: "Morale"}
+const POOL_LABELS_UK := {1: "Offence", 2: "Defence", 3: "Morale"}
+const EXTRA_ICON_LABELS := {1: "Offense ⚔️", 2: "Defense 🛡️", 3: "Morale 🎖️"}
+
+
+# ==============================================================================
+# LOCK-FREE PER-WORKER RNG HELPERS
 # ==============================================================================
 
-static func roll_custom_die_index() -> int:
-	var roll: int = randi() % 6
+static func roll_custom_die_index(rng: RandomNumberGenerator = null) -> int:
+	var roll: int = (rng.randi() % 6) if rng != null else (randi() % 6)
 	if roll <= 2:
 		return 0 # Offence
 	elif roll <= 4:
 		return 1 # Defence
 	return 2     # Morale
 
+
+static func rand_index(limit: int, rng: RandomNumberGenerator = null) -> int:
+	return (rng.randi() % limit) if rng != null else (randi() % limit)
+
+
+## Fisher-Yates in-place shuffle using a thread-local RandomNumberGenerator (avoids global RNG lock).
+static func shuffle_array(arr: Array, rng: RandomNumberGenerator = null) -> void:
+	if rng == null:
+		arr.shuffle()
+		return
+	for i in range(arr.size() - 1, 0, -1):
+		var j: int = rng.randi() % (i + 1)
+		var tmp = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+static func get_rng(side: Array) -> RandomNumberGenerator:
+	var state = side[S.PARENT_STATE]
+	if state != null:
+		return state[M.RNG]
+	return null
+
+
+# ==============================================================================
+# CORE FACTORY HELPERS
+# ==============================================================================
 
 ## Single authoritative factory for runtime flat-Array units from a FactionRegistry blueprint.
 static func create_unit(blueprint: Dictionary) -> Array:
@@ -105,7 +199,6 @@ static func create_unit(blueprint: Dictionary) -> Array:
 	]
 
 
-## Direct flat-Array unit constructor when raw stats are supplied explicitly.
 static func create_unit_raw(unit_name: String, unit_type: int, tier: int, combat: int, health: int, morale: int, is_ship: bool) -> Array:
 	return [
 		unit_name, # U.NAME
@@ -120,16 +213,68 @@ static func create_unit_raw(unit_name: String, unit_type: int, tier: int, combat
 	]
 
 
-static func get_opponent_side_key(role: String) -> int:
-	return Side.DEFENDER if role == "Attacker" else Side.ATTACKER
+## Single authoritative factory for a flat runtime Side Array (Attacker or Defender).
+static func create_side(side_name: String, faction_id: int, units: Array[Array], combat_deck: Array, cards_in_hand: Array) -> Array:
+	return [
+		0,                    # S.OFFENCE
+		0,                    # S.DEFENCE
+		0,                    # S.MORALE
+		side_name,            # S.NAME
+		faction_id,           # S.FACTION_ID
+		units,                # S.UNITS
+		combat_deck,          # S.DECK
+		cards_in_hand,        # S.HAND
+		[0, 0, 0],            # S.PLAY_AREA
+		[false, false, false],# S.UNIT_ABILITIES_UNLOCKED
+		[0, 0, 0],            # S.EXTRA_ICONS
+		null,                 # S.NEXT_ROUND_EXTRA_ICONS
+		0,                    # S.ADD_DMG_INC
+		0,                    # S.ADD_DMG_RED
+		0,                    # S.NEXT_ROUND_ADD_DMG_INC
+		0,                    # S.NEXT_ROUND_ADD_DMG_RED
+		0,                    # S.ADD_DMG_ON_SUFFERING
+		false,                # S.MAXIMIZE_CASUALTIES
+		-1,                   # S.CANNOT_ROUT_MAX_TIER
+		false,                # S.CANNOT_GAIN_DEF_TOKENS
+		null,                 # S.ROUT_DESTRUCTION_FX
+		null,                 # S.NO_DMG_RETREAT_FX
+		null,                 # S.SNAPSHOTS (lazy Dictionary)
+		null,                 # S.PARENT_STATE
+	]
 
 
-static func get_opponent_role(role: String) -> String:
-	return "Defender" if role == "Attacker" else "Attacker"
+## Single authoritative factory for a flat runtime Match State Array.
+static func create_match_state(atk_side: Array, def_side: Array, card_db: Dictionary, is_ground: bool, rng: RandomNumberGenerator = null) -> Array:
+	return [
+		atk_side,  # M.ATTACKER
+		def_side,  # M.DEFENDER
+		card_db,   # M.CARD_DB
+		is_ground, # M.IS_GROUND
+		0,         # M.ROUND_INDEX
+		0,         # M.EXTRA_DAMAGE_STEPS
+		false,     # M.ALL_DAMAGE_IMMUNE
+		[],        # M.ATK_NEWLY_ROUTED
+		[],        # M.DEF_NEWLY_ROUTED
+		[],        # M.DELAYED_START
+		[],        # M.DELAYED_END
+		rng,       # M.RNG
+	]
 
 
-static func get_opponent_side(side: Dictionary, role: String) -> Dictionary:
-	var parent_state: Dictionary = side.get("parent_state", {})
-	if parent_state.is_empty():
-		return {}
-	return parent_state.get(Side.DEFENDER if role == "Attacker" else Side.ATTACKER, {})
+static func role_name(side_id: int) -> String:
+	return ROLE_NAMES[side_id]
+
+
+static func get_opponent_side(side: Array, side_id: int) -> Array:
+	var state = side[S.PARENT_STATE]
+	if state == null:
+		return []
+	return state[1 - side_id]
+
+
+static func get_snapshots(side: Array) -> Dictionary:
+	var snaps = side[S.SNAPSHOTS]
+	if snaps == null:
+		snaps = {}
+		side[S.SNAPSHOTS] = snaps
+	return snaps

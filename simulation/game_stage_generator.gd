@@ -40,9 +40,42 @@ static var _cached_card_tiers: Dictionary = {}
 # =========================================================================
 
 
-## Pre-computes per-faction theater unit maps and card-tier upgrade buckets ONCE on the main thread.
-## Pass the returned Dictionary into generate_faction_blueprint() inside WorkerThreadPool loops
-## to eliminate millions of CardRegistry.get_database() rebuilds and ObjectDB lock contention.
+## Builds normalized Void weights (Tier 0 & Tier 2 only) from a Ground stage weight vector.
+static func _build_void_weights(ground_weights: PackedFloat32Array) -> PackedFloat32Array:
+	var void_w := PackedFloat32Array([ground_weights[0], 0.0, ground_weights[2], 0.0])
+	var remaining_sum: float = void_w[0] + void_w[2]
+	if remaining_sum > 0.0:
+		void_w[0] /= remaining_sum
+		void_w[2] /= remaining_sum
+	else:
+		void_w[0] = 0.70
+		void_w[2] = 0.30
+	return void_w
+
+
+static func _get_stage_tables() -> Dictionary:
+	return {
+		"ground_unit_weights": [early_unit_weights, mid_unit_weights, late_unit_weights],
+		"void_unit_weights": [
+			_build_void_weights(early_unit_weights),
+			_build_void_weights(mid_unit_weights),
+			_build_void_weights(late_unit_weights),
+		],
+		"upgrade_count_weights": [
+			early_card_upgrade_count_weights,
+			mid_card_upgrade_count_weights,
+			late_card_upgrade_count_weights,
+		],
+		"upgrade_tier_weights": [
+			early_card_tier_weights,
+			mid_card_tier_weights,
+			late_card_tier_weights,
+		],
+	}
+
+
+## Pre-computes per-faction theater unit maps, flat max-count arrays, starter pair IDs,
+## card-tier upgrade buckets, and stage weight tables ONCE on the main thread.
 static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary) -> Dictionary:
 	_cached_card_tiers.clear()
 	for card_id in card_db:
@@ -50,23 +83,27 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 		if card_profile != null:
 			_cached_card_tiers[card_id] = card_profile.get("card_tier")
 
-	var cache := {}
+	var cache: Dictionary = {}
+	cache["__stage_tables"] = _get_stage_tables()
+
 	for faction_id in factions_db:
 		var faction_raw: Dictionary = factions_db[faction_id]
-		var ground_units_by_tier := {}
-		var ground_max_counts := {}
-		var void_units_by_tier := {}
-		var void_max_counts := {}
+		var ground_units_by_tier: Dictionary = {}
+		var ground_max_counts := PackedInt32Array([99, 99, 99, 99])
+		var void_units_by_tier: Dictionary = {}
+		var void_max_counts := PackedInt32Array([99, 99, 99, 99])
 
 		for unit_data in faction_raw.get("units", []):
 			var tier: int = unit_data["tier"]
 			var max_cnt: int = unit_data.get("unit_count", 99)
 			if unit_data["is_ship"]:
 				void_units_by_tier[tier] = unit_data
-				void_max_counts[tier] = max_cnt
+				if tier >= 0 and tier < 4:
+					void_max_counts[tier] = max_cnt
 			else:
 				ground_units_by_tier[tier] = unit_data
-				ground_max_counts[tier] = max_cnt
+				if tier >= 0 and tier < 4:
+					ground_max_counts[tier] = max_cnt
 
 		var upgrade_pool: Array = faction_raw.get("upgrade_deck", [])
 		var tier_0_pool: Array[int] = []
@@ -78,12 +115,23 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 			if card_tier == null:
 				continue
 			match card_tier:
-				TIER_0:
-					tier_0_pool.append(card_id)
-				TIER_2:
-					tier_2_pool.append(card_id)
-				TIER_3:
-					tier_3_pool.append(card_id)
+				TIER_0: tier_0_pool.append(card_id)
+				TIER_2: tier_2_pool.append(card_id)
+				TIER_3: tier_3_pool.append(card_id)
+
+		# Extract distinct starter pair IDs once (eliminates O(N^2) count/erase swaps per match)
+		var starting_deck: Array = faction_raw.get("starting_combat_deck", [])
+		var starter_pair_ids: Array[int] = []
+		for cid in starting_deck:
+			var cid_int: int = int(cid)
+			if not starter_pair_ids.has(cid_int):
+				starter_pair_ids.append(cid_int)
+
+		var all_faction_card_ids: Array[int] = starter_pair_ids.duplicate()
+		for cid in upgrade_pool:
+			var cid_int: int = int(cid)
+			if not all_faction_card_ids.has(cid_int):
+				all_faction_card_ids.append(cid_int)
 
 		cache[faction_id] = {
 			"ground_units_by_tier": ground_units_by_tier,
@@ -93,8 +141,9 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 			"tier_0_upgrades": tier_0_pool,
 			"tier_2_upgrades": tier_2_pool,
 			"tier_3_upgrades": tier_3_pool,
-			"upgrade_deck": upgrade_pool,
-			"starting_combat_deck": faction_raw.get("starting_combat_deck", []),
+			"starter_pair_ids": starter_pair_ids,
+			"all_faction_card_ids": all_faction_card_ids,
+			"starting_combat_deck": starting_deck,
 			"combat_deck": faction_raw.get("combat_deck", []),
 			"debug_deck": faction_raw.get("debug_deck", []),
 			"max_deployment_units": faction_raw.get("max_deployment_units", -1),
@@ -104,18 +153,27 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 	return cache
 
 
-static func choose_weighted(weights: PackedFloat32Array) -> int:
-	var sum := 0.0
-	for w in weights:
-		sum += w
-		
-	var roll := randf() * sum
-	var running_sum := 0.0
+## Weighted index selection that safely ignores zero-weight entries (even on a 0.0 roll).
+static func choose_weighted(weights: PackedFloat32Array, precomputed_sum: float = -1.0, rng: RandomNumberGenerator = null) -> int:
+	var sum: float = precomputed_sum
+	if sum < 0.0:
+		sum = 0.0
+		for w in weights:
+			if w > 0.0:
+				sum += w
+
+	var roll: float = (rng.randf() * sum) if rng != null else (randf() * sum)
+	var running_sum: float = 0.0
+	var last_valid: int = 0
 	for i in range(weights.size()):
-		running_sum += weights[i]
+		var w: float = weights[i]
+		if w <= 0.0:
+			continue
+		last_valid = i
+		running_sum += w
 		if roll <= running_sum:
 			return i
-	return 0
+	return last_valid
 
 
 ## Draws up to hand_size cards off the back of an already-shuffled deck in O(1) per card.
@@ -128,12 +186,13 @@ static func draw_hand_from_deck(deck: Array, hand_size: int = 5) -> Array:
 	return drawn_hand
 
 
-## High-level scenario manager that constructs, compiles, and delivers the complete operational faction deployment bundle
-static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count: int, is_ground_combat: bool, factions_db: Dictionary, gen_cache: Dictionary = {}) -> Dictionary:
+## Constructs, compiles, and delivers the operational faction deployment bundle for combat.
+static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count: int, is_ground_combat: bool, factions_db: Dictionary, gen_cache: Dictionary = {}, rng: RandomNumberGenerator = null) -> Dictionary:
 	var faction_cache: Dictionary = gen_cache.get(faction_id, {})
+	var stage_tables: Dictionary = gen_cache.get("__stage_tables", {})
 	var faction_raw: Dictionary = factions_db[faction_id]
 
-	var max_counts_by_tier: Dictionary
+	var max_counts: PackedInt32Array
 	var registry_units_by_tier: Dictionary
 	var post_injection: Array
 
@@ -144,101 +203,112 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 
 		if is_ground_combat:
 			registry_units_by_tier = faction_cache["ground_units_by_tier"]
-			max_counts_by_tier = faction_cache["ground_max_counts"]
+			max_counts = faction_cache["ground_max_counts"]
 		else:
 			registry_units_by_tier = faction_cache["void_units_by_tier"]
-			max_counts_by_tier = faction_cache["void_max_counts"]
+			max_counts = faction_cache["void_max_counts"]
 
 		post_injection = faction_cache["post_generation_injection"]
 	else:
-		# Fallback path when called without pre-built generation cache
 		if faction_raw.has("max_deployment_units"):
 			unit_count = min(faction_raw["max_deployment_units"], unit_count)
-			
-		max_counts_by_tier = {}
+
+		max_counts = PackedInt32Array([99, 99, 99, 99])
 		registry_units_by_tier = {}
 		for unit_data in faction_raw["units"]:
 			if is_ground_combat == unit_data["is_ship"]:
 				continue
-			registry_units_by_tier[unit_data["tier"]] = unit_data
-			max_counts_by_tier[unit_data["tier"]] = unit_data.get("unit_count", 99)
+			var tier: int = unit_data["tier"]
+			registry_units_by_tier[tier] = unit_data
+			if tier >= 0 and tier < 4:
+				max_counts[tier] = unit_data.get("unit_count", 99)
 
 		post_injection = faction_raw.get("post_generation_injection", [])
 
-	# 2. Generate the randomized composition tiers matching stage weights AND database limits
-	var randomized_tiers := generate_composition(stage, unit_count, is_ground_combat, max_counts_by_tier)
-	
-	# --- Agnostic Dynamic Modifier Check: Process post-generation ground-only cohort additions ---
+	var unit_weights: PackedFloat32Array
+	if not stage_tables.is_empty():
+		unit_weights = stage_tables["ground_unit_weights"][stage] if is_ground_combat else stage_tables["void_unit_weights"][stage]
+	else:
+		var fallback_tables: Dictionary = _get_stage_tables()
+		unit_weights = fallback_tables["ground_unit_weights"][stage] if is_ground_combat else fallback_tables["void_unit_weights"][stage]
+
+	# 1. Generate randomized unit tiers matching stage weights and database pool limits
+	var randomized_tiers := generate_composition(stage, unit_count, is_ground_combat, max_counts, unit_weights, rng)
+
+	# 2. Ground-only bonus unit injections (e.g. Imperial Guard / Tyranids free Tier 0 unit)
 	if is_ground_combat:
 		for bonus_tier in post_injection:
 			if registry_units_by_tier.has(bonus_tier):
 				randomized_tiers.append(bonus_tier)
 
-	# 3. Collect read-only unit template references (runtime unit arrays are allocated fresh at match instantiation)
+	# 3. Collect read-only unit template references
 	var selected_units_blueprints: Array = []
+	selected_units_blueprints.resize(randomized_tiers.size())
+	var out_idx: int = 0
 	for tier in randomized_tiers:
 		if registry_units_by_tier.has(tier):
-			selected_units_blueprints.append(registry_units_by_tier[tier])
+			selected_units_blueprints[out_idx] = registry_units_by_tier[tier]
+			out_idx += 1
 		elif is_ground_combat:
 			push_error("Faction %d lacks ground units for Tier %d!" % [faction_id, tier])
+	if out_idx < selected_units_blueprints.size():
+		selected_units_blueprints.resize(out_idx)
 
-	# 4. Compile the structural combat deck using our pair-replacement upgrade logic
-	var compiled_deck := compile_combat_deck(faction_raw, stage, faction_cache)
-
-	# 5. Shuffle the compiled deck to randomize card distribution order
-	compiled_deck.shuffle()
-
-	# 6. Extract up to 5 cards into initial starting hand
+	# 4. Compile, shuffle, and deal 5-card combat hand
+	var unique_card_ids: Array[int] = []
+	var compiled_deck := compile_combat_deck(faction_raw, stage, faction_cache, stage_tables, unique_card_ids, rng)
+	CombatSchema.shuffle_array(compiled_deck, rng)
 	var drawn_hand := draw_hand_from_deck(compiled_deck, 5)
 
 	return {
-		"upgrade_deck": faction_raw.get("upgrade_deck", []).duplicate(),
 		"combat_deck": compiled_deck,
 		"cards_in_hand": drawn_hand,
-		"selected_units": selected_units_blueprints
+		"selected_units": selected_units_blueprints,
+		"unique_card_ids": unique_card_ids,
 	}
 
 
-## Compiles the combat deck by mutating starter pairs from the database with rolled upgrade choices
-static func compile_combat_deck(faction_raw: Dictionary, stage: Stage, faction_cache: Dictionary = {}) -> Array:
-	# --- HANDLE MASTER TESTING DEBUG OVERRIDES ---
+## Compiles the combat deck by replacing k random starter pairs with k rolled upgrade pairs.
+## If out_unique_ids is passed, populates it with the distinct card IDs in the compiled deck.
+static func compile_combat_deck(faction_raw: Dictionary, stage: Stage, faction_cache: Dictionary = {}, stage_tables: Dictionary = {}, out_unique_ids: Array[int] = [], rng: RandomNumberGenerator = null) -> Array:
 	if use_debug_deck_for_testing:
 		var debug_pool: Array = faction_raw.get("debug_deck", [])
-		
 		if debug_deck_uses_1_card:
 			assert(debug_pool.size() > 0, "CRITICAL CONFIG ERROR: debug_deck is empty but debug_deck_uses_1_card is enabled!")
-			var target_card = debug_pool[0]
+			var target_card: int = int(debug_pool[0])
+			out_unique_ids.append(target_card)
 			var single_card_deck: Array = []
 			single_card_deck.resize(10)
 			single_card_deck.fill(target_card)
 			return single_card_deck
-			
+		for cid in debug_pool:
+			var cid_int: int = int(cid)
+			if not out_unique_ids.has(cid_int):
+				out_unique_ids.append(cid_int)
 		return debug_pool.duplicate()
-	
-	# --- INITIALIZE DIRECTLY FROM DATABASE REGISTRY CONTRACT ---
-	var compiled_deck: Array = faction_raw.get("starting_combat_deck", []).duplicate()
-	
-	if compiled_deck.is_empty():
-		push_error("Faction configuration missing 'starting_combat_deck'. Falling back to default deck pool.")
-		compiled_deck = faction_raw.get("combat_deck", []).duplicate()
-		if compiled_deck.is_empty():
-			return []
-		
-	var valid_starter_cards := compiled_deck.duplicate()
-	
-	# --- SORT AVAILABLE SELECTION CARDS INTO TIER BUCKETS ---
-	var upgrade_pool: Array = faction_raw.get("upgrade_deck", [])
-	var local_fallback: Array = upgrade_pool.duplicate()
+
+	var starter_ids: Array[int]
 	var tier_0_pool: Array[int]
 	var tier_2_pool: Array[int]
 	var tier_3_pool: Array[int]
 
 	if not faction_cache.is_empty():
-		# Fast path: duplicate pre-bucketed int arrays directly (zero CardRegistry rebuilds!)
+		starter_ids = faction_cache["starter_pair_ids"].duplicate()
 		tier_0_pool = faction_cache["tier_0_upgrades"].duplicate()
 		tier_2_pool = faction_cache["tier_2_upgrades"].duplicate()
 		tier_3_pool = faction_cache["tier_3_upgrades"].duplicate()
 	else:
+		var starting_deck: Array = faction_raw.get("starting_combat_deck", [])
+		if starting_deck.is_empty():
+			push_error("Faction configuration missing 'starting_combat_deck'. Falling back to default deck pool.")
+			return faction_raw.get("combat_deck", []).duplicate()
+
+		starter_ids = []
+		for cid in starting_deck:
+			var cid_int: int = int(cid)
+			if not starter_ids.has(cid_int):
+				starter_ids.append(cid_int)
+
 		tier_0_pool = []
 		tier_2_pool = []
 		tier_3_pool = []
@@ -249,145 +319,118 @@ static func compile_combat_deck(faction_raw: Dictionary, stage: Stage, faction_c
 				if card_profile != null:
 					_cached_card_tiers[card_id] = card_profile.get("card_tier")
 
-		for card_id in upgrade_pool:
+		for card_id in faction_raw.get("upgrade_deck", []):
 			var card_tier = _cached_card_tiers.get(card_id, null)
 			if card_tier == null:
 				continue
 			match card_tier:
-				TIER_0:
-					tier_0_pool.append(card_id)
-				TIER_2:
-					tier_2_pool.append(card_id)
-				TIER_3:
-					tier_3_pool.append(card_id)
+				TIER_0: tier_0_pool.append(card_id)
+				TIER_2: tier_2_pool.append(card_id)
+				TIER_3: tier_3_pool.append(card_id)
 
-	# --- RESOLVE TOTAL UPGRADE COUNT AND TIERS DYNAMICALLY VIA MATRIX ---
-	var total_upgrades := 0
-	var tier_weights := PackedFloat32Array()
-	
-	match stage:
-		Stage.EARLY:
-			total_upgrades = choose_weighted(early_card_upgrade_count_weights) + 1
-			tier_weights = early_card_tier_weights
-		Stage.MID:
-			total_upgrades = choose_weighted(mid_card_upgrade_count_weights) + 1
-			tier_weights = mid_card_tier_weights
-		Stage.LATE:
-			total_upgrades = choose_weighted(late_card_upgrade_count_weights) + 1
-			tier_weights = late_card_tier_weights
+	var tables: Dictionary = stage_tables if not stage_tables.is_empty() else _get_stage_tables()
+	var total_upgrades: int = choose_weighted(tables["upgrade_count_weights"][stage], -1.0, rng) + 1
+	var tier_weights: PackedFloat32Array = tables["upgrade_tier_weights"][stage]
 
-	var upgrade_work_queue: Array[int] = []
-	
-	# Process each rolled card slot individually against the active tier weights
+	# Roll k unique upgrade IDs directly from disjoint tier buckets (zero .erase() scans)
+	var rolled_upgrades: Array[int] = []
 	for c in range(total_upgrades):
-		var rolled_tier_idx := choose_weighted(tier_weights)
-		var chosen_id := -1
-		
-		match rolled_tier_idx:
-			0: chosen_id = _pop_random_from_pool(tier_0_pool)
-			1: chosen_id = _pop_random_from_pool(tier_2_pool)
-			2: chosen_id = _pop_random_from_pool(tier_3_pool)
-			
-		if chosen_id == -1:
-			chosen_id = _pop_random_from_pool(local_fallback)
-			
-		if chosen_id != -1:
-			upgrade_work_queue.append(chosen_id)
-			tier_0_pool.erase(chosen_id)
-			tier_2_pool.erase(chosen_id)
-			tier_3_pool.erase(chosen_id)
-			local_fallback.erase(chosen_id)
+		var rolled_tier_idx: int = choose_weighted(tier_weights, -1.0, rng)
+		var chosen_id: int = -1
 
-	# --- EXECUTE RANDOMIZED PAIR SWAP EXTRACTION MUTATION LOOPS ---
-	for upgrade_id in upgrade_work_queue:
-		var target_pair_id := -1
-		var candidate_pairs: Array[int] = []
-		
-		# Gather distinct card IDs that currently qualify as a matching pair
-		for card_id in compiled_deck:
-			if valid_starter_cards.has(card_id) and compiled_deck.count(card_id) >= 2:
-				if not candidate_pairs.has(card_id):
-					candidate_pairs.append(card_id)
-					
-		# Pull a candidate target pair completely at random to maximize data variance
-		if not candidate_pairs.is_empty():
-			target_pair_id = candidate_pairs[randi() % candidate_pairs.size()]
-			
-		if target_pair_id != -1:
-			# Erase exactly two copies of the same selected starter card ID
-			compiled_deck.erase(target_pair_id)
-			compiled_deck.erase(target_pair_id)
-			
-			valid_starter_cards.erase(target_pair_id)
-			valid_starter_cards.erase(target_pair_id)
-			
-			# Append exactly two matching copies of the newly rolled upgrade card ID
-			compiled_deck.append(upgrade_id)
-			compiled_deck.append(upgrade_id)
-		else:
-			compiled_deck.append(upgrade_id)
-			compiled_deck.append(upgrade_id)
+		match rolled_tier_idx:
+			0: chosen_id = _pop_random_from_pool(tier_0_pool, rng)
+			1: chosen_id = _pop_random_from_pool(tier_2_pool, rng)
+			2: chosen_id = _pop_random_from_pool(tier_3_pool, rng)
+
+		if chosen_id == -1:
+			chosen_id = _pop_random_from_remaining_buckets(tier_0_pool, tier_2_pool, tier_3_pool, rng)
+
+		if chosen_id != -1:
+			rolled_upgrades.append(chosen_id)
+
+	# Shuffle the starter pairs and keep (N - k) starter pairs + k upgrade pairs (2 copies each)
+	var keep_starters: int = max(0, starter_ids.size() - rolled_upgrades.size())
+	if keep_starters > 0 and keep_starters < starter_ids.size():
+		CombatSchema.shuffle_array(starter_ids, rng)
+
+	var total_pairs: int = keep_starters + rolled_upgrades.size()
+	var compiled_deck: Array = []
+	compiled_deck.resize(total_pairs * 2)
+	out_unique_ids.resize(total_pairs)
+
+	var write_idx: int = 0
+	var unique_idx: int = 0
+	for i in range(keep_starters):
+		var sid: int = starter_ids[i]
+		compiled_deck[write_idx] = sid
+		compiled_deck[write_idx + 1] = sid
+		out_unique_ids[unique_idx] = sid
+		write_idx += 2
+		unique_idx += 1
+
+	for uid in rolled_upgrades:
+		compiled_deck[write_idx] = uid
+		compiled_deck[write_idx + 1] = uid
+		out_unique_ids[unique_idx] = uid
+		write_idx += 2
+		unique_idx += 1
 
 	return compiled_deck
 
 
-## Pops an item entirely out of pool memory array references to ensure unique draws without replacement
-static func _pop_random_from_pool(source_pool: Array) -> int:
+static func _pop_random_from_pool(source_pool: Array[int], rng: RandomNumberGenerator = null) -> int:
 	if source_pool.is_empty():
 		return -1
-	var random_idx := randi() % source_pool.size()
+	var random_idx: int = CombatSchema.rand_index(source_pool.size(), rng)
 	return source_pool.pop_at(random_idx)
 
 
-## Generates a randomized list of unit tiers based on game stage, target unit count, and database pool limits
-static func generate_composition(stage: Stage, unit_count: int, is_ground_combat: bool, max_counts_by_tier: Dictionary) -> PackedInt32Array:
+## Uniformly draws one remaining upgrade across all 3 disjoint tier buckets without allocating a combined array.
+static func _pop_random_from_remaining_buckets(t0: Array[int], t2: Array[int], t3: Array[int], rng: RandomNumberGenerator = null) -> int:
+	var n0: int = t0.size()
+	var n2: int = t2.size()
+	var total: int = n0 + n2 + t3.size()
+	if total == 0:
+		return -1
+	var pick: int = CombatSchema.rand_index(total, rng)
+	if pick < n0:
+		return t0.pop_at(pick)
+	elif pick < n0 + n2:
+		return t2.pop_at(pick - n0)
+	return t3.pop_at(pick - n0 - n2)
+
+
+## Generates a randomized list of unit tiers based on stage weights and per-tier pool limits.
+static func generate_composition(stage: Stage, unit_count: int, is_ground_combat: bool, max_counts: PackedInt32Array, precomputed_weights: PackedFloat32Array = PackedFloat32Array(), rng: RandomNumberGenerator = null) -> PackedInt32Array:
 	var composition := PackedInt32Array()
-	var base_weights := PackedFloat32Array()
-	var tier_counts := [0, 0, 0, 0]
-	
-	match stage:
-		Stage.EARLY:
-			base_weights = early_unit_weights.duplicate()
-		Stage.MID:
-			base_weights = mid_unit_weights.duplicate()
-		Stage.LATE:
-			base_weights = late_unit_weights.duplicate()
+	var active_weights: PackedFloat32Array
 
-	# --- VOID THEATER WEIGHT REBALANCING ---
-	if not is_ground_combat:
-		base_weights[1] = 0.0
-		base_weights[3] = 0.0
-		
-		var remaining_sum = base_weights[0] + base_weights[2]
-		if remaining_sum > 0.0:
-			base_weights[0] = base_weights[0] / remaining_sum
-			base_weights[2] = base_weights[2] / remaining_sum
+	if not precomputed_weights.is_empty():
+		active_weights = precomputed_weights.duplicate()
+	else:
+		var tables: Dictionary = _get_stage_tables()
+		active_weights = (tables["ground_unit_weights"][stage] if is_ground_combat else tables["void_unit_weights"][stage]).duplicate()
+
+	var tier_counts := PackedInt32Array([0, 0, 0, 0])
+	var total_weight: float = 0.0
+	for t in range(4):
+		if max_counts[t] <= 0:
+			active_weights[t] = 0.0
 		else:
-			base_weights[0] = 0.70
-			base_weights[2] = 0.30
+			total_weight += active_weights[t]
 
-	# Loop to fill the requested unit count
 	while composition.size() < unit_count:
-		var active_weights := base_weights.duplicate()
-		
-		# --- DYNAMIC DATABASE LIMIT ENFORCEMENT ---
-		for tier in range(active_weights.size()):
-			if max_counts_by_tier.has(tier):
-				if tier_counts[tier] >= max_counts_by_tier[tier]:
-					active_weights[tier] = 0.0
-
-		# --- EMERGENCY ESCAPE HATCH ---
-		var total_weight_pool := 0.0
-		for w in active_weights:
-			total_weight_pool += w
-			
-		if total_weight_pool <= 0.0:
+		if total_weight <= 0.0:
 			push_warning("GameStageGenerator: Generation stopped. Pools are exhausted at %d units." % composition.size())
 			break
 
-		var chosen_tier := choose_weighted(active_weights)
-		
+		var chosen_tier: int = choose_weighted(active_weights, total_weight, rng)
 		composition.append(chosen_tier)
 		tier_counts[chosen_tier] += 1
-			
+
+		if tier_counts[chosen_tier] >= max_counts[chosen_tier]:
+			total_weight -= active_weights[chosen_tier]
+			active_weights[chosen_tier] = 0.0
+
 	return composition
