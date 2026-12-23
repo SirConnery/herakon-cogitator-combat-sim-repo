@@ -1,8 +1,47 @@
 class_name FactionRegistry
 extends RefCounted
 
+static var _cached_db: Dictionary = {}
+static var _unit_by_type_cache: Dictionary = {} # faction_id -> { unit_type -> unit_dict }
+static var _tier_0_cache: Dictionary = {}       # faction_id -> { is_ship (bool) -> unit_dict }
+
 static func get_faction_count() -> int:
 	return FactionID.size()
+
+## Pre-builds and caches the read-only faction database and O(1) unit lookup tables.
+## Call once on the main thread before spawning WorkerThreadPool tasks.
+static func warm_cache() -> Dictionary:
+	if _cached_db.is_empty():
+		_cached_db = get_database()
+		_unit_by_type_cache.clear()
+		_tier_0_cache.clear()
+		for faction_id in _cached_db:
+			var by_type := {}
+			var tier_0 := {}
+			for unit_cfg in _cached_db[faction_id].get("units", []):
+				by_type[unit_cfg["unit_type"]] = unit_cfg
+				if unit_cfg["tier"] == 0:
+					tier_0[unit_cfg["is_ship"]] = unit_cfg
+			_unit_by_type_cache[faction_id] = by_type
+			_tier_0_cache[faction_id] = tier_0
+	return _cached_db
+
+static func get_cached_database() -> Dictionary:
+	if _cached_db.is_empty():
+		return warm_cache()
+	return _cached_db
+
+static func get_unit_blueprint(faction_id: int, unit_type: int) -> Dictionary:
+	if _cached_db.is_empty():
+		warm_cache()
+	var faction_map: Dictionary = _unit_by_type_cache.get(faction_id, {})
+	return faction_map.get(unit_type, {})
+
+static func get_tier_0_blueprint(faction_id: int, is_ship: bool) -> Dictionary:
+	if _cached_db.is_empty():
+		warm_cache()
+	var faction_map: Dictionary = _tier_0_cache.get(faction_id, {})
+	return faction_map.get(is_ship, {})
 
 enum FactionID {
 	SPACE_MARINES,
@@ -15,6 +54,19 @@ enum FactionID {
 	TAU_EMPIRE,
 }
 
+static func _starter_deck(base_id: int) -> Array[int]:
+	var deck: Array[int] = []
+	for offset in range(1, 6):
+		deck.append(base_id + offset)
+		deck.append(base_id + offset)
+	return deck
+
+static func _upgrade_deck(base_id: int) -> Array[int]:
+	var deck: Array[int] = []
+	for offset in range(6, 15):
+		deck.append(base_id + offset)
+	return deck
+
 static func get_database() -> Dictionary:
 	var db: Dictionary = {}
 	
@@ -24,8 +76,8 @@ static func get_database() -> Dictionary:
 	db[FactionID.SPACE_MARINES] = {
 		"name": "Space Marines",
 		"debug_deck": [], # place card number here. That card becomes your combat_deck with 10 copies. 
-		"upgrade_deck": [1006,1007,1008,1009,1010,1011,1012,1013,1014],
-		"starting_combat_deck": [1001,1001,1002,1002,1003,1003,1004,1004,1005,1005],
+		"upgrade_deck": _upgrade_deck(1000),
+		"starting_combat_deck": _starter_deck(1000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -45,8 +97,8 @@ static func get_database() -> Dictionary:
 	db[FactionID.CHAOS_SPACE_MARINES] = {
 		"name": "Chaos",
 		"debug_deck": [],
-		"upgrade_deck": [2006,2007,2008,2009,2010,2011,2012,2013,2014],
-		"starting_combat_deck": [2001,2001,2002,2002,2003,2003,2004,2004,2005,2005],
+		"upgrade_deck": _upgrade_deck(2000),
+		"starting_combat_deck": _starter_deck(2000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -66,8 +118,8 @@ static func get_database() -> Dictionary:
 	db[FactionID.ORKS] = {
 		"name": "Orks",
 		"debug_deck": [],
-		"upgrade_deck": [3006,3007,3008,3009,3010,3011,3012,3013,3014],
-		"starting_combat_deck": [3001,3001,3002,3002,3003,3003,3004,3004,3005,3005],
+		"upgrade_deck": _upgrade_deck(3000),
+		"starting_combat_deck": _starter_deck(3000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -87,8 +139,8 @@ static func get_database() -> Dictionary:
 	db[FactionID.ELDAR] = {
 		"name": "Eldar",
 		"debug_deck": [],
-		"upgrade_deck": [4006,4007,4008,4009,4010,4011,4012,4013,4014],
-		"starting_combat_deck": [4001,4001,4002,4002,4003,4003,4004,4004,4005,4005],
+		"upgrade_deck": _upgrade_deck(4000),
+		"starting_combat_deck": _starter_deck(4000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -109,8 +161,8 @@ static func get_database() -> Dictionary:
 		"name": "Imperial Guard",
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
-		"upgrade_deck": [5006,5007,5008,5009,5010,5011,5012,5013,5014],
-		"starting_combat_deck": [5001,5001,5002,5002,5003,5003,5004,5004,5005,5005],
+		"upgrade_deck": _upgrade_deck(5000),
+		"starting_combat_deck": _starter_deck(5000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units 
@@ -131,8 +183,8 @@ static func get_database() -> Dictionary:
 		"name": "Tyranids",
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
-		"upgrade_deck": [6006,6007,6008,6009,6010,6011,6012,6013,6014],
-		"starting_combat_deck": [6001,6001,6002,6002,6003,6003,6004,6004,6005,6005],
+		"upgrade_deck": _upgrade_deck(6000),
+		"starting_combat_deck": _starter_deck(6000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -153,8 +205,8 @@ static func get_database() -> Dictionary:
 		"name": "Necrons",
 		"max_deployment_units": 3, # Data-Driven Rule: Hard limits deployment sizing ceilings to 3 units max
 		"debug_deck": [],
-		"upgrade_deck": [7006,7007,7008,7009,7010,7011,7012,7013,7014],
-		"starting_combat_deck": [7001,7001,7002,7002,7003,7003,7004,7004,7005,7005],
+		"upgrade_deck": _upgrade_deck(7000),
+		"starting_combat_deck": _starter_deck(7000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -174,8 +226,8 @@ static func get_database() -> Dictionary:
 	db[FactionID.TAU_EMPIRE] = {
 		"name": "Tau",
 		"debug_deck": [],
-		"upgrade_deck": [8006,8007,8008,8009,8010,8011,8012,8013,8014],
-		"starting_combat_deck": [8001,8001,8002,8002,8003,8003,8004,8004,8005,8005],
+		"upgrade_deck": _upgrade_deck(8000),
+		"starting_combat_deck": _starter_deck(8000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
