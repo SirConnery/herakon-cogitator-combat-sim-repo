@@ -1,18 +1,13 @@
 class_name SimDataCompressor
 extends RefCounted
 
-func _run() -> void:
-	var source := "res://export/raw_data/simulation_ground_data.dat"
-	var dest := "res://export/simulation_summary_data.dat"
-
-	print("--- Starting Manual Compression ---")
-	SimDataCompressor.compress_raw_log(source, dest)
-	print("--- Manual Compression Finished ---")
-
 
 ## Single authoritative builder for the DiagnosticsView summary schema (scales dynamically to any faction count).
 static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
-	var ids: Array = faction_ids if not faction_ids.is_empty() else FactionRegistry.FactionID.values()
+	var raw_ids: Array = faction_ids if not faction_ids.is_empty() else FactionRegistry.FactionID.values()
+	var ids: Array[int] = []
+	for raw_f_id in raw_ids:
+		ids.append(int(raw_f_id))
 
 	var matrix_cache: Dictionary = {}
 	var head_to_head_matrix: Dictionary = {}
@@ -20,15 +15,13 @@ static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
 	for stage_idx in [-1, 0, 1, 2]:
 		matrix_cache[stage_idx] = {}
 		head_to_head_matrix[stage_idx] = {}
-		for raw_f_id in ids:
-			var f_id: int = int(raw_f_id)
+		for f_id in ids:
 			matrix_cache[stage_idx][f_id] = {
 				"atk_wins": 0, "atk_games": 0,
 				"def_wins": 0, "def_games": 0
 			}
 			head_to_head_matrix[stage_idx][f_id] = {}
-			for raw_enemy_id in ids:
-				var enemy_id: int = int(raw_enemy_id)
+			for enemy_id in ids:
 				if f_id != enemy_id:
 					head_to_head_matrix[stage_idx][f_id][enemy_id] = {
 						"atk_wins": 0, "atk_games": 0,
@@ -39,12 +32,12 @@ static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
 	card_stats_cache[-1] = {}
 	var card_matchup_cache: Dictionary = {}
 
-	for raw_f_id in ids:
-		var f_id: int = int(raw_f_id)
+	for f_id in ids:
 		card_stats_cache[f_id] = {}
 		card_matchup_cache[f_id] = {}
 
 	return {
+		"factions_simulated": ids,
 		"matrix_cache": matrix_cache,
 		"head_to_head_matrix": head_to_head_matrix,
 		"card_stats_cache": card_stats_cache,
@@ -135,88 +128,18 @@ static func merge_chunk_summary(summary_package: Dictionary, chunk: Array) -> vo
 
 
 static func save_summary_package(summary_package: Dictionary, destination_path: String) -> void:
+	var dir_path: String = ProjectSettings.globalize_path(destination_path.get_base_dir())
+	var mkdir_err: Error = DirAccess.make_dir_recursive_absolute(dir_path)
+	if mkdir_err != OK:
+		push_error("Summary Export Failed: Could not create directory '%s' (err %d)" % [dir_path, mkdir_err])
+		return
+
 	var write_file := FileAccess.open(destination_path, FileAccess.WRITE)
-	if write_file:
-		write_file.store_var(summary_package)
-		write_file.close()
-		print(">>> Summary Compilation Complete! Encoded data package flushed cleanly to -> " + destination_path)
-
-
-## Processes raw entry logs and flushes a compact, highly dense statistics database file (supports any faction count).
-static func compress_raw_log(source_path: String, destination_path: String) -> void:
-	if not FileAccess.file_exists(source_path):
-		push_error("Compression Failed: Source log tracking file missing at: " + source_path)
+	if write_file == null:
+		push_error("Summary Export Failed: Could not open '%s' for writing (err %d)" % [destination_path, FileAccess.get_open_error()])
 		return
 
-	var read_file := FileAccess.open(source_path, FileAccess.READ)
-	if not read_file:
-		return
-
-	print(">>> Starting high-fidelity data log compression layer...")
-
-	var summary_package := create_empty_summary_package()
-	var matrix_cache: Dictionary = summary_package["matrix_cache"]
-	var head_to_head_matrix: Dictionary = summary_package["head_to_head_matrix"]
-	var card_stats_cache: Dictionary = summary_package["card_stats_cache"]
-	var card_matchup_cache: Dictionary = summary_package["card_matchup_cache"]
-
-	while read_file.get_position() < read_file.get_length():
-		var data = read_file.get_var()
-		if data is Array and data.size() >= 7:
-			var stage_id: int = data[1]
-			var atk_id: int = data[2]
-			var def_id: int = data[3]
-			var atk_won: bool = bool(data[4])
-			var atk_deck: Array = data[5]
-			var def_deck: Array = data[6]
-
-			if matrix_cache[-1].has(atk_id) and matrix_cache[-1].has(def_id):
-				for s_key in [-1, stage_id]:
-					if not matrix_cache.has(s_key):
-						continue
-					matrix_cache[s_key][atk_id]["atk_games"] += 1
-					matrix_cache[s_key][def_id]["def_games"] += 1
-					head_to_head_matrix[s_key][atk_id][def_id]["atk_games"] += 1
-					head_to_head_matrix[s_key][def_id][atk_id]["def_games"] += 1
-					if atk_won:
-						matrix_cache[s_key][atk_id]["atk_wins"] += 1
-						head_to_head_matrix[s_key][atk_id][def_id]["atk_wins"] += 1
-					else:
-						matrix_cache[s_key][def_id]["def_wins"] += 1
-						head_to_head_matrix[s_key][def_id][atk_id]["def_wins"] += 1
-
-			var unique_atk_cards := {}
-			var unique_def_cards := {}
-			for card_id in atk_deck: unique_atk_cards[int(card_id)] = true
-			for card_id in def_deck: unique_def_cards[int(card_id)] = true
-
-			for card_id in unique_atk_cards:
-				for tracking_id in [-1, atk_id]:
-					if not card_stats_cache[tracking_id].has(card_id):
-						card_stats_cache[tracking_id][card_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-					card_stats_cache[tracking_id][card_id]["atk_games"] += 1
-					if atk_won:
-						card_stats_cache[tracking_id][card_id]["atk_wins"] += 1
-
-				if not card_matchup_cache[atk_id].has(card_id): card_matchup_cache[atk_id][card_id] = {}
-				if not card_matchup_cache[atk_id][card_id].has(def_id):
-					card_matchup_cache[atk_id][card_id][def_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-				card_matchup_cache[atk_id][card_id][def_id]["atk_games"] += 1
-				if atk_won: card_matchup_cache[atk_id][card_id][def_id]["atk_wins"] += 1
-
-			for card_id in unique_def_cards:
-				for tracking_id in [-1, def_id]:
-					if not card_stats_cache[tracking_id].has(card_id):
-						card_stats_cache[tracking_id][card_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-					card_stats_cache[tracking_id][card_id]["def_games"] += 1
-					if not atk_won:
-						card_stats_cache[tracking_id][card_id]["def_wins"] += 1
-
-				if not card_matchup_cache[def_id].has(card_id): card_matchup_cache[def_id][card_id] = {}
-				if not card_matchup_cache[def_id][card_id].has(atk_id):
-					card_matchup_cache[def_id][card_id][atk_id] = {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0}
-				card_matchup_cache[def_id][card_id][atk_id]["def_games"] += 1
-				if not atk_won: card_matchup_cache[def_id][card_id][atk_id]["def_wins"] += 1
-
-	read_file.close()
-	save_summary_package(summary_package, destination_path)
+	write_file.store_var(summary_package)
+	var byte_size: int = write_file.get_position()
+	write_file.close()
+	print(">>> Summary Compilation Complete! Saved %.1f KB -> %s" % [float(byte_size) / 1024.0, destination_path])

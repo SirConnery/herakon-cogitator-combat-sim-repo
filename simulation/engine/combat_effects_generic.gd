@@ -855,7 +855,7 @@ static func execute_gain_extra_icons_for_this_round(fx: Array, _token_pools: Arr
 
 	if on_event.is_valid():
 		var target_id: int = (1 - side_id) if is_opp else side_id
-		on_event.call("ability_triggered", [card_id, " Tactical Boost: %s gained +%d extra %s icon(s)!" % [CombatSchema.ROLE_NAMES[target_id], amount, CombatSchema.EXTRA_ICON_LABELS.get(pool_type, "Unknown")], "bonus_icon"])
+		on_event.call("ability_triggered", [card_id, " Tactical Boost: %s gained +%d extra %s icon(s)!" % [CombatSchema.ROLE_NAMES[target_id], amount, CombatSchema.EXTRA_ICON_LABELS.get(pool_type, "Unknown")], CombatSchema.POOL_ICON_KEYS.get(pool_type, "zap_icon")])
 
 		var state = side[S.PARENT_STATE]
 		if state != null:
@@ -879,7 +879,7 @@ static func execute_gain_extra_icons_for_next_round(fx: Array, _token_pools: Arr
 
 	if on_event.is_valid():
 		var target_id: int = (1 - side_id) if is_opp else side_id
-		on_event.call("ability_triggered", [card_id, " Tactical Foresight: %s gained +%d extra %s icon(s) for the NEXT round!" % [CombatSchema.ROLE_NAMES[target_id], amount, CombatSchema.EXTRA_ICON_LABELS.get(pool_type, "Unknown")], "bonus_icon"])
+		on_event.call("ability_triggered", [card_id, " Tactical Foresight: %s gained +%d extra %s icon(s) for the NEXT round!" % [CombatSchema.ROLE_NAMES[target_id], amount, CombatSchema.EXTRA_ICON_LABELS.get(pool_type, "Unknown")], CombatSchema.POOL_ICON_KEYS.get(pool_type, "zap_icon")])
 
 
 # ==============================================================================
@@ -895,7 +895,7 @@ static func execute_add_additional_damage_increase_for_this_round(fx: Array, _to
 	target_side[S.ADD_DMG_INC] += amount
 
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [card_id, " Overwhelming Power: %s gained +%d Piercing Damage!" % [target_side[S.NAME], amount], "crossed_swords"])
+		on_event.call("ability_triggered", [card_id, " Overwhelming Power: %s gained +%d Piercing Damage!" % [target_side[S.NAME], amount], "sword_icon"])
 
 
 static func execute_add_additional_damage_reduction_for_this_round(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -919,7 +919,7 @@ static func execute_add_additional_damage_increase_for_next_round(fx: Array, _to
 	target_side[S.NEXT_ROUND_ADD_DMG_INC] += amount
 
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [card_id, " Foresight: %s gained +%d Piercing Damage for the NEXT round!" % [target_side[S.NAME], amount], "crossed_swords"])
+		on_event.call("ability_triggered", [card_id, " Foresight: %s gained +%d Piercing Damage for the NEXT round!" % [target_side[S.NAME], amount], "sword_icon"])
 
 
 static func execute_add_additional_damage_reduction_for_next_round(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -943,7 +943,7 @@ static func execute_add_additional_damage_on_suffering_damage(fx: Array, _token_
 	target_side[S.ADD_DMG_ON_SUFFERING] += amount
 
 	if on_event.is_valid():
-		on_event.call("ability_triggered", [card_id, " Spore Saturation: %s marked! Will suffer +%d additional damage upon taking hits." % [target_side[S.NAME], amount], "crossed_swords"])
+		on_event.call("ability_triggered", [card_id, " Spore Saturation: %s marked! Will suffer +%d additional damage upon taking hits." % [target_side[S.NAME], amount], "sword_icon"])
 
 
 static func execute_activate_maximized_casualties_targeting(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
@@ -1019,7 +1019,7 @@ static func execute_rout_lowest_tier(fx: Array, _token_pools: Array, side: Array
 		target_unit[U.ROUTED] = true
 
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Forced routing resolved on %s." % target_unit[U.NAME], "rout_icon"])
+			on_event.call("ability_triggered", [card_id, " Forced routing resolved on %s." % target_unit[U.NAME], "routed_icon"])
 			on_event.call("unit_routed", [CombatSchema.ROLE_NAMES[target_id], target_unit[U.NAME], 0])
 			CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
 	else:
@@ -1040,7 +1040,7 @@ static func execute_rout_highest_tier(_fx: Array, _token_pools: Array, side: Arr
 		target_unit[U.ROUTED] = true
 
 		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Forced routing resolved on highest-tier unit: %s." % target_unit[U.NAME], "rout_icon"])
+			on_event.call("ability_triggered", [card_id, " Forced routing resolved on highest-tier unit: %s." % target_unit[U.NAME], "routed_icon"])
 			on_event.call("unit_routed", [CombatSchema.ROLE_NAMES[opp_id], target_unit[U.NAME], 0])
 			CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
 	else:

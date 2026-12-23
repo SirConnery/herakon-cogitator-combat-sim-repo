@@ -402,7 +402,7 @@ static func _assess_damage_step(state: Array, card_db: Dictionary, round_index: 
 
 		if has_log:
 			if unblockable_damage > 0:
-				on_event.call("ability_triggered", [atk_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
+				on_event.call("ability_triggered", [atk_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "sword_icon"])
 			var absorbed: int = base_damage - reduced_base_damage
 			if absorbed > 0:
 				on_event.call("ability_triggered", [def_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
@@ -417,7 +417,7 @@ static func _assess_damage_step(state: Array, card_db: Dictionary, round_index: 
 
 		if has_log:
 			if unblockable_damage > 0:
-				on_event.call("ability_triggered", [def_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "crossed_swords"])
+				on_event.call("ability_triggered", [def_card_id, " Piercing: Dealt +%d unblockable damage!" % unblockable_damage, "sword_icon"])
 			var absorbed: int = base_damage - reduced_base_damage
 			if absorbed > 0:
 				on_event.call("ability_triggered", [atk_card_id, " Armor: Blocked %d normal damage!" % absorbed, "shield_icon"])
@@ -455,7 +455,7 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 	if total_damage > 0 and extra_dmg > 0:
 		total_damage += extra_dmg
 		if has_log:
-			on_event.call("ability_triggered", [hostile_card_id, " Vulnerability: %s suffers +%d additional damage!" % [side_name, extra_dmg], "crossed_swords"])
+			on_event.call("ability_triggered", [hostile_card_id, " Vulnerability: %s suffers +%d additional damage!" % [side_name, extra_dmg], "sword_icon"])
 
 	var max_protected_tier: int = side[S.CANNOT_ROUT_MAX_TIER]
 

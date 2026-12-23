@@ -141,6 +141,7 @@ const STAT_LABELS := ["Offense", "Defense", "Morale"]
 const POOL_LABELS := {1: "Offense", 2: "Defense", 3: "Morale"}
 const POOL_LABELS_UK := {1: "Offence", 2: "Defence", 3: "Morale"}
 const EXTRA_ICON_LABELS := {1: "Offense ⚔️", 2: "Defense 🛡️", 3: "Morale 🎖️"}
+const POOL_ICON_KEYS := {1: "sword_icon", 2: "shield_icon", 3: "medal_icon"}
 
 
 # ==============================================================================

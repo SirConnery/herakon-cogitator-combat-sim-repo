@@ -153,8 +153,19 @@ func populate_diagnostics_dashboard() -> void:
 		push_error("❌ Diagnostics View Error: Summary data package structure is corrupted or invalid.")
 		return
 
+	# Resolve the exact faction list present in the loaded summary file (supports custom subset sims)
+	var active_factions: Array[int] = []
+	var saved_factions = summary_package.get("factions_simulated", [])
+	if saved_factions is Array and not saved_factions.is_empty():
+		for raw_f_id in saved_factions:
+			active_factions.append(int(raw_f_id))
+	else:
+		for raw_f_id in matrix_cache.get(-1, {}).keys():
+			active_factions.append(int(raw_f_id))
+		active_factions.sort()
+
 	# 4. RESOLVE IDENTITY NAMING STRINGS
-	var raw_factions: Dictionary = FactionRegistry.get_database()
+	var raw_factions: Dictionary = FactionRegistry.get_cached_database()
 	var raw_cards: Dictionary = CardRegistry.get_database()
 
 	# 5. PROCESS, SORT, AND FILL ALL 4 DASHBOARD GROUPS
@@ -164,21 +175,21 @@ func populate_diagnostics_dashboard() -> void:
 	_process_and_render_group(matrix_cache[2], overall_late_stage_win_rates, attacker_late_stage_win_rates, defender_late_stage_win_rates, raw_factions)
 
 	# DEPLOY TARGETED MATCHUP FEEDS TO ALL STAGE SUBSYSTEMS
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_attacker_values, "atk_rate", "atk_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_defender_values, "def_rate", "def_wins", raw_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_overall_values, "overall_rate", "overall_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_attacker_values, "atk_rate", "atk_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_defender_values, "def_rate", "def_wins", raw_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_overall_values, "overall_rate", "overall_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_attacker_values, "atk_rate", "atk_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_defender_values, "def_rate", "def_wins", raw_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_overall_values, "overall_rate", "overall_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_attacker_values, "atk_rate", "atk_wins", raw_factions)
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_defender_values, "def_rate", "def_wins", raw_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
 
 	# ─── CARD LEADERBOARD DATA PROCESSING ───
 	var sorted_card_list: Array[Dictionary] = []
@@ -214,7 +225,7 @@ func populate_diagnostics_dashboard() -> void:
 			global_tab_instance.initialize_global_card_rows(sorted_card_list)
 
 	# ─── DYNAMIC MULTI-CONTAINER TACTICAL FACTION TAB COMPILER ───
-	for faction_id in sim_controller.factions_to_sim:
+	for faction_id in active_factions:
 		var faction_profile = raw_factions.get(faction_id, {})
 		var faction_name: String = faction_profile.get("name", FactionRegistry.FactionID.keys()[faction_id])
 		
@@ -223,8 +234,8 @@ func populate_diagnostics_dashboard() -> void:
 		var defender_list: Array[Dictionary] = []
 		var card_matchup_row_list: Array[Dictionary] = []
 		
-		var faction_stats_map: Dictionary = card_stats_cache[faction_id]
-		var faction_matchups_map: Dictionary = card_matchup_cache[faction_id]
+		var faction_stats_map: Dictionary = card_stats_cache.get(faction_id, {})
+		var faction_matchups_map: Dictionary = card_matchup_cache.get(faction_id, {})
 		
 		for card_id in faction_stats_map:
 			var stats = faction_stats_map[card_id]
@@ -258,7 +269,7 @@ func populate_diagnostics_dashboard() -> void:
 			var compiled_card_matchups: Array[Dictionary] = []
 			var enemy_map: Dictionary = faction_matchups_map.get(card_id, {})
 			
-			for enemy_id in sim_controller.factions_to_sim:
+			for enemy_id in active_factions:
 				if faction_id == enemy_id:
 					continue
 					
@@ -362,23 +373,24 @@ func _spawn_leaderboard_bars(sorted_data: Array[Dictionary], target_container: V
 
 # ─── MODULAR MATCHUP MATRIX GENERATION SUB-ENGINE ───
 
-func _render_matchup_stage_group(stage_matrix_slice: Dictionary, target_container: VBoxContainer, rate_key: String, wins_key: String, raw_factions: Dictionary) -> void:
+func _render_matchup_stage_group(stage_matrix_slice: Dictionary, target_container: VBoxContainer, rate_key: String, wins_key: String, raw_factions: Dictionary, active_factions: Array[int]) -> void:
 	if target_container == null: return
 	
-	for focus_id in sim_controller.factions_to_sim:
+	for focus_id in active_factions:
 		var focus_profile = raw_factions.get(focus_id)
 		var focus_name: String = focus_profile.get("name", FactionRegistry.FactionID.keys()[focus_id])
 		
 		var compiled_matchups_list: Array[Dictionary] = []
+		var focus_slice: Dictionary = stage_matrix_slice.get(focus_id, {})
 		
-		for enemy_id in sim_controller.factions_to_sim:
+		for enemy_id in active_factions:
 			if focus_id == enemy_id:
 				continue
 				
 			var enemy_profile = raw_factions.get(enemy_id)
 			var enemy_name: String = enemy_profile.get("name", FactionRegistry.FactionID.keys()[enemy_id])
 			
-			var stats: Dictionary = stage_matrix_slice[focus_id][enemy_id]
+			var stats: Dictionary = focus_slice.get(enemy_id, {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0})
 			
 			var atk_rate := 0.0
 			if stats["atk_games"] > 0:

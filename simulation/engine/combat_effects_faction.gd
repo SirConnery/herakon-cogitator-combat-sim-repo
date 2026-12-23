@@ -199,7 +199,7 @@ static func execute_rout_all_command_level_0_units(fx: Array, _token_pools: Arra
 					on_event.call("unit_routed", [target_role, unit[U.NAME], 0])
 
 		if side_routed_count > 0 and has_log:
-			on_event.call("ability_triggered", [card_id, " Forced routing resolved on %s's Command Level 0 units (Count: %d)." % [target_role, side_routed_count], "rout_icon"])
+			on_event.call("ability_triggered", [card_id, " Forced routing resolved on %s's Command Level 0 units (Count: %d)." % [target_role, side_routed_count], "routed_icon"])
 
 	if total_routed_overall > 0:
 		if has_log:
@@ -295,7 +295,7 @@ static func execute_destroy_or_spend_dice_based_on_tier(_fx: Array, _token_pools
 
 		if on_event.is_valid():
 			var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
-			on_event.call("ability_triggered", [card_id, " %s spent %d dice to save '%s' from obliteration." % [opp_role, tax_cost, target_unit[U.NAME]], "saved_from_destruction"])
+			on_event.call("ability_triggered", [card_id, " %s spent %d dice to save '%s' from obliteration." % [opp_role, tax_cost, target_unit[U.NAME]], "saved_from_destruction_icon"])
 			on_event.call("dice_updated", [opp_role, opp_side[S.OFFENCE], opp_side[S.DEFENCE], opp_side[S.MORALE]])
 	else:
 		target_unit[U.HP] = 0
@@ -412,7 +412,7 @@ static func execute_armoured_spearhead_general_ability_ground(_fx: Array, _token
 
 		if not target_unit.is_empty():
 			if has_log:
-				on_event.call("ability_triggered", [card_id, "Sacrificed units", "img_axe"])
+				on_event.call("ability_triggered", [card_id, "Sacrificed units", "axe_icon"])
 			CombatUnitOps.destroy_unit(target_unit, role_str, on_event)
 			destroyed_count += 1
 			if not opp_side.is_empty():
@@ -448,7 +448,7 @@ static func execute_armoured_spearhead_general_ability_void(_fx: Array, _token_p
 
 	if not target_unit.is_empty():
 		if has_log:
-			on_event.call("ability_triggered", [card_id, "Sacrificed units", "img_axe"])
+			on_event.call("ability_triggered", [card_id, "Sacrificed units", "axe_icon"])
 		CombatUnitOps.destroy_unit(target_unit, role_str, on_event)
 		if not opp_side.is_empty():
 			CombatEffectsGeneric.remove_dice_from_pool(opp_side, opp_id, 3, 0, card_id, side, on_event)

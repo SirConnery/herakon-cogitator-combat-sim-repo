@@ -18,6 +18,49 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="IterationsRow" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="IterationsLabel" type="Label" parent="VBoxContainer/IterationsRow"]
+layout_mode = 2
+text = "Matches per Matchup:"
+
+[node name="IterationsSelectBtn" type="OptionButton" parent="VBoxContainer/IterationsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FactionsHeaderRow" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FactionsLabel" type="Label" parent="VBoxContainer/FactionsHeaderRow"]
+layout_mode = 2
+text = "Factions to Simulate:"
+
+[node name="SelectAllFactionsBtn" type="Button" parent="VBoxContainer/FactionsHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Select All"
+
+[node name="ClearAllFactionsBtn" type="Button" parent="VBoxContainer/FactionsHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Clear All"
+
+[node name="FactionsGrid" type="GridContainer" parent="VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="MatchSummaryLabel" type="Label" parent="VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
 
 [node name="SimulateMassCombatBtn" type="Button" parent="VBoxContainer" unique_id=1246354003]
 unique_name_in_owner = true
@@ -29,8 +72,3 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 1
-
-[node name="CompressDataBtn" type="Button" parent="VBoxContainer" unique_id=1772104240]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Compress Data"

@@ -1,23 +1,10 @@
 extends PanelContainer
 class_name CombatRoundPanel
 
-const ARROWS_COUNTERCLOCKWISE = preload("uid://865pnryo3ujp")
 const BOOM = preload("uid://bb86pf3ujv2ll")
-const BRAIN = preload("uid://cib2wu76oigcs")
-const CARD_INDEX = preload("uid://cgj0u2io8yxbh")
-const CHECKERED_FLAG = preload("uid://cgqk18tlfu8ki")
-const COIN = preload("uid://cruigmoxlb8r0")
 const CROSSED_SWORDS = preload("uid://bdhga5ctungo4")
-const FLOWER_PLAYING_CARDS = preload("uid://fsarkovhf8ll")
-const GAME_DIE = preload("uid://b51b7ogv3v08x")
-const GUARD = preload("uid://c7y0855sdtlee")
-const LARGE_BLUE_SQUARE = preload("uid://c3mh1p2tbkpbn")
-const LARGE_RED_SQUARE = preload("uid://cqy2rgwfkk0k0")
 const MEDAL = preload("uid://cq63x40y4n0ki")
 const SHIELD = preload("uid://bnr4nvio4fy5f")
-const SKULL = preload("uid://bbthodxg0r8d2")
-const WARNING = preload("uid://eoi5qeurd3od")
-const WAVING_WHITE_FLAG = preload("uid://cdxydf02sdra5")
 
 
 # INLINE BBCODE TEXTURE PATH STRINGS
@@ -156,23 +143,18 @@ func set_round_start_tokens(role: String, offence_tokens: int, defence_tokens: i
 		if def_tokens_value != null:
 			def_tokens_value.text = token_string
 
-func update_extra_icons(is_attacker: bool, offence: int, defence: int, morale_dice: int, target_phase: String = "all") -> void:
-	var extra_icons := "%d %s \n %d %s \n %d %s" % [offence, IMG_SWORD, defence, IMG_SHIELD, morale_dice, IMG_MEDAL]
-	
-	# 1. Update Starting Layout
-	if target_phase == "all" or target_phase == "round_start":
-		var target_label: RichTextLabel = att_assess_damage_step_extra_icons_value if is_attacker else def_assess_damage_step_extra_icons_value
-		target_label.text = extra_icons
+func update_extra_icons(is_attacker: bool, offence: int, defence: int, morale_dice: int, _target_phase: String = "all") -> void:
+	var target_label: RichTextLabel = att_assess_damage_step_extra_icons_value if is_attacker else def_assess_damage_step_extra_icons_value
+	if target_label != null:
+		target_label.text = "%d %s \n %d %s \n %d %s" % [offence, IMG_SWORD, defence, IMG_SHIELD, morale_dice, IMG_MEDAL]
 
-	# 2. Update Damage Assessment Snapshot Layout
-	if target_phase == "all" or target_phase == "damage_step":
-		var target_assess_label: RichTextLabel = att_assess_damage_step_extra_icons_value if is_attacker else def_assess_damage_step_extra_icons_value
-		if target_assess_label != null:
-			target_assess_label.text = extra_icons
+
+func set_console_log(full_bbcode: String) -> void:
+	console_log_value.text = full_bbcode
 
 
 func append_console_log(message: String) -> void:
-	console_log_value.text += message + "\n"
+	console_log_value.append_text(message + "\n")
 
 #endregion
 

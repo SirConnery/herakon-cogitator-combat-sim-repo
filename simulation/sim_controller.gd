@@ -7,10 +7,6 @@ class_name SimController
 var iterations_per_matchup: int = 10000
 @export_range(1, 24) var simulation_workers := 20
 @export var simulate_void: bool = false
-## When false (default), workers aggregate summary stats directly in memory (< 5 MB RAM)
-## and write simulation_summary_data.dat immediately without writing a multi-GB raw log.
-@export var export_raw_match_logs: bool = false
-const CHUNK_BATCH_SIZE: int = 64
 
 # ─── MATRIX BATCH CONFIGURATION ───
 ## Automatically includes every faction registered in FactionRegistry.FactionID.
@@ -119,14 +115,8 @@ func _execute_simulation_heavy_lifting() -> void:
 	print("============ STARTING THREADED MATRIX SIMULATION ============")
 
 	for active_ground_combat in active_theaters:
-		var file_suffix := "ground" if active_ground_combat else "void"
 		var summary_path := "res://export/simulation_summary_data.dat" if active_ground_combat else "res://export/simulation_void_summary_data.dat"
 		var summary_package: Dictionary = SimDataCompressor.create_empty_summary_package(factions_to_sim)
-
-		var exporter: SimDataExporter = null
-		if export_raw_match_logs:
-			exporter = SimDataExporter.new()
-			exporter.begin_session("res://export/raw_data/simulation_%s_data.dat" % file_suffix)
 
 		# Compile task queue: [atk_id, def_id, stage_idx, is_ground, atk_override, def_override, atk_override_unique, def_override_unique]
 		var task_queue: Array[Array] = []
@@ -167,184 +157,129 @@ func _execute_simulation_heavy_lifting() -> void:
 					])
 
 		var queue_size: int = task_queue.size()
-		# Without raw logging, chunk summaries are ~1 KB each (< 1 MB total even for 16 factions),
-		# so run all chunks in a single group task for 100% worker saturation without batch barriers.
-		var effective_batch_size: int = CHUNK_BATCH_SIZE if export_raw_match_logs else queue_size
-		var final_match_index: int = 0
-		var batch_start: int = 0
+		var chunk_summaries: Array = []
+		chunk_summaries.resize(queue_size)
 
-		while batch_start < queue_size:
-			var batch_count: int = min(effective_batch_size, queue_size - batch_start)
-			var batch_summaries: Array = []
-			batch_summaries.resize(batch_count)
-			var batch_raw_buffer: Array = []
-			if export_raw_match_logs:
-				batch_raw_buffer.resize(batch_count)
+		var group_id: int = WorkerThreadPool.add_group_task(
+			func(task_idx: int):
+				var job: Array = task_queue[task_idx]
+				var job_atk_id: int = job[0]
+				var job_def_id: int = job[1]
+				var job_stage: int = job[2]
+				var is_ground: bool = job[3]
+				var cached_atk_override: Array = job[4]
+				var cached_def_override: Array = job[5]
+				var cached_atk_unique: Array[int] = job[6]
+				var cached_def_unique: Array[int] = job[7]
 
-			var group_id: int = WorkerThreadPool.add_group_task(
-				func(local_idx: int):
-					var job: Array = task_queue[batch_start + local_idx]
-					var job_atk_id: int = job[0]
-					var job_def_id: int = job[1]
-					var job_stage: int = job[2]
-					var is_ground: bool = job[3]
-					var cached_atk_override: Array = job[4]
-					var cached_def_override: Array = job[5]
-					var cached_atk_unique: Array[int] = job[6]
-					var cached_def_unique: Array[int] = job[7]
+				var has_atk_override: bool = not cached_atk_override.is_empty()
+				var has_def_override: bool = not cached_def_override.is_empty()
+				var empty_callback := Callable()
 
-					var has_atk_override: bool = not cached_atk_override.is_empty()
-					var has_def_override: bool = not cached_def_override.is_empty()
-					var empty_callback := Callable()
+				# Pre-seed card counters for all cards of both factions (zero .has() checks in the match loop!)
+				var atk_card_games: Dictionary = {}
+				var atk_card_wins: Dictionary = {}
+				var def_card_games: Dictionary = {}
+				var def_card_wins: Dictionary = {}
 
-					# Pre-seed card counters for all cards of both factions (zero .has() checks in the 10k loop!)
-					var atk_card_games: Dictionary = {}
-					var atk_card_wins: Dictionary = {}
-					var def_card_games: Dictionary = {}
-					var def_card_wins: Dictionary = {}
+				for cid in gen_cache[job_atk_id]["all_faction_card_ids"]:
+					atk_card_games[cid] = 0
+					atk_card_wins[cid] = 0
+				for cid in cached_atk_unique:
+					atk_card_games[cid] = 0
+					atk_card_wins[cid] = 0
 
-					for cid in gen_cache[job_atk_id]["all_faction_card_ids"]:
-						atk_card_games[cid] = 0
-						atk_card_wins[cid] = 0
-					for cid in cached_atk_unique:
-						atk_card_games[cid] = 0
-						atk_card_wins[cid] = 0
+				for cid in gen_cache[job_def_id]["all_faction_card_ids"]:
+					def_card_games[cid] = 0
+					def_card_wins[cid] = 0
+				for cid in cached_def_unique:
+					def_card_games[cid] = 0
+					def_card_wins[cid] = 0
 
-					for cid in gen_cache[job_def_id]["all_faction_card_ids"]:
-						def_card_games[cid] = 0
-						def_card_wins[cid] = 0
-					for cid in cached_def_unique:
-						def_card_games[cid] = 0
-						def_card_wins[cid] = 0
+				var atk_wins: int = 0
 
-					var atk_wins: int = 0
-					var local_raw_matches: Array = []
-					if export_raw_match_logs:
-						local_raw_matches.resize(iterations_per_matchup)
+				# Per-worker thread-local RNG avoids global RNG mutex contention across workers
+				var rng := RandomNumberGenerator.new()
+				rng.randomize()
 
-					# Per-worker thread-local RNG avoids global RNG mutex contention across 20 workers
-					var rng := RandomNumberGenerator.new()
-					rng.randomize()
+				for i in range(iterations_per_matchup):
+					var att_count: int = rng.randi_range(1, 5)
+					var def_count: int = rng.randi_range(1, 5)
 
-					for i in range(iterations_per_matchup):
-						var att_count: int = rng.randi_range(1, 5)
-						var def_count: int = rng.randi_range(1, 5)
+					var attacker_blueprint: Dictionary = GameStageGenerator.generate_faction_blueprint(job_atk_id, job_stage, att_count, is_ground, raw_factions, gen_cache, rng)
+					var defender_blueprint: Dictionary = GameStageGenerator.generate_faction_blueprint(job_def_id, job_stage, def_count, is_ground, raw_factions, gen_cache, rng)
 
-						var attacker_blueprint: Dictionary = GameStageGenerator.generate_faction_blueprint(job_atk_id, job_stage, att_count, is_ground, raw_factions, gen_cache, rng)
-						var defender_blueprint: Dictionary = GameStageGenerator.generate_faction_blueprint(job_def_id, job_stage, def_count, is_ground, raw_factions, gen_cache, rng)
+					var atk_deck: Array
+					var atk_hand: Array
+					var atk_unique: Array[int]
+					if has_atk_override:
+						atk_deck = cached_atk_override.duplicate()
+						CombatSchema.shuffle_array(atk_deck, rng)
+						atk_hand = GameStageGenerator.draw_hand_from_deck(atk_deck, 5)
+						atk_unique = cached_atk_unique
+					else:
+						atk_deck = attacker_blueprint["combat_deck"]
+						atk_hand = attacker_blueprint["cards_in_hand"]
+						atk_unique = attacker_blueprint["unique_card_ids"]
 
-						var atk_deck: Array
-						var atk_hand: Array
-						var atk_unique: Array[int]
-						if has_atk_override:
-							atk_deck = cached_atk_override.duplicate()
-							CombatSchema.shuffle_array(atk_deck, rng)
-							atk_hand = GameStageGenerator.draw_hand_from_deck(atk_deck, 5)
-							atk_unique = cached_atk_unique
-						else:
-							atk_deck = attacker_blueprint["combat_deck"]
-							atk_hand = attacker_blueprint["cards_in_hand"]
-							atk_unique = attacker_blueprint["unique_card_ids"]
+					var def_deck: Array
+					var def_hand: Array
+					var def_unique: Array[int]
+					if has_def_override:
+						def_deck = cached_def_override.duplicate()
+						CombatSchema.shuffle_array(def_deck, rng)
+						def_hand = GameStageGenerator.draw_hand_from_deck(def_deck, 5)
+						def_unique = cached_def_unique
+					else:
+						def_deck = defender_blueprint["combat_deck"]
+						def_hand = defender_blueprint["cards_in_hand"]
+						def_unique = defender_blueprint["unique_card_ids"]
 
-						var def_deck: Array
-						var def_hand: Array
-						var def_unique: Array[int]
-						if has_def_override:
-							def_deck = cached_def_override.duplicate()
-							CombatSchema.shuffle_array(def_deck, rng)
-							def_hand = GameStageGenerator.draw_hand_from_deck(def_deck, 5)
-							def_unique = cached_def_unique
-						else:
-							def_deck = defender_blueprint["combat_deck"]
-							def_hand = defender_blueprint["cards_in_hand"]
-							def_unique = defender_blueprint["unique_card_ids"]
+					var atk_side: Array = CombatSchema.create_side("", job_atk_id, _build_match_units(attacker_blueprint["selected_units"]), atk_deck, atk_hand)
+					var def_side: Array = CombatSchema.create_side("", job_def_id, _build_match_units(defender_blueprint["selected_units"]), def_deck, def_hand)
+					var match_state: Array = CombatSchema.create_match_state(atk_side, def_side, flat_card_db, is_ground, rng)
 
-						var combat_start_atk_pool: Array
-						var combat_start_def_pool: Array
-						if export_raw_match_logs:
-							combat_start_atk_pool = atk_deck + atk_hand
-							combat_start_def_pool = def_deck + def_hand
+					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback)
 
-						var atk_side: Array = CombatSchema.create_side("", job_atk_id, _build_match_units(attacker_blueprint["selected_units"]), atk_deck, atk_hand)
-						var def_side: Array = CombatSchema.create_side("", job_def_id, _build_match_units(defender_blueprint["selected_units"]), def_deck, def_hand)
-						var match_state: Array = CombatSchema.create_match_state(atk_side, def_side, flat_card_db, is_ground, rng)
+					if attacker_won:
+						atk_wins += 1
+						for cid in atk_unique:
+							atk_card_games[cid] += 1
+							atk_card_wins[cid] += 1
+						for cid in def_unique:
+							def_card_games[cid] += 1
+					else:
+						for cid in atk_unique:
+							atk_card_games[cid] += 1
+						for cid in def_unique:
+							def_card_games[cid] += 1
+							def_card_wins[cid] += 1
 
-						var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback)
+				chunk_summaries[task_idx] = [
+					job_stage,
+					job_atk_id,
+					job_def_id,
+					iterations_per_matchup,
+					atk_wins,
+					atk_card_games,
+					atk_card_wins,
+					def_card_games,
+					def_card_wins,
+				]
 
-						if attacker_won:
-							atk_wins += 1
-							for cid in atk_unique:
-								atk_card_games[cid] += 1
-								atk_card_wins[cid] += 1
-							for cid in def_unique:
-								def_card_games[cid] += 1
-						else:
-							for cid in atk_unique:
-								atk_card_games[cid] += 1
-							for cid in def_unique:
-								def_card_games[cid] += 1
-								def_card_wins[cid] += 1
+				_progress_mutex.lock()
+				completed_chunks += 1
+				_progress_mutex.unlock()
+		, queue_size, simulation_workers)
 
-						if export_raw_match_logs:
-							local_raw_matches[i] = [
-								job_stage,
-								job_atk_id,
-								job_def_id,
-								attacker_won,
-								combat_start_atk_pool,
-								combat_start_def_pool
-							]
+		# Native blocking wait cleanly frees the WorkerThreadPool group task handle
+		WorkerThreadPool.wait_for_group_task_completion(group_id)
 
-					batch_summaries[local_idx] = [
-						job_stage,
-						job_atk_id,
-						job_def_id,
-						iterations_per_matchup,
-						atk_wins,
-						atk_card_games,
-						atk_card_wins,
-						def_card_games,
-						def_card_wins,
-					]
+		for chunk_summary in chunk_summaries:
+			if chunk_summary != null:
+				SimDataCompressor.merge_chunk_summary(summary_package, chunk_summary)
 
-					if export_raw_match_logs:
-						batch_raw_buffer[local_idx] = local_raw_matches
-
-					_progress_mutex.lock()
-					completed_chunks += 1
-					_progress_mutex.unlock()
-			, batch_count, simulation_workers)
-
-			# Native blocking wait cleanly frees the WorkerThreadPool group task handle
-			WorkerThreadPool.wait_for_group_task_completion(group_id)
-
-			for chunk_summary in batch_summaries:
-				if chunk_summary != null:
-					SimDataCompressor.merge_chunk_summary(summary_package, chunk_summary)
-
-			if export_raw_match_logs and exporter != null:
-				for pairing_chunk in batch_raw_buffer:
-					if pairing_chunk != null:
-						for match_record in pairing_chunk:
-							exporter.log_match(
-								final_match_index,
-								match_record[0],
-								match_record[1],
-								match_record[2],
-								match_record[3],
-								match_record[4],
-								match_record[5]
-							)
-							final_match_index += 1
-				exporter.flush_to_disk()
-				batch_raw_buffer.clear()
-
-			batch_summaries.clear()
-			batch_start += batch_count
-
-		if exporter != null:
-			exporter.close_session()
-
+		chunk_summaries.clear()
 		SimDataCompressor.save_summary_package(summary_package, summary_path)
 
 	var elapsed_sec: float = float(Time.get_ticks_msec() - start_ms) / 1000.0
