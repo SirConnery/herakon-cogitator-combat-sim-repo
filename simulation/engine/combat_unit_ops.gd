@@ -70,8 +70,10 @@ static func spawn_unit(side: Array, unit_name: String, unit_type: int, tier: int
 	side[S.UNITS].append(CombatSchema.create_unit_raw(unit_name, unit_type, tier, combat, health + bonus_hp, morale, is_ship))
 
 
-static func spawn_unit_from_blueprint(side: Array, blueprint: Dictionary) -> void:
+static func spawn_unit_from_blueprint(side: Array, blueprint: Dictionary, is_reinforcement_token: bool = false) -> void:
 	var new_unit: Array = CombatSchema.create_unit(blueprint)
+	if is_reinforcement_token:
+		new_unit[U.MATERIEL_COST] = 0
 	var bonus_hp: int = side[S.COMBAT_BONUS_HP]
 	if bonus_hp > 0:
 		new_unit[U.MAX_HP] += bonus_hp
@@ -96,9 +98,47 @@ static func retreat_unit(unit: Array, role_or_name: String, on_event: Callable) 
 
 	unit[U.HP] = 0
 	unit[U.ROUTED] = true
+	unit[U.RETREATED] = true
 
 	if on_event.is_valid():
 		on_event.call("unit_retreated", [role_or_name, unit[U.NAME], pre_death_hp, pre_death_routed])
+
+
+## Marks an already-destroyed unit as returned/saved (so it stays HP=0 for cascading effects
+## and adds 0 to lost materiel) and spawns a fresh copy with clean base HP (+ combat bonus HP)
+## preserving the original unit's materiel cost (0 for reinforcement tokens, real cost for real units).
+static func spawn_returned_copy(side: Array, original_unit: Array, start_routed: bool) -> void:
+	original_unit[U.RETURNED] = true
+	var blueprint: Dictionary = FactionRegistry.get_unit_blueprint(side[S.FACTION_ID], original_unit[U.TYPE])
+	var new_unit: Array
+	if not blueprint.is_empty():
+		new_unit = CombatSchema.create_unit(blueprint)
+		var bonus_hp: int = side[S.COMBAT_BONUS_HP]
+		if bonus_hp > 0:
+			new_unit[U.MAX_HP] += bonus_hp
+			new_unit[U.HP] += bonus_hp
+	else:
+		new_unit = CombatSchema.create_unit_raw(
+			original_unit[U.NAME],
+			original_unit[U.TYPE],
+			original_unit[U.TIER],
+			original_unit[U.COMBAT],
+			original_unit[U.MAX_HP],
+			original_unit[U.MORALE],
+			original_unit[U.IS_SHIP],
+			original_unit[U.MATERIEL_COST]
+		)
+	new_unit[U.MATERIEL_COST] = original_unit[U.MATERIEL_COST]
+	new_unit[U.ROUTED] = start_routed
+	side[S.UNITS].append(new_unit)
+
+
+static func calculate_destroyed_materiel(side: Array) -> int:
+	var total: int = 0
+	for unit in side[S.UNITS]:
+		if unit[U.HP] <= 0 and not unit[U.RETREATED] and not unit[U.RETURNED]:
+			total += unit[U.MATERIEL_COST]
+	return total
 
 
 # ==============================================================================

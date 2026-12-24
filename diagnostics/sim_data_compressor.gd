@@ -18,14 +18,16 @@ static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
 		for f_id in ids:
 			matrix_cache[stage_idx][f_id] = {
 				"atk_wins": 0, "atk_games": 0,
-				"def_wins": 0, "def_games": 0
+				"def_wins": 0, "def_games": 0,
+				"atk_materiel_lost": 0, "def_materiel_lost": 0
 			}
 			head_to_head_matrix[stage_idx][f_id] = {}
 			for enemy_id in ids:
 				if f_id != enemy_id:
 					head_to_head_matrix[stage_idx][f_id][enemy_id] = {
 						"atk_wins": 0, "atk_games": 0,
-						"def_wins": 0, "def_games": 0
+						"def_wins": 0, "def_games": 0,
+						"atk_materiel_lost": 0, "def_materiel_lost": 0
 					}
 
 	var card_stats_cache: Dictionary = {}
@@ -46,7 +48,7 @@ static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
 
 
 ## Merges one pre-aggregated worker chunk summary directly into the master summary package in O(cards).
-## chunk layout: [stage_id, atk_id, def_id, total_games, atk_wins, atk_card_games, atk_card_wins, def_card_games, def_card_wins]
+## chunk layout: [stage_id, atk_id, def_id, total_games, atk_wins, atk_card_games, atk_card_wins, def_card_games, def_card_wins, atk_materiel_lost, def_materiel_lost]
 static func merge_chunk_summary(summary_package: Dictionary, chunk: Array) -> void:
 	var stage_id: int = chunk[0]
 	var atk_id: int = chunk[1]
@@ -58,6 +60,8 @@ static func merge_chunk_summary(summary_package: Dictionary, chunk: Array) -> vo
 	var atk_card_wins: Dictionary = chunk[6]
 	var def_card_games: Dictionary = chunk[7]
 	var def_card_wins: Dictionary = chunk[8]
+	var atk_materiel_lost: int = int(chunk[9]) if chunk.size() > 9 else 0
+	var def_materiel_lost: int = int(chunk[10]) if chunk.size() > 10 else 0
 
 	var matrix_cache: Dictionary = summary_package["matrix_cache"]
 	var h2h: Dictionary = summary_package["head_to_head_matrix"]
@@ -72,15 +76,19 @@ static func merge_chunk_summary(summary_package: Dictionary, chunk: Array) -> vo
 			var def_m: Dictionary = matrix_cache[s_key][def_id]
 			atk_m["atk_games"] += games
 			atk_m["atk_wins"] += atk_wins
+			atk_m["atk_materiel_lost"] = atk_m.get("atk_materiel_lost", 0) + atk_materiel_lost
 			def_m["def_games"] += games
 			def_m["def_wins"] += def_wins
+			def_m["def_materiel_lost"] = def_m.get("def_materiel_lost", 0) + def_materiel_lost
 
 			var atk_vs_def: Dictionary = h2h[s_key][atk_id][def_id]
 			var def_vs_atk: Dictionary = h2h[s_key][def_id][atk_id]
 			atk_vs_def["atk_games"] += games
 			atk_vs_def["atk_wins"] += atk_wins
+			atk_vs_def["atk_materiel_lost"] = atk_vs_def.get("atk_materiel_lost", 0) + atk_materiel_lost
 			def_vs_atk["def_games"] += games
 			def_vs_atk["def_wins"] += def_wins
+			def_vs_atk["def_materiel_lost"] = def_vs_atk.get("def_materiel_lost", 0) + def_materiel_lost
 
 	# Merge Attacker card stats
 	for card_id in atk_card_games:

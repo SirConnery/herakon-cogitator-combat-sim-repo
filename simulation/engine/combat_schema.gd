@@ -21,6 +21,9 @@ enum U {
 	MORALE = 6,
 	HP = 7,
 	ROUTED = 8,
+	MATERIEL_COST = 9,
+	RETREATED = 10,
+	RETURNED = 11,
 }
 
 ## Flat runtime Side Array layout (Attacker / Defender).
@@ -79,6 +82,7 @@ enum S {
 	BLOCK_NEXT_CARD_UNIT = 50,
 	COMBAT_BONUS_HP = 51,
 	ANY_DAMAGE_DESTROYS = 52,
+	RESCUE_DESTROYED_THIS_ROUND = 53,
 }
 
 ## Flat runtime Match State Array layout.
@@ -222,29 +226,35 @@ static func get_rng(side: Array) -> RandomNumberGenerator:
 static func create_unit(blueprint: Dictionary) -> Array:
 	var max_hp: int = blueprint["health_value"]
 	return [
-		blueprint["unit_name"],    # U.NAME
-		blueprint["tier"],         # U.TIER
-		blueprint["unit_type"],    # U.TYPE
-		blueprint["is_ship"],      # U.IS_SHIP
-		blueprint["combat_value"], # U.COMBAT
-		max_hp,                    # U.MAX_HP
-		blueprint["morale_value"], # U.MORALE
-		max_hp,                    # U.HP
-		false,                     # U.ROUTED
+		blueprint["unit_name"],           # U.NAME
+		blueprint["tier"],                # U.TIER
+		blueprint["unit_type"],           # U.TYPE
+		blueprint["is_ship"],             # U.IS_SHIP
+		blueprint["combat_value"],        # U.COMBAT
+		max_hp,                           # U.MAX_HP
+		blueprint["morale_value"],        # U.MORALE
+		max_hp,                           # U.HP
+		false,                            # U.ROUTED
+		blueprint.get("materiel_cost", 0),# U.MATERIEL_COST
+		false,                            # U.RETREATED
+		false,                            # U.RETURNED
 	]
 
 
-static func create_unit_raw(unit_name: String, unit_type: int, tier: int, combat: int, health: int, morale: int, is_ship: bool) -> Array:
+static func create_unit_raw(unit_name: String, unit_type: int, tier: int, combat: int, health: int, morale: int, is_ship: bool, materiel_cost: int = 0) -> Array:
 	return [
-		unit_name, # U.NAME
-		tier,      # U.TIER
-		unit_type, # U.TYPE
-		is_ship,   # U.IS_SHIP
-		combat,    # U.COMBAT
-		health,    # U.MAX_HP
-		morale,    # U.MORALE
-		health,    # U.HP
-		false,     # U.ROUTED
+		unit_name,     # U.NAME
+		tier,          # U.TIER
+		unit_type,     # U.TYPE
+		is_ship,       # U.IS_SHIP
+		combat,        # U.COMBAT
+		health,        # U.MAX_HP
+		morale,        # U.MORALE
+		health,        # U.HP
+		false,         # U.ROUTED
+		materiel_cost, # U.MATERIEL_COST
+		false,         # U.RETREATED
+		false,         # U.RETURNED
 	]
 
 
@@ -304,6 +314,7 @@ static func create_side(side_name: String, faction_id: int, units: Array[Array],
 		false,                # S.BLOCK_NEXT_CARD_UNIT (consumed by next revealed card)
 		0,                    # S.COMBAT_BONUS_HP (combat-persistent +HP, e.g. Truesilver Armour)
 		false,                # S.ANY_DAMAGE_DESTROYS (round-scoped, e.g. Grey Knight Deep Strike)
+		false,                # S.RESCUE_DESTROYED_THIS_ROUND (round-scoped, e.g. TS Renewal of Death)
 	]
 
 

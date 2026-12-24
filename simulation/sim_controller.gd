@@ -197,6 +197,8 @@ func _execute_simulation_heavy_lifting() -> void:
 					def_card_wins[cid] = 0
 
 				var atk_wins: int = 0
+				var atk_materiel_lost: int = 0
+				var def_materiel_lost: int = 0
 
 				# Per-worker thread-local RNG avoids global RNG mutex contention across workers
 				var rng := RandomNumberGenerator.new()
@@ -240,6 +242,8 @@ func _execute_simulation_heavy_lifting() -> void:
 					var match_state: Array = CombatSchema.create_match_state(atk_side, def_side, flat_card_db, is_ground, rng)
 
 					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback)
+					atk_materiel_lost += CombatUnitOps.calculate_destroyed_materiel(atk_side)
+					def_materiel_lost += CombatUnitOps.calculate_destroyed_materiel(def_side)
 
 					if attacker_won:
 						atk_wins += 1
@@ -265,6 +269,8 @@ func _execute_simulation_heavy_lifting() -> void:
 					atk_card_wins,
 					def_card_games,
 					def_card_wins,
+					atk_materiel_lost,
+					def_materiel_lost,
 				]
 
 				_progress_mutex.lock()

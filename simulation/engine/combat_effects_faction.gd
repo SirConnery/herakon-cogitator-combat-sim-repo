@@ -582,7 +582,6 @@ static func execute_resolve_tau_evasion(_fx: Array, _token_pools: Array, side: A
 	snaps.erase("tau_evasion")
 
 	var units: Array = side[S.UNITS]
-	var faction_id: int = side[S.FACTION_ID]
 
 	for unit_idx in old_snapshot.keys():
 		if unit_idx >= units.size():
@@ -598,13 +597,8 @@ static func execute_resolve_tau_evasion(_fx: Array, _token_pools: Array, side: A
 		var cur_hp: int = unit[U.HP]
 		var cur_routed: bool = unit[U.ROUTED]
 
-		if cur_hp <= 0:
-			var unit_type: int = unit[U.TYPE]
-			var blueprint: Dictionary = FactionRegistry.get_unit_blueprint(faction_id, unit_type)
-			if blueprint.is_empty():
-				blueprint = FactionRegistry.get_unit_blueprint(FactionRegistry.FactionID.TAU_EMPIRE, unit_type)
-			if not blueprint.is_empty():
-				CombatUnitOps.spawn_unit_from_blueprint(side, blueprint)
+		if cur_hp <= 0 and not unit[U.RETREATED] and not unit[U.RETURNED]:
+			CombatUnitOps.spawn_returned_copy(side, unit, false)
 
 			if on_event.is_valid():
 				on_event.call("ability_triggered", [card_id, " %s deployed to replace lost casualties!" % unit[U.NAME], "guard_icon"])

@@ -403,14 +403,14 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 	if replace_fx != null:
 		replace_fx[2] = true
 
-	# 2. Revive matching destroyed unit routed in place for free (e.g. TS All Is Dust)
+	# 2. Revive matching destroyed unit routed via fresh copy (e.g. TS All Is Dust)
+	# Original dead entry stays HP=0 with U.RETURNED=true so AFTER_DAMAGE hooks skip it and materiel loss = 0.
 	var revive_fx = destroyed_side[S.REVIVE_UNIT_ROUTED_FX]
-	if revive_fx != null and destroyed_unit[U.HP] <= 0:
+	if revive_fx != null and destroyed_unit[U.HP] <= 0 and not destroyed_unit[U.RETURNED]:
 		var allowed_types: Array = revive_fx[0]
 		var remaining: int = int(revive_fx[1])
 		if (remaining > 0 or remaining == -1) and allowed_types.has(destroyed_unit[U.TYPE]):
-			destroyed_unit[U.HP] = destroyed_unit[U.MAX_HP]
-			destroyed_unit[U.ROUTED] = true
+			CombatUnitOps.spawn_returned_copy(destroyed_side, destroyed_unit, true)
 			if remaining > 0:
 				remaining -= 1
 				if remaining <= 0:
@@ -421,9 +421,9 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 				on_event.call("ability_triggered", [int(revive_fx[2]), " All Is Dust: %s returned to the battlefield routed!" % destroyed_unit[U.NAME], "saved_from_destruction_icon"])
 				CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
 
-	# 3. Spend die to revive destroyed unit routed in place (e.g. TS Return to Dust; Morale first, then random)
+	# 3. Spend die to revive destroyed unit routed via fresh copy (e.g. TS Return to Dust; Morale first, then random)
 	var spend_revive_fx = destroyed_side[S.SPEND_DIE_REVIVE_ROUTED_FX]
-	if spend_revive_fx != null and destroyed_unit[U.HP] <= 0:
+	if spend_revive_fx != null and destroyed_unit[U.HP] <= 0 and not destroyed_unit[U.RETURNED]:
 		var cost: int = int(spend_revive_fx[0])
 		var rem_revives: int = int(spend_revive_fx[1])
 		var spendable_dice: int = get_spendable_dice_count(destroyed_side)
@@ -431,8 +431,7 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 			var destroyed_side_id: int = Side.ATTACKER if is_same(destroyed_side, state[M.ATTACKER]) else Side.DEFENDER
 			var sr_card_id: int = int(spend_revive_fx[2])
 			spend_any_dice(destroyed_side, destroyed_side_id, cost, sr_card_id, destroyed_side, on_event, true)
-			destroyed_unit[U.HP] = destroyed_unit[U.MAX_HP]
-			destroyed_unit[U.ROUTED] = true
+			CombatUnitOps.spawn_returned_copy(destroyed_side, destroyed_unit, true)
 			if rem_revives > 0:
 				rem_revives -= 1
 				if rem_revives <= 0:
@@ -442,6 +441,10 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 			if on_event.is_valid():
 				on_event.call("ability_triggered", [sr_card_id, " Return to Dust: Spent %d die to return %s to the battlefield routed!" % [cost, destroyed_unit[U.NAME]], "saved_from_destruction_icon"])
 				CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
+
+	# 3b. Strategic-layer rescue of destroyed units (e.g. TS Renewal of Death -> rescued to friendly city world)
+	if destroyed_side[S.RESCUE_DESTROYED_THIS_ROUND] and not destroyed_unit[U.RETURNED]:
+		destroyed_unit[U.RETURNED] = true
 
 	# 4. Deadly Demise / Driven Onwards retaliation: when a matching friendly unit is destroyed, destroy 1 enemy unit
 	var dd_fx = destroyed_side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX]
@@ -507,7 +510,7 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 		return
 
 	for _i in range(spawn_count):
-		CombatUnitOps.spawn_unit_from_blueprint(destroyed_side, blueprint)
+		CombatUnitOps.spawn_unit_from_blueprint(destroyed_side, blueprint, true)
 
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [
@@ -2137,7 +2140,7 @@ static func execute_spawn_reinforcement_token(fx: Array, _token_pools: Array, si
 	var target_unit_cfg: Dictionary = FactionRegistry.get_tier_0_blueprint(faction, not is_ground)
 	if not target_unit_cfg.is_empty():
 		for _i in range(spawn_count):
-			CombatUnitOps.spawn_unit_from_blueprint(side, target_unit_cfg)
+			CombatUnitOps.spawn_unit_from_blueprint(side, target_unit_cfg, true)
 
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Reinforcements Deployed: Added %d unrouted %s unit(s)." % [spawn_count, target_unit_cfg["unit_name"]], "guard_icon"])
@@ -3120,3 +3123,9 @@ static func execute_prime_any_damage_destroys_opponent_units(_fx: Array, _token_
 	opp_side[S.ANY_DAMAGE_DESTROYS] = true
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [card_id, " Deep Strike: Any damage suffered by %s's units this round is immediately lethal!" % CombatSchema.ROLE_NAMES[1 - side_id], "skull_icon"])
+
+
+static func execute_prime_rescue_destroyed_units_this_round(_fx: Array, _token_pools: Array, side: Array, _side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side[S.RESCUE_DESTROYED_THIS_ROUND] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Renewal of Death: Units destroyed this round will be rescued to a friendly city world (0 materiel lost).", "saved_from_destruction_icon"])

@@ -14,7 +14,7 @@ const MATCHUP_OVERALL_PANEL = preload("uid://cu1crqrtqyfop")
 
 ## Accepts independent datasets to update all bar containers and matchup matrices simultaneously
 func initialize_faction_card_rows(overall_data: Array[Dictionary], atk_data: Array[Dictionary], def_data: Array[Dictionary], matchup_data: Array[Dictionary], faction_name: String = "") -> void:
-	var plate_faction: String = faction_name if not faction_name.is_empty() else name
+	var plate_faction: String = faction_name if not faction_name.is_empty() else String(name)
 	_populate_container(faction_card_overall_values, overall_data)
 	_populate_container(faction_card_attacker_values, atk_data)
 	_populate_container(faction_card_defender_values, def_data)

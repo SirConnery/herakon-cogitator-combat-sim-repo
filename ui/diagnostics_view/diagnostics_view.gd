@@ -51,6 +51,9 @@ const CARDS_ALL_FACTIONS_TOP_TEN = preload("uid://4jdu0mca08bf")
 @export_group("Card Performance Containers")
 @onready var cards_add_factions_tab: TabContainer = %CardsAddFactionsTab
 
+# -- MATERIEL LOST TAB ---
+@onready var materiel_lost_tab: MaterielLostTab = %MaterielLost
+
 
 # --- CONTROLLER REFS ---
 @onready var ui: UI = owner
@@ -172,6 +175,9 @@ func populate_diagnostics_dashboard() -> void:
 	_process_and_render_group(matrix_cache[0], overall_early_stage_win_rates, attacker_early_stage_win_rates, defender_early_stage_win_rates)
 	_process_and_render_group(matrix_cache[1], overall_middle_stage_win_rates, attacker_middle_stage_win_rates, defender_middle_stage_win_rates)
 	_process_and_render_group(matrix_cache[2], overall_late_stage_win_rates, attacker_late_stage_win_rates, defender_late_stage_win_rates)
+
+	if materiel_lost_tab != null:
+		materiel_lost_tab.populate_materiel_dashboard(matrix_cache, head_to_head_matrix)
 
 	# DEPLOY TARGETED MATCHUP FEEDS TO ALL STAGE SUBSYSTEMS
 	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", active_factions)
@@ -334,20 +340,32 @@ func _process_and_render_group(stage_data: Dictionary, overall_box: VBoxContaine
 		
 		var total_wins: int = stats["atk_wins"] + stats["def_wins"]
 		var total_games: int = stats["atk_games"] + stats["def_games"]
+		var total_mat_lost: int = int(stats.get("atk_materiel_lost", 0)) + int(stats.get("def_materiel_lost", 0))
 		var overall_rate := 0.0
+		var overall_mat_avg := -1.0
 		if total_games > 0:
 			overall_rate = (float(total_wins) / float(total_games)) * 100.0
-		overall_list.append({"name": name_string, "rate": overall_rate, "wins": total_wins, "games": total_games})
+			if total_mat_lost > 0:
+				overall_mat_avg = float(total_mat_lost) / float(total_games)
+		overall_list.append({"name": name_string, "rate": overall_rate, "wins": total_wins, "games": total_games, "avg_mat_lost": overall_mat_avg})
 		
 		var atk_rate := 0.0
+		var atk_mat_avg := -1.0
+		var atk_mat_lost: int = int(stats.get("atk_materiel_lost", 0))
 		if stats["atk_games"] > 0:
 			atk_rate = (float(stats["atk_wins"]) / float(stats["atk_games"])) * 100.0
-		attack_list.append({"name": name_string, "rate": atk_rate, "wins": stats["atk_wins"], "games": stats["atk_games"]})
+			if atk_mat_lost > 0:
+				atk_mat_avg = float(atk_mat_lost) / float(stats["atk_games"])
+		attack_list.append({"name": name_string, "rate": atk_rate, "wins": stats["atk_wins"], "games": stats["atk_games"], "avg_mat_lost": atk_mat_avg})
 		
 		var def_rate := 0.0
+		var def_mat_avg := -1.0
+		var def_mat_lost: int = int(stats.get("def_materiel_lost", 0))
 		if stats["def_games"] > 0:
 			def_rate = (float(stats["def_wins"]) / float(stats["def_games"])) * 100.0
-		defense_list.append({"name": name_string, "rate": def_rate, "wins": stats["def_wins"], "games": stats["def_games"]})
+			if def_mat_lost > 0:
+				def_mat_avg = float(def_mat_lost) / float(stats["def_games"])
+		defense_list.append({"name": name_string, "rate": def_rate, "wins": stats["def_wins"], "games": stats["def_games"], "avg_mat_lost": def_mat_avg})
 		
 	overall_list.sort_custom(func(a, b): return a["rate"] > b["rate"])
 	attack_list.sort_custom(func(a, b): return a["rate"] > b["rate"])
@@ -364,7 +382,8 @@ func _spawn_leaderboard_bars(sorted_data: Array[Dictionary], target_container: V
 		target_container.add_child(bar_instance)
 		
 		var total_games: int = faction.get("games", faction["wins"])
-		bar_instance.populate_bar(faction["name"], faction["rate"], faction["wins"], total_games)
+		var avg_mat_lost: float = faction.get("avg_mat_lost", -1.0)
+		bar_instance.populate_bar(faction["name"], faction["rate"], faction["wins"], total_games, avg_mat_lost)
 
 
 # ─── MODULAR MATCHUP MATRIX GENERATION SUB-ENGINE ───

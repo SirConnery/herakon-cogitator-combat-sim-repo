@@ -225,6 +225,7 @@ static var EFFECT_RESOLVERS: Dictionary = {
 	CardData.EffectType.INCREASE_UNITS_HEALTH_FOR_COMBAT: CombatEffectsGeneric.execute_increase_units_health_for_combat,
 	CardData.EffectType.DEEP_STRIKE_GENERAL_ABILITY: CombatEffectsFaction.execute_deep_strike_general_ability,
 	CardData.EffectType.PRIME_ANY_DAMAGE_DESTROYS_OPPONENT_UNITS: CombatEffectsGeneric.execute_prime_any_damage_destroys_opponent_units,
+	CardData.EffectType.PRIME_RESCUE_DESTROYED_UNITS_THIS_ROUND: CombatEffectsGeneric.execute_prime_rescue_destroyed_units_this_round,
 }
 
 
@@ -409,6 +410,8 @@ static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable
 		def[S.CANNOT_GAIN_OFF_TOKENS] = false
 		atk[S.ANY_DAMAGE_DESTROYS] = false
 		def[S.ANY_DAMAGE_DESTROYS] = false
+		atk[S.RESCUE_DESTROYED_THIS_ROUND] = false
+		def[S.RESCUE_DESTROYED_THIS_ROUND] = false
 
 		for unit in atk[S.UNITS]:
 			if unit[U.HP] > 0:
@@ -780,7 +783,7 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 
 
 static func _should_track_destroyed(side: Array) -> bool:
-	if side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null or side[S.REPLACE_CASUALTIES_FX] != null or side[S.REVIVE_UNIT_ROUTED_FX] != null or side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null or side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null:
+	if side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null or side[S.REPLACE_CASUALTIES_FX] != null or side[S.REVIVE_UNIT_ROUTED_FX] != null or side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null or side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null or side[S.RESCUE_DESTROYED_THIS_ROUND]:
 		return true
 	var parent_state = side[S.PARENT_STATE]
 	if parent_state != null:

@@ -129,7 +129,7 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.TS_RENEWAL_OF_DEATH, "Renewal of Death", T.TIER_2, [1, 1, 1], [U.EXALTED_SORCERERS],
 		[
 			C.tokens(TGT.SELF, 2, TOK.OFFENSE),
-			# Strategic-layer rescue of destroyed units to a friendly city world skipped in combat-only sim
+			C.fx(E.PRIME_RESCUE_DESTROYED_UNITS_THIS_ROUND, TGT.SELF),
 		],
 		[
 			C.fx(E.INCREASE_UNITS_HEALTH_FOR_THIS_ROUND, TGT.SELF, 1, 0, {"gain_per_unit_type": [U.RUBRIC_MARINES]}),
