@@ -18,7 +18,7 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 
 		# --- PLAYER DICE POOL CHECKS ---
 		CardData.ConditionType.HAS_8_DICE:
-			return CombatUnitOps.count_specific_dice_amount(side, 0) >= 8
+			return CombatUnitOps.has_reached_max_dice(side)
 		CardData.ConditionType.HAS_OFFENCE_DICE:
 			return CombatUnitOps.has_specific_dice(side, 1, 1)
 		CardData.ConditionType.HAS_NO_OFFENCE_DICE:
@@ -33,6 +33,10 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 			return not CombatUnitOps.has_specific_dice(side, 3, 1)
 		CardData.ConditionType.HAS_AT_LEAST_2_MORALE_DICE:
 			return CombatUnitOps.has_specific_dice(side, 3, 2)
+		CardData.ConditionType.HAS_AT_LEAST_2_OFFENCE_DICE:
+			return CombatUnitOps.has_specific_dice(side, 1, 2)
+		CardData.ConditionType.HAS_CARDS_IN_HAND:
+			return not side[CombatSchema.S.HAND].is_empty()
 
 		# --- OPPONENT DICE POOL CHECKS ---
 		CardData.ConditionType.OPPONENT_HAS_OFFENCE_DICE:
@@ -50,6 +54,8 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 
 		CardData.ConditionType.HAS_MORE_MORALE_THAN_OPPONENT:
 			return CombatUnitOps.has_more_specific_dice_than_opponent(side, opp_side, 3)
+		CardData.ConditionType.HAS_MORE_OFFENCE_DICE_THAN_OPPONENT:
+			return CombatUnitOps.has_more_specific_dice_than_opponent(side, opp_side, 1)
 
 		# --- PLAYER UNIT STATUS CHECKS ---
 		CardData.ConditionType.HAS_UNITS:
@@ -125,6 +131,14 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 		CardData.ConditionType.HAS_UNROUTED_UNITS_AND_ROUTING_DESTRUCTION_IS_NOT_ACTIVE:
 			return CombatUnitOps.has_any_unrouted_units(side) and not CombatUnitOps.is_rout_destruction_active(opp_side)
 		CardData.ConditionType.HAS_8_DICE_AND_HAS_ROUTED_UNITS:
-			return CombatUnitOps.count_specific_dice_amount(side, 0) >= 8 and CombatUnitOps.has_any_routed_units(side)
+			return CombatUnitOps.has_reached_max_dice(side) and CombatUnitOps.has_any_routed_units(side)
+		CardData.ConditionType.HAS_DEFENCE_DICE_AND_HAS_ROUTED_UNITS:
+			return CombatUnitOps.has_specific_dice(side, 2, 1) and CombatUnitOps.has_any_routed_units(side)
+		CardData.ConditionType.OPPONENT_HAS_MORE_UNROUTED_UNITS:
+			return CombatUnitOps.has_more_unrouted_units_than_opponent(opp_side, side)
+		CardData.ConditionType.OPPONENT_HAS_UNROUTED_NON_TIER_0_UNIT:
+			return CombatUnitOps.has_unrouted_non_tier_0_unit(opp_side)
+		CardData.ConditionType.HAS_OFFENCE_DICE_OR_TOKEN:
+			return side[CombatSchema.S.OFFENCE] >= 1 or CombatUnitOps.get_token_amount(token_pools, side_id, 1) >= 1
 		_:
 			return true

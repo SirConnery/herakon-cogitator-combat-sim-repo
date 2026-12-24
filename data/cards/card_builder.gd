@@ -132,6 +132,41 @@ enum CardID {
 	TAU_FIRE_AND_MOVEMENT        = 8012,
 	TAU_SUPREMACY                = 8013,
 	TAU_FOR_THE_GREATER_GOOD     = 8014,
+
+	# --- LEAGUES OF VOTANN ---
+	VOTANN_WEAVEFIELD_PROTECTION = 9001,
+	VOTANN_MEDIPACK_SUPPLIES     = 9002,
+	VOTANN_CALL_FOR_BACKUP       = 9003,
+	VOTANN_SUPPRESSIVE_FIRE      = 9004,
+	VOTANN_SCAN_FOR_ENEMIES      = 9005,
+	VOTANN_THE_HEARTH_BURNS      = 9006,
+	VOTANN_SCANNED_SHOT          = 9007,
+	VOTANN_ITS_KIN               = 9008,
+	VOTANN_PRAGMATIC_WITHDRAWAL  = 9009,
+	VOTANN_IRON_CONCUSSION       = 9010,
+	VOTANN_ARMOUR_OF_THE_FORGE   = 9011,
+	VOTANN_TELEPORT_CREST        = 9012,
+	VOTANN_SWIFT_APPROACH        = 9013,
+	VOTANN_VOID_IN_OUR_VEINS     = 9014,
+	VOTANN_ANCESTORS_ARE_WATCHING = 9015,
+	VOTANN_EYE_OF_THE_ANCESTORS  = 9016,
+	VOTANN_RETURN_TO_ANCESTORS   = 9017,
+
+	# --- ADEPTUS CUSTODES ---
+	CUSTODES_DACATARAI_STANCE    = 10001,
+	CUSTODES_RENDAX_STANCE       = 10002,
+	CUSTODES_FIGHT_THROUGH_FIRE  = 10003,
+	CUSTODES_STAND_YOUR_GROUND   = 10004,
+	CUSTODES_UNDYING_CONVICTION  = 10005,
+	CUSTODES_BRAVE_CHARGE        = 10006,
+	CUSTODES_INSPIRING_LEADER    = 10007,
+	CUSTODES_PURGE_THE_WEAK      = 10008,
+	CUSTODES_DEFEND_OUR_HONOUR   = 10009,
+	CUSTODES_THE_GOLDEN_DEATH    = 10010,
+	CUSTODES_IMMOVABLE_SENTINEL  = 10011,
+	CUSTODES_MOVED_BY_HONOUR     = 10012,
+	CUSTODES_PRAISE_TO_THE_EMPEROR = 10013,
+	CUSTODES_THE_EMPERORS_SPEAR  = 10014,
 }
 
 
@@ -222,6 +257,10 @@ static func delay_end(effects: Array) -> CardEffect:
 	return fx(CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP, CardData.TargetType.SELF, 0, 0, {"choices": effects})
 
 
+static func delay_next_round(effects: Array) -> CardEffect:
+	return fx(CardData.EffectType.DELAY_UNTIL_START_OF_NEXT_ROUND, CardData.TargetType.SELF, 0, 0, {"choices": effects})
+
+
 # ==============================================================================
 # SEMANTIC EFFECT HELPERS (Hide overloaded CardEffect slot conventions)
 # ==============================================================================
@@ -267,6 +306,10 @@ static func spend_dice_for_tokens(from_pool: int, to_token: int, per_die: int = 
 	if max_spend_limit != -1:
 		extra["max_spend"] = max_spend_limit
 	return fx(CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS, CardData.TargetType.SELF, per_die, from_pool, extra)
+
+
+static func spend_token_for_dice(from_token: int, to_dice: int, amount: int = 1) -> CardEffect:
+	return fx(CardData.EffectType.SPEND_TOKEN_TO_GAIN_SPECIFIC_DICE, CardData.TargetType.SELF, amount, from_token, {"gain_dice_type": to_dice})
 
 
 static func rally(amount: int = 1) -> CardEffect:

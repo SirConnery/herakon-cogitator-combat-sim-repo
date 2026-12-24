@@ -50,6 +50,12 @@ enum S {
 	NO_DMG_RETREAT_FX = 21,
 	SNAPSHOTS = 22,
 	PARENT_STATE = 23,
+	NO_ROUT_OR_RETREAT_UNIT = 24,
+	NO_ABILITY_DESTROY_UNIT = 25,
+	PURGE_THE_WEAK_ACTIVE = 26,
+	NO_ROUT_EXACT_TIER = 27,
+	ALL_UNITS_NO_ABILITY_DESTROY = 28,
+	MAX_DICE_CAP = 29,
 }
 
 ## Flat runtime Match State Array layout.
@@ -67,6 +73,7 @@ enum M {
 	DELAYED_START = 9,
 	DELAYED_END = 10,
 	RNG = 11,
+	DELAYED_NEXT_ROUND = 12,
 }
 
 ## Flattened CardEffect Array layout (built in SimController._flatten_single_effect)
@@ -142,6 +149,7 @@ const POOL_LABELS := {1: "Offense", 2: "Defense", 3: "Morale"}
 const POOL_LABELS_UK := {1: "Offence", 2: "Defence", 3: "Morale"}
 const EXTRA_ICON_LABELS := {1: "Offense ⚔️", 2: "Defense 🛡️", 3: "Morale 🎖️"}
 const POOL_ICON_KEYS := {1: "sword_icon", 2: "shield_icon", 3: "medal_icon"}
+const DEFAULT_MAX_DICE: int = 8
 
 
 # ==============================================================================
@@ -241,6 +249,12 @@ static func create_side(side_name: String, faction_id: int, units: Array[Array],
 		null,                 # S.NO_DMG_RETREAT_FX
 		null,                 # S.SNAPSHOTS (lazy Dictionary)
 		null,                 # S.PARENT_STATE
+		null,                 # S.NO_ROUT_OR_RETREAT_UNIT
+		null,                 # S.NO_ABILITY_DESTROY_UNIT
+		false,                # S.PURGE_THE_WEAK_ACTIVE
+		-1,                   # S.NO_ROUT_EXACT_TIER
+		false,                # S.ALL_UNITS_NO_ABILITY_DESTROY
+		DEFAULT_MAX_DICE,     # S.MAX_DICE_CAP
 	]
 
 
@@ -259,6 +273,7 @@ static func create_match_state(atk_side: Array, def_side: Array, card_db: Dictio
 		[],        # M.DELAYED_START
 		[],        # M.DELAYED_END
 		rng,       # M.RNG
+		[],        # M.DELAYED_NEXT_ROUND
 	]
 
 

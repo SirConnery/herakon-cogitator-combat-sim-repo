@@ -465,7 +465,8 @@ func _flatten_single_effect(fx: CardEffect, is_general_ability: bool, req_unit_t
 	if (raw_effect_type == CardData.EffectType.CHOICE or
 		raw_effect_type == CardData.EffectType.CONDITIONAL or
 		raw_effect_type == CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP or
-		raw_effect_type == CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP):
+		raw_effect_type == CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP or
+		raw_effect_type == CardData.EffectType.DELAY_UNTIL_START_OF_NEXT_ROUND):
 
 		var flattened_choices: Array = []
 		var raw_choices = fx.choices

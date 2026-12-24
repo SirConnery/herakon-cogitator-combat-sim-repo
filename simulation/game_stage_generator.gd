@@ -93,17 +93,18 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 		var void_units_by_tier: Dictionary = {}
 		var void_max_counts := PackedInt32Array([99, 99, 99, 99])
 
+		var tier_offset: int = faction_raw.get("tier_offset", 0)
 		for unit_data in faction_raw.get("units", []):
-			var tier: int = unit_data["tier"]
+			var slot: int = int(unit_data["tier"]) - tier_offset
 			var max_cnt: int = unit_data.get("unit_count", 99)
 			if unit_data["is_ship"]:
-				void_units_by_tier[tier] = unit_data
-				if tier >= 0 and tier < 4:
-					void_max_counts[tier] = max_cnt
+				void_units_by_tier[slot] = unit_data
+				if slot >= 0 and slot < 4:
+					void_max_counts[slot] = max_cnt
 			else:
-				ground_units_by_tier[tier] = unit_data
-				if tier >= 0 and tier < 4:
-					ground_max_counts[tier] = max_cnt
+				ground_units_by_tier[slot] = unit_data
+				if slot >= 0 and slot < 4:
+					ground_max_counts[slot] = max_cnt
 
 		var upgrade_pool: Array = faction_raw.get("upgrade_deck", [])
 		var tier_0_pool: Array[int] = []
@@ -215,13 +216,14 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 
 		max_counts = PackedInt32Array([99, 99, 99, 99])
 		registry_units_by_tier = {}
+		var tier_offset: int = faction_raw.get("tier_offset", 0)
 		for unit_data in faction_raw["units"]:
 			if is_ground_combat == unit_data["is_ship"]:
 				continue
-			var tier: int = unit_data["tier"]
-			registry_units_by_tier[tier] = unit_data
-			if tier >= 0 and tier < 4:
-				max_counts[tier] = unit_data.get("unit_count", 99)
+			var slot: int = int(unit_data["tier"]) - tier_offset
+			registry_units_by_tier[slot] = unit_data
+			if slot >= 0 and slot < 4:
+				max_counts[slot] = unit_data.get("unit_count", 99)
 
 		post_injection = faction_raw.get("post_generation_injection", [])
 

@@ -25,6 +25,8 @@ static func get_database() -> Dictionary:
 	TyranidsCards.register(db)
 	NecronsCards.register(db)
 	TauCards.register(db)
+	VotannCards.register(db)
+	CustodesCards.register(db)
 
 	validate_database(db)
 	_cached_db = db
@@ -65,7 +67,7 @@ static func _validate_effect(card: CardData, fx: CardEffect) -> void:
 				"CardRegistry Error: '%s' (ID %d) CONDITIONAL has ConditionType.NONE!" % [card.card_name, card.card_id])
 			assert(not fx.choices.is_empty() or not fx.else_choices.is_empty(),
 				"CardRegistry Error: '%s' (ID %d) CONDITIONAL has no then/else effects!" % [card.card_name, card.card_id])
-		CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP, CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP:
+		CardData.EffectType.DELAY_UNTIL_START_OF_DAMAGE_STEP, CardData.EffectType.DELAY_UNTIL_END_OF_DAMAGE_STEP, CardData.EffectType.DELAY_UNTIL_START_OF_NEXT_ROUND:
 			assert(not fx.choices.is_empty(), "CardRegistry Error: '%s' (ID %d) DELAY has empty choices!" % [card.card_name, card.card_id])
 		CardData.EffectType.CONVERT_DICE_TO_SPECIFIC_DICE:
 			assert(fx.value > 0, "CardRegistry Error: '%s' (ID %d) CONVERT_DICE_TO_SPECIFIC_DICE has value <= 0!" % [card.card_name, card.card_id])
@@ -78,18 +80,32 @@ static func _validate_effect(card: CardData, fx: CardEffect) -> void:
 		CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS:
 			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS missing valid gain_token_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.SPEND_TOKEN_TO_GAIN_SPECIFIC_DICE:
+			assert(fx.value > 0, "CardRegistry Error: '%s' (ID %d) SPEND_TOKEN_TO_GAIN_SPECIFIC_DICE has value <= 0!" % [card.card_name, card.card_id])
+			assert(fx.pool_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) SPEND_TOKEN_TO_GAIN_SPECIFIC_DICE missing valid CombatTokenType!" % [card.card_name, card.card_id])
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) SPEND_TOKEN_TO_GAIN_SPECIFIC_DICE missing valid gain_dice_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT missing valid DicePoolType!" % [card.card_name, card.card_id])
+			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT missing valid gain_token_type!" % [card.card_name, card.card_id])
 		CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS, \
 		CardData.EffectType.GAIN_TOKEN_PER_UNROUTED_UNIT, \
 		CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS, \
 		CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS, \
-		CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT:
+		CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT, \
+		CardData.EffectType.GAIN_TOKENS_FOR_OPPONENT_UNROUTED_UNITS_IN_EXCESS, \
+		CardData.EffectType.GAIN_TOKENS_EQUAL_TO_HIGHEST_UNIT_MORALE:
 			assert(fx.pool_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) token effect has invalid CombatTokenType (%d)!" % [card.card_name, card.card_id, fx.pool_type])
-		CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS:
+		CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS, \
+		CardData.EffectType.ROUT_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS:
 			assert(fx.specific_unit_tier >= 0,
-				"CardRegistry Error: '%s' (ID %d) DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS missing specific_unit_tier!" % [card.card_name, card.card_id])
+				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing specific_unit_tier!" % [card.card_name, card.card_id])
 			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
-				"CardRegistry Error: '%s' (ID %d) DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS missing valid gain_token_type!" % [card.card_name, card.card_id])
+				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing valid gain_token_type!" % [card.card_name, card.card_id])
 
 	for child in fx.choices:
 		_validate_effect(card, child)

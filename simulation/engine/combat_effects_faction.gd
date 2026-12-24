@@ -162,6 +162,8 @@ static func execute_death_and_despair_general_ability_2(fx: Array, token_pools: 
 		if destroyed_count >= dice_to_spend:
 			break
 		if unit[U.TIER] == 0 and unit[U.HP] > 0:
+			if CombatUnitOps.is_unit_ability_destroy_protected(opp_side, unit):
+				continue
 			unit[U.HP] = 0
 			destroyed_count += 1
 
@@ -192,6 +194,8 @@ static func execute_rout_all_command_level_0_units(fx: Array, _token_pools: Arra
 
 		for unit in target_side[S.UNITS]:
 			if unit[U.TIER] == 0 and unit[U.HP] > 0 and not unit[U.ROUTED]:
+				if CombatUnitOps.is_unit_rout_protected(target_side, unit):
+					continue
 				unit[U.ROUTED] = true
 				side_routed_count += 1
 				total_routed_overall += 1
@@ -271,9 +275,15 @@ static func execute_destroy_or_spend_dice_based_on_tier(_fx: Array, _token_pools
 	var opp_id: int = 1 - side_id
 	var opp_side: Array = state[opp_id]
 
-	var target_unit := CombatUnitOps.find_highest_tier_unrouted_unit(opp_side[S.UNITS])
+	if opp_side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Smasher Gargant blocked: Opponent's units are immune to card-ability destruction this round!", "shield_icon"])
+		return
+
+	var no_destroy_unit = opp_side[S.NO_ABILITY_DESTROY_UNIT]
+	var target_unit := CombatUnitOps.find_highest_tier_unrouted_unit(opp_side[S.UNITS], no_destroy_unit)
 	if target_unit.is_empty():
-		target_unit = CombatUnitOps.find_highest_tier_routed_unit(opp_side[S.UNITS])
+		target_unit = CombatUnitOps.find_highest_tier_routed_unit(opp_side[S.UNITS], no_destroy_unit)
 
 	if target_unit.is_empty():
 		if on_event.is_valid():
@@ -659,3 +669,44 @@ static func execute_for_the_greater_good_unit_ability(fx: Array, token_pools: Ar
 			on_event.call("ability_triggered", [card_id, " Shortfall Conversion: Gained +%d Offence Token(s) from %d missing enemy Morale dice!" % [tokens_to_gain, shortfall], "token_icon"])
 			var self_base_idx: int = side_id * 2
 			on_event.call("tokens_updated", [CombatSchema.ROLE_NAMES[side_id], token_pools[self_base_idx], token_pools[self_base_idx + 1]])
+
+
+# ==============================================================================
+# ADEPTUS CUSTODES
+# ==============================================================================
+
+# Custodes Purge the Weak general ability
+static func execute_purge_the_weak_general_ability(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_side: Array = state[1 - side_id]
+	var max_cap: int = int(fx[Fx.MAX_VALUE]) if fx.size() > Fx.MAX_VALUE and int(fx[Fx.MAX_VALUE]) > 0 else 3
+	var count: int = 0
+
+	for unit in opp_side[S.UNITS]:
+		if unit[U.HP] <= 0:
+			continue
+		if unit[U.ROUTED] or unit[U.TIER] == 0:
+			count += 1
+
+	var tokens_to_gain: int = mini(count, max_cap)
+	if tokens_to_gain <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Purge the Weak skipped: Opponent has no CL0 or routed units.", "skip_icon"])
+		return
+
+	CombatUnitOps.gain_or_lose_tokens(token_pools, side_id, CardData.CombatTokenType.OFFENSE, tokens_to_gain, false, state)
+
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		on_event.call("ability_triggered", [card_id, " Purge the Weak: %s gained +%d Offence Token(s)!" % [self_role, tokens_to_gain], "token_icon"])
+		var self_base_idx: int = side_id * 2
+		on_event.call("tokens_updated", [self_role, token_pools[self_base_idx], token_pools[self_base_idx + 1]])
+
+
+# Custodes Purge the Weak unit ability (passive trigger on first enemy rout this round)
+static func execute_prime_purge_the_weak_first_rout(_fx: Array, _token_pools: Array, side: Array, _side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side[S.PURGE_THE_WEAK_ACTIVE] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Passive Threat: First enemy unit routed this round is destroyed unless opponent routs another unit!", "warning_icon"])

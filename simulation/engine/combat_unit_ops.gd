@@ -205,24 +205,28 @@ static func find_lowest_tier_matching_unit(units: Array, required_types: Array) 
 	return target
 
 
-static func find_lowest_tier_unrouted_unit(units: Array) -> Array:
+static func find_lowest_tier_routable_unit(side: Array) -> Array:
 	var target: Array = []
 	var lowest_tier: int = 9999
 
-	for unit in units:
+	for unit in side[S.UNITS]:
 		if unit[U.HP] > 0 and not unit[U.ROUTED]:
+			if is_unit_rout_protected(side, unit):
+				continue
 			if unit[U.TIER] < lowest_tier:
 				lowest_tier = unit[U.TIER]
 				target = unit
 	return target
 
 
-static func find_highest_tier_unrouted_unit(units: Array) -> Array:
+static func find_highest_tier_routable_unit(side: Array) -> Array:
 	var best_unit: Array = []
 	var best_tier: int = -1
 
-	for unit in units:
+	for unit in side[S.UNITS]:
 		if unit[U.HP] > 0 and not unit[U.ROUTED]:
+			if is_unit_rout_protected(side, unit):
+				continue
 			var unit_tier: int = unit[U.TIER]
 			if unit_tier > best_tier:
 				best_tier = unit_tier
@@ -230,12 +234,43 @@ static func find_highest_tier_unrouted_unit(units: Array) -> Array:
 	return best_unit
 
 
-static func find_highest_tier_routed_unit(units: Array) -> Array:
+static func find_lowest_tier_unrouted_unit(units: Array, excluded_unit = null) -> Array:
+	var target: Array = []
+	var lowest_tier: int = 9999
+
+	for unit in units:
+		if unit[U.HP] > 0 and not unit[U.ROUTED]:
+			if excluded_unit != null and is_same(unit, excluded_unit):
+				continue
+			if unit[U.TIER] < lowest_tier:
+				lowest_tier = unit[U.TIER]
+				target = unit
+	return target
+
+
+static func find_highest_tier_unrouted_unit(units: Array, excluded_unit = null) -> Array:
+	var best_unit: Array = []
+	var best_tier: int = -1
+
+	for unit in units:
+		if unit[U.HP] > 0 and not unit[U.ROUTED]:
+			if excluded_unit != null and is_same(unit, excluded_unit):
+				continue
+			var unit_tier: int = unit[U.TIER]
+			if unit_tier > best_tier:
+				best_tier = unit_tier
+				best_unit = unit
+	return best_unit
+
+
+static func find_highest_tier_routed_unit(units: Array, excluded_unit = null) -> Array:
 	var best_unit: Array = []
 	var best_tier: int = -1
 
 	for unit in units:
 		if unit[U.HP] > 0 and unit[U.ROUTED]:
+			if excluded_unit != null and is_same(unit, excluded_unit):
+				continue
 			var unit_tier: int = unit[U.TIER]
 			if unit_tier > best_tier:
 				best_tier = unit_tier
@@ -377,6 +412,13 @@ static func has_specific_tier_units(side: Array, tier_value: int) -> bool:
 	return false
 
 
+static func has_unrouted_non_tier_0_unit(side: Array) -> bool:
+	for unit in side[S.UNITS]:
+		if unit[U.TIER] > 0 and unit[U.HP] > 0 and not unit[U.ROUTED]:
+			return true
+	return false
+
+
 static func count_unrouted_units_of_different_tier(side: Array) -> int:
 	var seen_mask: int = 0
 	var count: int = 0
@@ -409,6 +451,24 @@ static func is_cannot_gain_defense_tokens_active(side: Array) -> bool:
 	if side.is_empty():
 		return false
 	return side[S.CANNOT_GAIN_DEF_TOKENS]
+
+
+static func is_unit_rout_protected(side: Array, unit: Array) -> bool:
+	var max_tier: int = side[S.CANNOT_ROUT_MAX_TIER]
+	if max_tier != -1 and unit[U.TIER] <= max_tier:
+		return true
+	var exact_tier: int = side[S.NO_ROUT_EXACT_TIER]
+	if exact_tier != -1 and unit[U.TIER] == exact_tier:
+		return true
+	var protected_unit = side[S.NO_ROUT_OR_RETREAT_UNIT]
+	return protected_unit != null and is_same(unit, protected_unit)
+
+
+static func is_unit_ability_destroy_protected(side: Array, unit: Array) -> bool:
+	if side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return true
+	var protected_unit = side[S.NO_ABILITY_DESTROY_UNIT]
+	return protected_unit != null and is_same(unit, protected_unit)
 
 
 static func is_routing_lethal(my_side: Array, opp_side: Array) -> bool:
@@ -476,7 +536,11 @@ static func has_more_specific_dice_than_opponent(side: Array, opp_side: Array, p
 
 
 static func has_reached_max_dice(side: Array) -> bool:
-	return side[S.OFFENCE] + side[S.DEFENCE] + side[S.MORALE] >= 8
+	return side[S.OFFENCE] + side[S.DEFENCE] + side[S.MORALE] >= side[S.MAX_DICE_CAP]
+
+
+static func get_dice_headroom(side: Array) -> int:
+	return maxi(0, side[S.MAX_DICE_CAP] - (side[S.OFFENCE] + side[S.DEFENCE] + side[S.MORALE]))
 
 
 static func get_highest_amount_of_dice_type(target_side: Array, rng: RandomNumberGenerator = null) -> int:
