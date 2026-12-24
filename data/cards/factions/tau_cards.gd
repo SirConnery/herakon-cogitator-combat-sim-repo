@@ -44,8 +44,8 @@ static func register(db: Dictionary) -> void:
 
 	# --- 8005: Pathfinder Teams ---
 	C.card(db, ID.TAU_PATHFINDER_TEAMS, "Pathfinder Teams", T.STARTER, [0, 0, 0], [U.FIRE_WARRIORS, U.PROTECTOR_CRUISERS],
-		[C.fx(E.PLAY_RANDOM_CARD_AND_RESOLVE_ABILITIES, TGT.SELF, 1)],
-		[]
+		[],
+		[C.fx(E.PLAY_RANDOM_CARD_AND_RESOLVE_ABILITIES, TGT.SELF, 1)]
 	)
 
 	# --- 8006: Mont'ka ---

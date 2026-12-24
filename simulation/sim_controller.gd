@@ -4,7 +4,11 @@ class_name SimController
 
 #region Mass Combat Sim variables
 # ─── RUN MODE CONFIGURATION ───
-var iterations_per_matchup: int = 10000
+var iterations_per_matchup: int = 250
+var mass_atk_ai_worlds: int = 5
+var mass_def_ai_worlds: int = 5
+var mass_atk_ai_mode: int = SimCombatEngine.CardAIMode.TIER2_NASH
+var mass_def_ai_mode: int = SimCombatEngine.CardAIMode.TIER2_NASH
 @export_range(1, 24) var simulation_workers := 20
 @export var simulate_void: bool = false
 
@@ -30,6 +34,8 @@ var _active_mass_sim_task_id: int = -1
 var is_random_stage := true
 var debug_stage: GameStageGenerator.Stage = GameStageGenerator.Stage.LATE
 var is_ground_combat := true
+var single_combat_ai_mode: int = SimCombatEngine.CardAIMode.TIER2_NASH
+var single_combat_ai_worlds: int = 8
 
 # ─── CUSTOM DECK OVERRIDES ───
 var use_custom_combat_decks: bool = false
@@ -111,8 +117,12 @@ func _execute_simulation_heavy_lifting() -> void:
 	var matchups_per_stage: int = factions_to_sim.size() * max(0, factions_to_sim.size() - 1)
 	total_chunks = active_theaters.size() * 3 * matchups_per_stage
 	var total_matches_simulated: int = total_chunks * iterations_per_matchup
+	var atk_ai_worlds: int = mass_atk_ai_worlds
+	var def_ai_worlds: int = mass_def_ai_worlds
+	var atk_ai_mode: int = mass_atk_ai_mode
+	var def_ai_mode: int = mass_def_ai_mode
 
-	print("============ STARTING THREADED MATRIX SIMULATION ============")
+	print("============ STARTING THREADED MATRIX SIMULATION (Atk: mode=%d/%dw, Def: mode=%d/%dw) ============" % [atk_ai_mode, atk_ai_worlds, def_ai_mode, def_ai_worlds])
 
 	for active_ground_combat in active_theaters:
 		var summary_path := "res://export/simulation_summary_data.dat" if active_ground_combat else "res://export/simulation_void_summary_data.dat"
@@ -203,6 +213,9 @@ func _execute_simulation_heavy_lifting() -> void:
 				# Per-worker thread-local RNG avoids global RNG mutex contention across workers
 				var rng := RandomNumberGenerator.new()
 				rng.randomize()
+				var ai_scratch_rngs: Array = []
+				if atk_ai_worlds > 0 or def_ai_worlds > 0:
+					ai_scratch_rngs = [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
 
 				for i in range(iterations_per_matchup):
 					var att_count: int = rng.randi_range(1, 5)
@@ -241,7 +254,7 @@ func _execute_simulation_heavy_lifting() -> void:
 					var def_side: Array = CombatSchema.create_side("", job_def_id, _build_match_units(defender_blueprint["selected_units"]), def_deck, def_hand)
 					var match_state: Array = CombatSchema.create_match_state(atk_side, def_side, flat_card_db, is_ground, rng)
 
-					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback)
+					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback, atk_ai_worlds, def_ai_worlds, ai_scratch_rngs, atk_ai_mode, def_ai_mode)
 					atk_materiel_lost += CombatUnitOps.calculate_destroyed_materiel(atk_side)
 					def_materiel_lost += CombatUnitOps.calculate_destroyed_materiel(def_side)
 
@@ -412,7 +425,9 @@ func run_single_logged_combat(config: Dictionary) -> void:
 		def_side[CombatSchema.S.HAND]
 	])
 
-	var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, G_Logger.engine_callback)
+	var ai_mode: int = int(config.get("ai_mode", single_combat_ai_mode))
+	var ai_worlds: int = int(config.get("ai_worlds", single_combat_ai_worlds))
+	var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, G_Logger.engine_callback, ai_worlds, ai_worlds, [], ai_mode, ai_mode)
 	G_Logger.finalize_battle_logger(attacker_won)
 
 

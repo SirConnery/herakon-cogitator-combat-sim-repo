@@ -103,6 +103,12 @@ enum M {
 	DELAYED_NEXT_ROUND = 12,
 	UNITS_DESTROYED_THIS_ROUND = 13,
 	IGNORE_OFFENCE_DICE = 14,
+	IS_ROLLOUT = 15,
+	ATK_AI_WORLDS = 16,
+	DEF_AI_WORLDS = 17,
+	AI_SCRATCH_RNGS = 18,
+	ACTIVE_RESOLVE_CTX = 19,
+	ROUND_PRE_TOKENS = 20,
 }
 
 ## Flattened CardEffect Array layout (built in SimController._flatten_single_effect)
@@ -197,6 +203,10 @@ static func roll_custom_die_index(rng: RandomNumberGenerator = null) -> int:
 
 static func rand_index(limit: int, rng: RandomNumberGenerator = null) -> int:
 	return (rng.randi() % limit) if rng != null else (randi() % limit)
+
+
+static func rand_seed(rng: RandomNumberGenerator = null) -> int:
+	return rng.randi() if rng != null else randi()
 
 
 ## Fisher-Yates in-place shuffle using a thread-local RandomNumberGenerator (avoids global RNG lock).
@@ -336,6 +346,12 @@ static func create_match_state(atk_side: Array, def_side: Array, card_db: Dictio
 		[],        # M.DELAYED_NEXT_ROUND
 		0,         # M.UNITS_DESTROYED_THIS_ROUND
 		false,     # M.IGNORE_OFFENCE_DICE
+		false,     # M.IS_ROLLOUT
+		0,         # M.ATK_AI_WORLDS
+		0,         # M.DEF_AI_WORLDS
+		null,      # M.AI_SCRATCH_RNGS
+		null,      # M.ACTIVE_RESOLVE_CTX
+		null,      # M.ROUND_PRE_TOKENS
 	]
 
 
@@ -356,3 +372,182 @@ static func get_snapshots(side: Array) -> Dictionary:
 		snaps = {}
 		side[S.SNAPSHOTS] = snaps
 	return snaps
+
+
+## Fast flat-array deep clone of a runtime Side Array for forward-simulation rollouts.
+## Remaps unit-reference slots onto cloned unit entries and clears PARENT_STATE (wired by clone_state).
+static func clone_side(side: Array) -> Array:
+	var cloned: Array = side.duplicate()
+	var orig_units: Array = side[S.UNITS]
+	var cloned_units: Array[Array] = []
+	var unit_count: int = orig_units.size()
+	cloned_units.resize(unit_count)
+
+	var no_rout_orig = side[S.NO_ROUT_OR_RETREAT_UNIT]
+	var no_destroy_orig = side[S.NO_ABILITY_DESTROY_UNIT]
+	var no_rout_clone = null
+	var no_destroy_clone = null
+
+	for i in range(unit_count):
+		var u: Array = orig_units[i]
+		if u[U.HP] <= 0 and (no_rout_orig == null or not is_same(u, no_rout_orig)) and (no_destroy_orig == null or not is_same(u, no_destroy_orig)):
+			cloned_units[i] = u
+		else:
+			var u_clone: Array = u.duplicate()
+			cloned_units[i] = u_clone
+			if no_rout_orig != null and is_same(u, no_rout_orig):
+				no_rout_clone = u_clone
+			if no_destroy_orig != null and is_same(u, no_destroy_orig):
+				no_destroy_clone = u_clone
+
+	cloned[S.UNITS] = cloned_units
+	cloned[S.DECK] = side[S.DECK].duplicate()
+	cloned[S.HAND] = side[S.HAND].duplicate()
+	cloned[S.PLAY_AREA] = side[S.PLAY_AREA].duplicate()
+	cloned[S.UNIT_ABILITIES_UNLOCKED] = side[S.UNIT_ABILITIES_UNLOCKED].duplicate()
+	cloned[S.EXTRA_ICONS] = side[S.EXTRA_ICONS].duplicate()
+	if side[S.NEXT_ROUND_EXTRA_ICONS] != null:
+		cloned[S.NEXT_ROUND_EXTRA_ICONS] = side[S.NEXT_ROUND_EXTRA_ICONS].duplicate()
+	if side[S.ROUT_DESTRUCTION_FX] != null:
+		cloned[S.ROUT_DESTRUCTION_FX] = side[S.ROUT_DESTRUCTION_FX].duplicate()
+	if side[S.NO_DMG_RETREAT_FX] != null:
+		cloned[S.NO_DMG_RETREAT_FX] = side[S.NO_DMG_RETREAT_FX].duplicate()
+	if side[S.SNAPSHOTS] != null:
+		cloned[S.SNAPSHOTS] = side[S.SNAPSHOTS].duplicate(true)
+	cloned[S.PARENT_STATE] = null
+	cloned[S.NO_ROUT_OR_RETREAT_UNIT] = no_rout_clone
+	cloned[S.NO_ABILITY_DESTROY_UNIT] = no_destroy_clone
+	if side[S.SPEND_DICE_TO_DESTROY_ROUTED_FX] != null:
+		cloned[S.SPEND_DICE_TO_DESTROY_ROUTED_FX] = side[S.SPEND_DICE_TO_DESTROY_ROUTED_FX].duplicate()
+	if side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null:
+		cloned[S.REINFORCE_ON_GROUND_DESTROY_FX] = side[S.REINFORCE_ON_GROUND_DESTROY_FX].duplicate()
+	if side[S.REPLACE_CASUALTIES_FX] != null:
+		cloned[S.REPLACE_CASUALTIES_FX] = side[S.REPLACE_CASUALTIES_FX].duplicate()
+	if side[S.REVIVE_UNIT_ROUTED_FX] != null:
+		cloned[S.REVIVE_UNIT_ROUTED_FX] = side[S.REVIVE_UNIT_ROUTED_FX].duplicate()
+	if side[S.NEXT_ROUND_TOKENS_ON_DMG_FX] != null:
+		cloned[S.NEXT_ROUND_TOKENS_ON_DMG_FX] = side[S.NEXT_ROUND_TOKENS_ON_DMG_FX].duplicate()
+	if side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null:
+		cloned[S.SPEND_DIE_REVIVE_ROUTED_FX] = side[S.SPEND_DIE_REVIVE_ROUTED_FX].duplicate()
+	if side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null:
+		cloned[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX].duplicate()
+	if side[S.MARTYRDOM_FX] != null:
+		cloned[S.MARTYRDOM_FX] = side[S.MARTYRDOM_FX].duplicate()
+	return cloned
+
+
+static func _clone_delayed_queue(orig_queue: Array, cloned_state: Array, rollout_token_pools: Array) -> Array:
+	if orig_queue.is_empty():
+		return []
+	var empty_cb := Callable()
+	var cloned_queue: Array = []
+	cloned_queue.resize(orig_queue.size())
+	for i in range(orig_queue.size()):
+		var item: Array = orig_queue[i]
+		var s_id: int = item[DelayedItem.SIDE_ID]
+		cloned_queue[i] = [
+			item[DelayedItem.FX],
+			rollout_token_pools,
+			cloned_state[s_id],
+			s_id,
+			item[DelayedItem.CARD_ID],
+			item[DelayedItem.UNITS_VALID],
+			empty_cb,
+		]
+	return cloned_queue
+
+
+## Fast flat-array deep clone of a live Match State for silent AI rollouts.
+## Shares read-only CARD_DB, isolates all mutable arrays, and strips on_event logging.
+static func clone_state(state: Array, rollout_rng: RandomNumberGenerator, rollout_token_pools: Array) -> Array:
+	var cloned_atk: Array = clone_side(state[M.ATTACKER])
+	var cloned_def: Array = clone_side(state[M.DEFENDER])
+	var cloned_state: Array = [
+		cloned_atk,                        # M.ATTACKER
+		cloned_def,                        # M.DEFENDER
+		state[M.CARD_DB],                  # M.CARD_DB (read-only shared)
+		state[M.IS_GROUND],                # M.IS_GROUND
+		state[M.ROUND_INDEX],              # M.ROUND_INDEX
+		state[M.EXTRA_DAMAGE_STEPS],       # M.EXTRA_DAMAGE_STEPS
+		state[M.ALL_DAMAGE_IMMUNE],        # M.ALL_DAMAGE_IMMUNE
+		[],                                # M.ATK_NEWLY_ROUTED
+		[],                                # M.DEF_NEWLY_ROUTED
+		[],                                # M.DELAYED_START (filled below)
+		[],                                # M.DELAYED_END (filled below)
+		rollout_rng,                       # M.RNG
+		[],                                # M.DELAYED_NEXT_ROUND (filled below)
+		state[M.UNITS_DESTROYED_THIS_ROUND], # M.UNITS_DESTROYED_THIS_ROUND
+		state[M.IGNORE_OFFENCE_DICE],      # M.IGNORE_OFFENCE_DICE
+		true,                              # M.IS_ROLLOUT (prevents recursive Tier 3)
+		0,                                 # M.ATK_AI_WORLDS
+		0,                                 # M.DEF_AI_WORLDS
+		null,                              # M.AI_SCRATCH_RNGS
+		null,                              # M.ACTIVE_RESOLVE_CTX
+		state[M.ROUND_PRE_TOKENS],         # M.ROUND_PRE_TOKENS (read-only 4-int snapshot)
+	]
+	cloned_atk[S.PARENT_STATE] = cloned_state
+	cloned_def[S.PARENT_STATE] = cloned_state
+	cloned_state[M.DELAYED_START] = _clone_delayed_queue(state[M.DELAYED_START], cloned_state, rollout_token_pools)
+	cloned_state[M.DELAYED_END] = _clone_delayed_queue(state[M.DELAYED_END], cloned_state, rollout_token_pools)
+	cloned_state[M.DELAYED_NEXT_ROUND] = _clone_delayed_queue(state[M.DELAYED_NEXT_ROUND], cloned_state, rollout_token_pools)
+	return cloned_state
+
+
+## Ultra-fast round-start Side clone for Tier 1 card selection.
+## Relies on _prepare_round() having already reset round-scoped FX/snapshot slots to null,
+## skips duplicating already-dead units (immutable once HP <= 0), and accepts pre-sampled hand/deck directly.
+static func clone_side_round_start(side: Array, hand_override: Array, deck_override: Array) -> Array:
+	var cloned: Array = side.duplicate()
+	var orig_units: Array = side[S.UNITS]
+	var unit_count: int = orig_units.size()
+	var cloned_units: Array[Array] = []
+	cloned_units.resize(unit_count)
+
+	for i in range(unit_count):
+		var u: Array = orig_units[i]
+		cloned_units[i] = u.duplicate() if u[U.HP] > 0 else u
+
+	cloned[S.UNITS] = cloned_units
+	cloned[S.DECK] = deck_override
+	cloned[S.HAND] = hand_override
+	cloned[S.PLAY_AREA] = side[S.PLAY_AREA].duplicate()
+	cloned[S.UNIT_ABILITIES_UNLOCKED] = side[S.UNIT_ABILITIES_UNLOCKED].duplicate()
+	cloned[S.EXTRA_ICONS] = side[S.EXTRA_ICONS].duplicate()
+	cloned[S.PARENT_STATE] = null
+	return cloned
+
+
+## Ultra-fast round-start Match State clone for Tier 1 card selection.
+## Skips empty DELAYED_START/DELAYED_END queues and redundant hand/deck duplication.
+static func clone_state_round_start(state: Array, rollout_rng: RandomNumberGenerator, rollout_token_pools: Array, atk_hand: Array, atk_deck: Array, def_hand: Array, def_deck: Array) -> Array:
+	var cloned_atk: Array = clone_side_round_start(state[M.ATTACKER], atk_hand, atk_deck)
+	var cloned_def: Array = clone_side_round_start(state[M.DEFENDER], def_hand, def_deck)
+	var cloned_state: Array = [
+		cloned_atk,                          # M.ATTACKER
+		cloned_def,                          # M.DEFENDER
+		state[M.CARD_DB],                    # M.CARD_DB (read-only shared)
+		state[M.IS_GROUND],                  # M.IS_GROUND
+		state[M.ROUND_INDEX],                # M.ROUND_INDEX
+		0,                                   # M.EXTRA_DAMAGE_STEPS
+		false,                               # M.ALL_DAMAGE_IMMUNE
+		[],                                  # M.ATK_NEWLY_ROUTED
+		[],                                  # M.DEF_NEWLY_ROUTED
+		[],                                  # M.DELAYED_START
+		[],                                  # M.DELAYED_END
+		rollout_rng,                         # M.RNG
+		[],                                  # M.DELAYED_NEXT_ROUND (filled below if non-empty)
+		0,                                   # M.UNITS_DESTROYED_THIS_ROUND
+		false,                               # M.IGNORE_OFFENCE_DICE
+		true,                                # M.IS_ROLLOUT (prevents recursive Tier 3)
+		0,                                   # M.ATK_AI_WORLDS
+		0,                                   # M.DEF_AI_WORLDS
+		null,                                # M.AI_SCRATCH_RNGS
+		null,                                # M.ACTIVE_RESOLVE_CTX
+		null,                                # M.ROUND_PRE_TOKENS
+	]
+	cloned_atk[S.PARENT_STATE] = cloned_state
+	cloned_def[S.PARENT_STATE] = cloned_state
+	var orig_next: Array = state[M.DELAYED_NEXT_ROUND]
+	if not orig_next.is_empty():
+		cloned_state[M.DELAYED_NEXT_ROUND] = _clone_delayed_queue(orig_next, cloned_state, rollout_token_pools)
+	return cloned_state

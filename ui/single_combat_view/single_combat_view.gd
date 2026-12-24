@@ -40,6 +40,7 @@ const WOOD = preload("uid://cs3n7qpeq2610")
 @onready var match_configs_popup: PopupPanel = %MatchConfigsPopup
 @onready var stage_select_btn: OptionButton = %StageSelectBtn
 @onready var is_ground_combat_btn: CheckButton = %IsGroundCombatBtn
+@onready var card_ai_select_btn: OptionButton = %CardAISelectBtn
 
 
 @onready var match_configs_btn: Button = %MatchConfigsBtn
@@ -88,6 +89,7 @@ func init_connections() -> void:
 	faction_select_defender_btn.item_selected.connect(_on_defender_selected)
 	stage_select_btn.item_selected.connect(_on_stage_selected)
 	is_ground_combat_btn.toggled.connect(_on_ground_combat_toggled)
+	card_ai_select_btn.item_selected.connect(_on_card_ai_selected)
 	
 	attacker_uses_default_deck.toggled.connect(_on_attacker_deck_toggle_changed)
 	defender_uses_default_deck.toggled.connect(_on_defender_deck_toggle_changed)
@@ -114,13 +116,17 @@ func start_new_combat_btn_pressed() -> void:
 	var defender_has_custom_units: bool = (not defender_is_random_faction and not defender_uses_default_units_btn.button_pressed)
 	
 	# Pack options cleanly using our localized data contract object envelope
+	var ai_mode: int = sim.single_combat_ai_mode
+	var ai_worlds: int = sim.single_combat_ai_worlds
 	var combat_config := {
 		"attacker_id": faction_select_attacker_btn.get_selected_id(),
 		"defender_id": faction_select_defender_btn.get_selected_id(),
 		"attacker_is_custom_deck": attacker_is_custom_deck,
 		"defender_is_custom_deck": defender_is_custom_deck,
 		"attacker_has_custom_units": attacker_has_custom_units,
-		"defender_has_custom_units": defender_has_custom_units
+		"defender_has_custom_units": defender_has_custom_units,
+		"ai_mode": ai_mode,
+		"ai_worlds": ai_worlds
 	}
 	
 	sim.use_custom_combat_decks = (attacker_is_custom_deck or defender_is_custom_deck)
@@ -167,11 +173,17 @@ func _setup_dropdown_options() -> void:
 		var stage_enum_val: int = GameStageGenerator.Stage[stage_key]
 		stage_select_btn.add_item(stage_key.capitalize(), stage_enum_val)
 
+	card_ai_select_btn.clear()
+	card_ai_select_btn.add_item("Random", SimCombatEngine.CardAIMode.RANDOM)
+	card_ai_select_btn.add_item("Tier 1 + Choices (CRN 16w)", SimCombatEngine.CardAIMode.TIER1_CRN)
+	card_ai_select_btn.add_item("Tier 3 (Nash + Choices)", SimCombatEngine.CardAIMode.TIER2_NASH)
+
 
 func _sync_ui_to_controller_states() -> void:
 	if sim == null: return
 	
 	is_ground_combat_btn.button_pressed = sim.is_ground_combat
+	_select_dropdown_by_id(card_ai_select_btn, sim.single_combat_ai_mode)
 	
 	_select_dropdown_by_id(faction_select_attacker_btn, RANDOM_ID if attacker_is_random_faction else attacker_selected_faction_id)
 	_select_dropdown_by_id(faction_select_defender_btn, RANDOM_ID if defender_is_random_faction else defender_selected_faction_id)
@@ -478,6 +490,19 @@ func _on_ground_combat_toggled(pressed: bool) -> void:
 	sim.custom_attacker_units.clear()
 	sim.custom_defender_units.clear()
 	_update_deck_drafting_interfaces()
+
+
+func _on_card_ai_selected(index: int) -> void:
+	if sim == null: return
+	var mode_id: int = card_ai_select_btn.get_item_id(index)
+	sim.single_combat_ai_mode = mode_id
+	match mode_id:
+		SimCombatEngine.CardAIMode.TIER1_CRN:
+			sim.single_combat_ai_worlds = 16
+		SimCombatEngine.CardAIMode.TIER2_NASH:
+			sim.single_combat_ai_worlds = 8
+		_:
+			sim.single_combat_ai_worlds = 0
 
 
 func _select_dropdown_by_id(dropdown: OptionButton, target_id: int) -> void:

@@ -313,6 +313,9 @@ enum ConditionType {
 
 	# Thousand Sons
 	OPPONENT_HAS_AT_LEAST_2_UNITS,
+
+	# Unconditional composite bundle (used by C.optional)
+	ALWAYS,
 }
 #endregion
 

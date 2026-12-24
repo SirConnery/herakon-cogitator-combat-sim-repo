@@ -342,6 +342,13 @@ static func choice(options: Array) -> CardEffect:
 	return fx(CardData.EffectType.CHOICE, CardData.TargetType.SELF, 0, 0, {"choices": options})
 
 
+## Optional action wrapper: lets Tier 3 AI choose between resolving `effects` or passing (EffectType.NONE).
+static func optional(effects: Array) -> CardEffect:
+	if effects.size() == 1:
+		return choice([effects[0], pass_action()])
+	return choice([when(CardData.ConditionType.ALWAYS, effects), pass_action()])
+
+
 static func when(condition: int, then_fx: Array, else_fx: Array = [], target: int = CardData.TargetType.SELF) -> CardEffect:
 	var extra := {"condition_type": condition, "choices": then_fx}
 	if not else_fx.is_empty():

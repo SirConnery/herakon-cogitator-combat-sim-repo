@@ -112,8 +112,10 @@ static func register(db: Dictionary) -> void:
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.MORALE),
 			C.when(COND.HAS_UNROUTED_UNITS_AND_ROUTING_DESTRUCTION_IS_NOT_ACTIVE, [
-				C.fx(E.ROUT_LOWEST_TIER, TGT.SELF, 1),
-				C.fx(E.ALL_UNITS_GAIN_DAMAGE_IMMUNITY_THIS_ROUND, TGT.SELF, 1),
+				C.optional([
+					C.fx(E.ROUT_LOWEST_TIER, TGT.SELF, 1),
+					C.fx(E.ALL_UNITS_GAIN_DAMAGE_IMMUNITY_THIS_ROUND, TGT.SELF, 1),
+				]),
 			]),
 		],
 		[]

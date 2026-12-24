@@ -1,9 +1,16 @@
 extends Control
 
-const ITERATION_PRESETS: Array[int] = [500, 1000, 2500, 5000, 10000, 20000]
-const DEFAULT_ITERATIONS: int = 10000
+const ITERATION_PRESETS: Array[int] = [100, 250, 500, 1000, 2500, 5000, 10000, 20000]
+const DEFAULT_ITERATIONS: int = 250
+
+enum CardAIPreset {
+	RANDOM_FAST = 0,
+	TIER3_BOTH_FAST = 1,
+	BENCH_TIER3_VS_RANDOM = 2,
+}
 
 @onready var iterations_select_btn: OptionButton = %IterationsSelectBtn
+@onready var card_ai_select_btn: OptionButton = %CardAISelectBtn
 @onready var select_all_factions_btn: Button = %SelectAllFactionsBtn
 @onready var clear_all_factions_btn: Button = %ClearAllFactionsBtn
 @onready var factions_grid: GridContainer = %FactionsGrid
@@ -24,6 +31,7 @@ func _ready() -> void:
 	init_connections()
 	setup_heartbeat_timer()
 	_populate_iteration_presets()
+	_populate_card_ai_presets()
 	_populate_faction_checkboxes()
 	if _is_web:
 		simulate_mass_combat_btn.tooltip_text = "Mass simulation is only available in local builds."
@@ -33,6 +41,7 @@ func _ready() -> void:
 func init_connections() -> void:
 	simulate_mass_combat_btn.pressed.connect(simulate_mass_combat_btn_pressed)
 	iterations_select_btn.item_selected.connect(_on_iterations_selected)
+	card_ai_select_btn.item_selected.connect(_on_card_ai_selected)
 	select_all_factions_btn.pressed.connect(_on_select_all_factions_pressed)
 	clear_all_factions_btn.pressed.connect(_on_clear_all_factions_pressed)
 	G_SimEvents.mass_sim_completed.connect(_on_mass_sim_completed)
@@ -55,6 +64,29 @@ func _populate_iteration_presets() -> void:
 		if count == DEFAULT_ITERATIONS:
 			default_idx = i
 	iterations_select_btn.select(default_idx)
+
+
+func _populate_card_ai_presets() -> void:
+	card_ai_select_btn.clear()
+	card_ai_select_btn.add_item("Fast (Random)", CardAIPreset.RANDOM_FAST)
+	card_ai_select_btn.add_item("Tier 3 — Both Sides Fast (Nash + Choices)", CardAIPreset.TIER3_BOTH_FAST)
+	card_ai_select_btn.add_item("Benchmark: Tier 3 Atk vs Random Def", CardAIPreset.BENCH_TIER3_VS_RANDOM)
+	card_ai_select_btn.select(1)
+
+
+## Returns PackedInt32Array([atk_mode, atk_worlds, def_mode, def_worlds])
+func _get_selected_card_ai_config() -> PackedInt32Array:
+	match card_ai_select_btn.get_selected_id():
+		CardAIPreset.TIER3_BOTH_FAST:
+			return PackedInt32Array([SimCombatEngine.CardAIMode.TIER2_NASH, 5, SimCombatEngine.CardAIMode.TIER2_NASH, 5])
+		CardAIPreset.BENCH_TIER3_VS_RANDOM:
+			return PackedInt32Array([SimCombatEngine.CardAIMode.TIER2_NASH, 5, SimCombatEngine.CardAIMode.RANDOM, 0])
+		_:
+			return PackedInt32Array([SimCombatEngine.CardAIMode.RANDOM, 0, SimCombatEngine.CardAIMode.RANDOM, 0])
+
+
+func _on_card_ai_selected(_index: int) -> void:
+	_update_match_summary()
 
 
 func _populate_faction_checkboxes() -> void:
@@ -111,6 +143,7 @@ func _on_clear_all_factions_pressed() -> void:
 
 func _set_config_controls_disabled(is_disabled: bool) -> void:
 	iterations_select_btn.disabled = is_disabled
+	card_ai_select_btn.disabled = is_disabled
 	select_all_factions_btn.disabled = is_disabled
 	clear_all_factions_btn.disabled = is_disabled
 	for cb in _faction_checkboxes.values():
@@ -134,6 +167,11 @@ func _update_match_summary() -> void:
 		_format_int(iters),
 		_format_int(total_matches)
 	]
+	var ai_cfg: PackedInt32Array = _get_selected_card_ai_config()
+	if ai_cfg[1] > 0 or ai_cfg[3] > 0:
+		summary_text += " • %s" % card_ai_select_btn.get_item_text(card_ai_select_btn.selected)
+		if iters > 1000:
+			summary_text += "\n(Tip: 100–500 matches/matchup recommended for Smart AI speed)"
 	if _is_web:
 		summary_text += "\n(Mass simulation is disabled in web builds — local desktop only)"
 	match_summary_label.text = summary_text
@@ -148,8 +186,13 @@ func simulate_mass_combat_btn_pressed() -> void:
 	if selected_factions.size() < 2:
 		return
 
+	var ai_cfg: PackedInt32Array = _get_selected_card_ai_config()
 	sim.factions_to_sim = selected_factions
 	sim.iterations_per_matchup = _get_selected_iterations()
+	sim.mass_atk_ai_mode = ai_cfg[0]
+	sim.mass_atk_ai_worlds = ai_cfg[1]
+	sim.mass_def_ai_mode = ai_cfg[2]
+	sim.mass_def_ai_worlds = ai_cfg[3]
 
 	_is_sim_running = true
 	_set_config_controls_disabled(true)

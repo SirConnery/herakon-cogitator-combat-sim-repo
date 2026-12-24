@@ -40,16 +40,15 @@ static func register(db: Dictionary) -> void:
 	)
 
 	# --- 9003: Guided Retribution ---
-	# Modeled in General (like T'au Pathfinder Teams) so random card play never draws a dead 0/0/0 card
 	C.card(db, ID.SOB_GUIDED_RETRIBUTION, "Guided Retribution", T.STARTER, [0, 0, 0], [U.SISTERS_REPENTIA, U.SOB_ENDURANCE_LIGHT_CRUISERS],
+		[],
 		[
 			C.choice([
 				C.tokens(TGT.SELF, 1, TOK.OFFENSE),
 				C.tokens(TGT.SELF, 1, TOK.DEFENSE),
 			]),
 			C.fx(E.PLAY_RANDOM_CARD_AND_RESOLVE_ABILITIES, TGT.SELF, 1),
-		],
-		[]
+		]
 	)
 
 	# --- 9004: Holy Trinity ---
