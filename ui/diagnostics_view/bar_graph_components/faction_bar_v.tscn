@@ -16,22 +16,30 @@ script = ExtResource("1_pn0he")
 
 [node name="OpposingFactionName" type="Label" parent="." unique_id=371293416]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 0
 theme = SubResource("Theme_pn0he")
 theme_type_variation = &"FactionTitleLabel"
+theme_override_font_sizes/font_size = 14
 text = "Faction"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 3
 clip_text = true
 text_overrun_behavior = 6
+max_lines_visible = 2
 
 [node name="WinCountLabel" type="Label" parent="." unique_id=997994762]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 0
+theme_override_font_sizes/font_size = 12
 text = "Winrate"
 horizontal_alignment = 1
+clip_text = true
 
 [node name="MatchCountLabel" type="Label" parent="." unique_id=1869992987]
 unique_name_in_owner = true

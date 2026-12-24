@@ -13,6 +13,9 @@ func populate_bar(faction_name_label: String, rate: float, total_wins: int, tota
 	
 	match_count_label.text = "/ %d Games" % total_matches
 	win_rate_bar.value = rate
+	var tip: String = "%s\nWin Rate: %.1f%%\nWins: %d / %d Games" % [faction_name_label, rate, total_wins, total_matches]
+	tooltip_text = tip
+	win_rate_bar.tooltip_text = tip
 	
 	# 🎨 THEME VARIATION LOGIC
 	if rate < 40.0:

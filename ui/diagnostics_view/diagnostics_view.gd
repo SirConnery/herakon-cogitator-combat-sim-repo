@@ -320,7 +320,7 @@ func populate_diagnostics_dashboard() -> void:
 		
 		# Hand off datasets to update all three lane panels cleanly
 		if tab_instance.has_method("initialize_faction_card_rows"):
-			tab_instance.initialize_faction_card_rows(overall_list, attacker_list, defender_list, card_matchup_row_list)
+			tab_instance.initialize_faction_card_rows(overall_list, attacker_list, defender_list, card_matchup_row_list, faction_name)
 
 
 func _process_and_render_group(stage_data: Dictionary, overall_box: VBoxContainer, atk_box: VBoxContainer, def_box: VBoxContainer) -> void:

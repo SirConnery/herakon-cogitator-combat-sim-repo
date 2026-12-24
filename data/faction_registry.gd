@@ -6,6 +6,7 @@ static var _unit_by_type_cache: Dictionary = {} # faction_id -> { unit_type -> u
 static var _tier_0_cache: Dictionary = {}       # faction_id -> { is_ship (bool) -> unit_dict }
 static var _unit_by_tier_cache: Dictionary = {} # faction_id -> { is_ship (bool) -> { tier_slot (int) -> unit_dict } }
 static var _bonus_starting_dice_cache: PackedInt32Array = PackedInt32Array()
+static var _color_by_name_cache: Dictionary = {} # faction_name -> { "bg": Color, "border": Color }
 
 static func get_faction_count() -> int:
 	return FactionID.size()
@@ -18,6 +19,7 @@ static func warm_cache() -> Dictionary:
 		_unit_by_type_cache.clear()
 		_tier_0_cache.clear()
 		_unit_by_tier_cache.clear()
+		_color_by_name_cache.clear()
 		var max_fid: int = 0
 		for fid in FactionID.values():
 			if int(fid) > max_fid:
@@ -29,6 +31,11 @@ static func warm_cache() -> Dictionary:
 			var tier_0 := {}
 			var by_tier := {false: {}, true: {}}
 			var base_tier: int = _cached_db[faction_id].get("tier_offset", 0)
+			var profile_name: String = _cached_db[faction_id].get("name", "")
+			if not profile_name.is_empty() and _cached_db[faction_id].has("color"):
+				var bg_col: Color = _cached_db[faction_id]["color"]
+				var border_col: Color = _cached_db[faction_id].get("accent_color", bg_col.lightened(0.35))
+				_color_by_name_cache[profile_name] = {"bg": bg_col, "border": border_col}
 			if faction_id >= 0 and faction_id < _bonus_starting_dice_cache.size():
 				_bonus_starting_dice_cache[faction_id] = int(_cached_db[faction_id].get("bonus_starting_dice", 0))
 			for unit_cfg in _cached_db[faction_id].get("units", []):
@@ -65,6 +72,20 @@ static func get_faction_name(faction_id: int) -> String:
 	if enum_idx != -1:
 		return FactionID.keys()[enum_idx]
 	return "Faction #%d" % faction_id
+
+static func get_faction_colors_by_name(faction_name: String) -> Dictionary:
+	if _cached_db.is_empty():
+		warm_cache()
+	return _color_by_name_cache.get(faction_name, {})
+
+static func get_faction_colors(faction_id: int) -> Dictionary:
+	var db: Dictionary = get_cached_database()
+	var profile = db.get(faction_id)
+	if profile != null and profile.has("color"):
+		var bg_col: Color = profile["color"]
+		var border_col: Color = profile.get("accent_color", bg_col.lightened(0.35))
+		return {"bg": bg_col, "border": border_col}
+	return {}
 
 static func get_unit_blueprint(faction_id: int, unit_type: int) -> Dictionary:
 	if _cached_db.is_empty():
@@ -130,6 +151,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.SPACE_MARINES] = {
 		"name": "Space Marines",
+		"color": Color("#1D428A"),
+		"accent_color": Color("#4D7FE0"),
 		"debug_deck": [], # place card number here. That card becomes your combat_deck with 10 copies. 
 		"upgrade_deck": _upgrade_deck(1000),
 		"starting_combat_deck": _starter_deck(1000),
@@ -151,6 +174,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.CHAOS_SPACE_MARINES] = {
 		"name": "Chaos",
+		"color": Color("#7A1616"),
+		"accent_color": Color("#D93838"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(2000),
 		"starting_combat_deck": _starter_deck(2000),
@@ -172,6 +197,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.ORKS] = {
 		"name": "Orks",
+		"color": Color("#2D6E1E"),
+		"accent_color": Color("#63B848"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(3000),
 		"starting_combat_deck": _starter_deck(3000),
@@ -193,6 +220,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.ELDAR] = {
 		"name": "Eldar",
+		"color": Color("#A89C24"),
+		"accent_color": Color("#EDE059"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(4000),
 		"starting_combat_deck": _starter_deck(4000),
@@ -214,6 +243,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.IMPERIAL_GUARD] = {
 		"name": "Imperial Guard",
+		"color": Color("#55613B"),
+		"accent_color": Color("#94A66A"),
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(5000),
@@ -236,6 +267,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TYRANIDS] = {
 		"name": "Tyranids",
+		"color": Color("#8F2462"),
+		"accent_color": Color("#DF63AB"),
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(6000),
@@ -258,6 +291,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.NECRONS] = {
 		"name": "Necrons",
+		"color": Color("#0E4F3D"),
+		"accent_color": Color("#33D674"),
 		"max_deployment_units": 3, # Data-Driven Rule: Hard limits deployment sizing ceilings to 3 units max
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(7000),
@@ -280,6 +315,8 @@ static func get_database() -> Dictionary:
 	# =========================================================================
 	db[FactionID.TAU_EMPIRE] = {
 		"name": "Tau",
+		"color": Color("#BA6118"),
+		"accent_color": Color("#F29D4B"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(8000),
 		"starting_combat_deck": _starter_deck(8000),
@@ -303,6 +340,8 @@ static func get_database() -> Dictionary:
 	# --- 9: SISTERS OF BATTLE ---
 	db[FactionID.SISTERS_OF_BATTLE] = {
 		"name": "Sisters of Battle",
+		"color": Color("#696E78"),
+		"accent_color": Color("#D44A68"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(9000),
 		"starting_combat_deck": _starter_deck(9000),
@@ -322,6 +361,8 @@ static func get_database() -> Dictionary:
 	# --- 10: ADEPTUS MECHANICUS ---
 	db[FactionID.ADEPTUS_MECHANICUS] = {
 		"name": "Adeptus Mechanicus",
+		"color": Color("#9E3418"),
+		"accent_color": Color("#E66E45"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(10000),
 		"starting_combat_deck": _starter_deck(10000),
@@ -341,6 +382,8 @@ static func get_database() -> Dictionary:
 	# --- 11: DARK ELDAR ---
 	db[FactionID.DARK_ELDAR] = {
 		"name": "Dark Eldar",
+		"color": Color("#115A66"),
+		"accent_color": Color("#3DC4D6"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(11000),
 		"starting_combat_deck": _starter_deck(11000),
@@ -359,6 +402,8 @@ static func get_database() -> Dictionary:
 	# --- 12: INQUISITION ---
 	db[FactionID.INQUISITION] = {
 		"name": "Inquisition",
+		"color": Color("#2E2A33"),
+		"accent_color": Color("#CC2936"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(12000),
 		"starting_combat_deck": _starter_deck(12000),
@@ -382,6 +427,8 @@ static func get_database() -> Dictionary:
 	# --- 13: ADEPTUS CUSTODES (CUSTODES) ---
 	db[FactionID.ADEPTUS_CUSTODES] = {
 		"name": "Custodes",
+		"color": Color("#8C6514"),
+		"accent_color": Color("#F5CE42"),
 		"max_deployment_units": 2, # Data-Driven Rule: Hard limits deployment sizing ceiling to 2 units max
 		"tier_offset": 1,          # Custodes units start at Command Level 1 (Ground: 1-4, Ships: 1 & 3)
 		"bonus_starting_dice": 1,  # Starts combat with +1 bonus die (respects starting dice cap)
@@ -404,6 +451,8 @@ static func get_database() -> Dictionary:
 	# --- 14: GENESTEALER CULTS (GSC) ---
 	db[FactionID.GENESTEALER_CULTS] = {
 		"name": "GSC",
+		"color": Color("#572A85"),
+		"accent_color": Color("#A56CE0"),
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit (ground only)
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(14000),
@@ -424,6 +473,8 @@ static func get_database() -> Dictionary:
 	# --- 15: THOUSAND SONS (TS) ---
 	db[FactionID.THOUSAND_SONS] = {
 		"name": "TS",
+		"color": Color("#1374A8"),
+		"accent_color": Color("#4CC2F0"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(15000),
 		"starting_combat_deck": _starter_deck(15000),
@@ -443,6 +494,8 @@ static func get_database() -> Dictionary:
 	# --- 16: LEAGUES OF VOTANN (VOTANN) ---
 	db[FactionID.LEAGUES_OF_VOTANN] = {
 		"name": "Votann",
+		"color": Color("#733F24"),
+		"accent_color": Color("#C77D52"),
 		"debug_deck": [],
 		"upgrade_deck": _upgrade_deck(16000, 12),
 		"starting_combat_deck": _starter_deck(16000),

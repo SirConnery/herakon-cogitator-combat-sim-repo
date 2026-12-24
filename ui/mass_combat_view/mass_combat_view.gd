@@ -1,6 +1,6 @@
 extends Control
 
-const ITERATION_PRESETS: Array[int] = [500, 1000, 2500, 5000, 10000, 25000]
+const ITERATION_PRESETS: Array[int] = [500, 1000, 2500, 5000, 10000, 20000]
 const DEFAULT_ITERATIONS: int = 10000
 
 @onready var iterations_select_btn: OptionButton = %IterationsSelectBtn
