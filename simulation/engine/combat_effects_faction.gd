@@ -7,6 +7,7 @@ const U = CombatSchema.U
 const S = CombatSchema.S
 const M = CombatSchema.M
 const Fx = CombatSchema.Fx
+const CardField = CombatSchema.CardField
 const TokenSlot = CombatSchema.TokenSlot
 const IconSlot = CombatSchema.IconSlot
 
@@ -166,6 +167,7 @@ static func execute_death_and_despair_general_ability_2(fx: Array, token_pools: 
 				continue
 			unit[U.HP] = 0
 			destroyed_count += 1
+			CombatEffectsGeneric.check_on_unit_destroyed_triggers(opp_side, unit, state, on_event)
 
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [active_card_id, " Death and Despair: Spent %d Morale dice to destroy %d opponent Tier 0 unit(s)." % [dice_to_spend, destroyed_count], "skull_icon"])
@@ -201,6 +203,7 @@ static func execute_rout_all_command_level_0_units(fx: Array, _token_pools: Arra
 				total_routed_overall += 1
 				if has_log:
 					on_event.call("unit_routed", [target_role, unit[U.NAME], 0])
+				CombatEffectsGeneric.check_spend_dice_to_destroy_routed(target_side, t_id, unit, state, on_event)
 
 		if side_routed_count > 0 and has_log:
 			on_event.call("ability_triggered", [card_id, " Forced routing resolved on %s's Command Level 0 units (Count: %d)." % [target_role, side_routed_count], "routed_icon"])
@@ -312,6 +315,7 @@ static func execute_destroy_or_spend_dice_based_on_tier(_fx: Array, _token_pools
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " %s could not pay %d dice! '%s' was destroyed." % [CombatSchema.ROLE_NAMES[opp_id], tax_cost, target_unit[U.NAME]], "skull_icon"])
 			CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
+		CombatEffectsGeneric.check_on_unit_destroyed_triggers(opp_side, target_unit, state, on_event)
 
 
 # ==============================================================================
@@ -424,6 +428,8 @@ static func execute_armoured_spearhead_general_ability_ground(_fx: Array, _token
 			if has_log:
 				on_event.call("ability_triggered", [card_id, "Sacrificed units", "axe_icon"])
 			CombatUnitOps.destroy_unit(target_unit, role_str, on_event)
+			if side[S.PARENT_STATE] != null:
+				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, target_unit, side[S.PARENT_STATE], on_event)
 			destroyed_count += 1
 			if not opp_side.is_empty():
 				CombatEffectsGeneric.remove_dice_from_pool(opp_side, opp_id, 2, 0, card_id, side, on_event)
@@ -710,3 +716,147 @@ static func execute_prime_purge_the_weak_first_rout(_fx: Array, _token_pools: Ar
 	side[S.PURGE_THE_WEAK_ACTIVE] = true
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [card_id, " Passive Threat: First enemy unit routed this round is destroyed unless opponent routs another unit!", "warning_icon"])
+
+
+# ==============================================================================
+# THOUSAND SONS
+# ==============================================================================
+
+# TS Staff of Change general ability (when attacking): swap opponent's facedown card & return it at end of round
+static func execute_swap_opponent_facedown_card(_fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var round_index: int = state[M.ROUND_INDEX]
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var old_card_id: int = opp_side[S.PLAY_AREA][round_index]
+	if old_card_id == 0:
+		return
+
+	var opp_hand: Array = opp_side[S.HAND]
+	var eligible_indices: Array[int] = []
+	for i in range(opp_hand.size()):
+		if opp_hand[i] != old_card_id:
+			eligible_indices.append(i)
+
+	var new_card_id: int = 0
+	if not eligible_indices.is_empty():
+		var pick_idx: int = eligible_indices[CombatSchema.rand_index(eligible_indices.size(), state[M.RNG])]
+		new_card_id = int(opp_hand.pop_at(pick_idx))
+
+	opp_side[S.PLAY_AREA][round_index] = new_card_id
+	opp_side[S.UNIT_ABILITIES_UNLOCKED][round_index] = CombatUnitOps.check_card_unit_reqs_met(new_card_id, state[M.CARD_DB], opp_side) if new_card_id != 0 else false
+
+	# Schedule opponent to draw their discarded combat card back at the end of this execution round
+	var return_fx: Array = [
+		CardData.EffectType.RETURN_CARD_TO_HAND,
+		CardData.TargetType.OPPONENT,
+		old_card_id,
+		0,
+	]
+	CombatEffectsGeneric.queue_delayed_effect_until_end_of_damage_step(state, return_fx, token_pools, side, side_id, card_id, units_valid, on_event)
+
+	if on_event.is_valid():
+		var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
+		if new_card_id != 0:
+			on_event.call("ability_triggered", [card_id, " Staff of Change: %s discarded facedown card (#%d) and played #%d instead!" % [opp_role, old_card_id, new_card_id], "cards_played_icon"])
+		else:
+			on_event.call("ability_triggered", [card_id, " Staff of Change: %s discarded facedown card (#%d) with no different card in hand!" % [opp_role, old_card_id], "cards_played_icon"])
+
+
+# TS Embrace the Chaos unit ability: optional retreats included for future strategic layer, never chosen in combat-only sim
+static func execute_embrace_the_chaos_unit_ability(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	const ALLOW_OPTIONAL_RETREATS: bool = false
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var has_log: bool = on_event.is_valid()
+	var self_role: String = CombatSchema.ROLE_NAMES[side_id] if has_log else ""
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var opp_role: String = CombatSchema.ROLE_NAMES[opp_id] if has_log else ""
+
+	# 1. Self: Gain 1 die and retreat 1 of your units (optional strategic retreat, skipped in combat-only sim)
+	if ALLOW_OPTIONAL_RETREATS:
+		CombatEffectsGeneric.add_dice_to_pool(side, side_id, 1, 0, card_id, side, on_event)
+		var self_retreat_target: Array = CombatUnitOps.find_lowest_tier_living_unit(side[S.UNITS], false)
+		if not self_retreat_target.is_empty():
+			CombatUnitOps.retreat_unit(self_retreat_target, self_role, on_event)
+
+	# 2. Opponent: May retreat 1 unit to gain 1 die; if he does not, loses 1 die of his choice
+	if ALLOW_OPTIONAL_RETREATS:
+		var opp_retreat_target: Array = CombatUnitOps.find_lowest_tier_living_unit(opp_side[S.UNITS], false)
+		if not opp_retreat_target.is_empty():
+			CombatUnitOps.retreat_unit(opp_retreat_target, opp_role, on_event)
+			CombatEffectsGeneric.add_dice_to_pool(opp_side, opp_id, 1, 0, card_id, side, on_event)
+			return
+
+	# Opponent declines retreat -> loses 1 die of his choice (prefers dropping Morale, then Defense, then Offense)
+	var drop_pool: int = 0
+	if opp_side[S.MORALE] > 0:
+		drop_pool = CardData.DicePoolType.MORALE
+	elif opp_side[S.DEFENCE] > 0:
+		drop_pool = CardData.DicePoolType.DEFENSE
+	elif opp_side[S.OFFENCE] > 0:
+		drop_pool = CardData.DicePoolType.OFFENSE
+
+	if drop_pool != 0:
+		CombatEffectsGeneric.remove_dice_from_pool(opp_side, opp_id, 1, drop_pool, card_id, side, on_event)
+	elif has_log:
+		on_event.call("ability_triggered", [card_id, " Embrace the Chaos: %s declined retreat and has 0 dice to lose." % opp_role, "skip_icon"])
+
+
+# TS Riddled By Dust general ability: opponent reveals a card from hand (random R1/R2, fewest icons R3),
+# must play it next round, and TS gains its icons this round.
+static func execute_riddled_by_dust_general_ability(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var opp_hand: Array = opp_side[S.HAND]
+	if opp_hand.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Riddled By Dust skipped: Opponent has no cards in hand.", "skip_icon"])
+		return
+
+	var card_db: Dictionary = state[M.CARD_DB]
+	var rng: RandomNumberGenerator = state[M.RNG]
+	var round_index: int = state[M.ROUND_INDEX]
+	var chosen_card_id: int = 0
+
+	if round_index == 2:
+		# Round 3: opponent picks the card in hand with the lowest total combat icons (random tiebreak)
+		var min_icons: int = 9999
+		var best_ids: Array[int] = []
+		for cid in opp_hand:
+			var cid_int: int = int(cid)
+			var c_data = card_db.get(cid_int)
+			var total_icons: int = (c_data[CardField.OFFENCE] + c_data[CardField.DEFENCE] + c_data[CardField.MORALE]) if c_data != null else 0
+			if total_icons < min_icons:
+				min_icons = total_icons
+				best_ids.clear()
+				best_ids.append(cid_int)
+			elif total_icons == min_icons:
+				best_ids.append(cid_int)
+		chosen_card_id = best_ids[0] if best_ids.size() == 1 else best_ids[CombatSchema.rand_index(best_ids.size(), rng)]
+	else:
+		# Round 1 & Round 2: pick a random card from opponent's hand
+		chosen_card_id = int(opp_hand[CombatSchema.rand_index(opp_hand.size(), rng)])
+		opp_side[S.FORCED_NEXT_CARD_ID] = chosen_card_id
+
+	var flat_card = card_db.get(chosen_card_id)
+	if flat_card == null:
+		return
+
+	var c_off: int = flat_card[CardField.OFFENCE]
+	var c_def: int = flat_card[CardField.DEFENCE]
+	var c_mor: int = flat_card[CardField.MORALE]
+	CombatUnitOps.add_extra_icons(side, c_off, c_def, c_mor)
+
+	if on_event.is_valid():
+		var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		on_event.call("ability_triggered", [card_id, " Riddled By Dust: %s revealed card #%d; %s gained +%d⚔️/+%d🛡️/+%d🎖️ icons this round!" % [opp_role, chosen_card_id, self_role, c_off, c_def, c_mor], "crystal_ball_icon"])
+		CombatTelemetry.log_current_extra_icons(on_event, state[M.ATTACKER][S.EXTRA_ICONS], state[M.DEFENDER][S.EXTRA_ICONS], "riddled_by_dust")

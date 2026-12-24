@@ -13,7 +13,7 @@ const U = CardData.UnitType
 
 
 static func register(db: Dictionary) -> void:
-	# --- 9001: Weavefield Protection ---
+	# --- 16001: Weavefield Protection ---
 	C.card(db, ID.VOTANN_WEAVEFIELD_PROTECTION, "Weavefield Protection", T.STARTER, [0, 1, 0], [],
 		[
 			C.fx(E.GAIN_TOKEN_PER_UNROUTED_UNIT, TGT.SELF, 1, TOK.DEFENSE),
@@ -22,7 +22,7 @@ static func register(db: Dictionary) -> void:
 		[]
 	)
 
-	# --- 9002: Medipack Supplies ---
+	# --- 16002: Medipack Supplies ---
 	C.card(db, ID.VOTANN_MEDIPACK_SUPPLIES, "Medipack Supplies", T.STARTER, [0, 0, 1], [U.HEARTHKYN_WARRIORS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
@@ -38,7 +38,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9003: Call for Backup ---
+	# --- 16003: Call for Backup ---
 	C.card(db, ID.VOTANN_CALL_FOR_BACKUP, "Call for Backup", T.STARTER, [0, 0, 1], [U.HEARTHKYN_WARRIORS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.when(COND.HAS_DEFENCE_DICE, [
@@ -49,13 +49,13 @@ static func register(db: Dictionary) -> void:
 		[C.gain_specific_dice(TGT.SELF, 1, DICE.MORALE)]
 	)
 
-	# --- 9004: Suppressive Fire ---
+	# --- 16004: Suppressive Fire ---
 	C.card(db, ID.VOTANN_SUPPRESSIVE_FIRE, "Suppressive Fire", T.STARTER, [1, 0, 0], [U.HEARTHKYN_WARRIORS, U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE)],
 		[C.when(COND.HAS_MORE_OFFENCE_DICE_THAN_OPPONENT, [C.convert_dice(TGT.SELF, 1, DICE.RANDOM, DICE.OFFENSE)])]
 	)
 
-	# --- 9005: Scan for Enemies ---
+	# --- 16005: Scan for Enemies ---
 	C.card(db, ID.VOTANN_SCAN_FOR_ENEMIES, "Scan for Enemies", T.STARTER, [1, 0, 0], [U.HEARTHKYN_WARRIORS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.when(COND.IS_NOT_LAST_COMBAT_ROUND, [
@@ -68,7 +68,7 @@ static func register(db: Dictionary) -> void:
 		[C.fx(E.DISCARD_OPPONENT_TOP_DECK_CARD_AND_GAIN_ICON_AS_DICE, TGT.OPPONENT)]
 	)
 
-	# --- 9006: The Hearth Burns ---
+	# --- 16006: The Hearth Burns ---
 	C.card(db, ID.VOTANN_THE_HEARTH_BURNS, "The Hearth Burns", T.TIER_0, [0, 1, 1], [U.HEARTHKYN_WARRIORS, U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[C.gain_specific_dice(TGT.SELF, 2, DICE.MORALE)],
 		[
@@ -81,7 +81,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9007: Scanned Shot ---
+	# --- 16007: Scanned Shot ---
 	C.card(db, ID.VOTANN_SCANNED_SHOT, "Scanned Shot", T.TIER_0, [1, 0, 1], [U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.when(COND.HAS_CARDS_IN_HAND, [
@@ -92,7 +92,7 @@ static func register(db: Dictionary) -> void:
 		[C.fx(E.ADD_ADDITIONAL_DAMAGE_INCREASE_FOR_THIS_ROUND, TGT.SELF, 1)]
 	)
 
-	# --- 9008: It's Kin ---
+	# --- 16008: It's Kin ---
 	C.card(db, ID.VOTANN_ITS_KIN, "It's Kin", T.TIER_0, [0, 2, 0], [U.HEARTHKYN_WARRIORS, U.HERNKYN_PIONEERS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.choice([
@@ -109,7 +109,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9009: Pragmatic Withdrawal ---
+	# --- 16009: Pragmatic Withdrawal ---
 	C.card(db, ID.VOTANN_PRAGMATIC_WITHDRAWAL, "Pragmatic Withdrawal", T.TIER_0, [2, 0, 0], [U.HEARTHKYN_WARRIORS, U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[], # Optional strategic retreat (skipped in combat-only sim, like T'au Tactical Retreat)
 		[
@@ -120,7 +120,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9010: Iron Concussion ---
+	# --- 16010: Iron Concussion ---
 	C.card(db, ID.VOTANN_IRON_CONCUSSION, "Iron Concussion", T.TIER_0, [1, 1, 0], [U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[
 			C.choice([
@@ -136,7 +136,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9011: Armour of the Forge ---
+	# --- 16011: Armour of the Forge ---
 	C.card(db, ID.VOTANN_ARMOUR_OF_THE_FORGE, "Armour of the Forge", T.TIER_2, [0, 2, 1], [U.HERNKYN_PIONEERS, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
@@ -150,7 +150,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9012: Teleport Crest ---
+	# --- 16012: Teleport Crest ---
 	C.card(db, ID.VOTANN_TELEPORT_CREST, "Teleport Crest", T.TIER_2, [2, 0, 1], [U.HERNKYN_PIONEERS, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
@@ -163,7 +163,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9013: Swift Approach ---
+	# --- 16013: Swift Approach ---
 	C.card(db, ID.VOTANN_SWIFT_APPROACH, "Swift Approach", T.TIER_2, [1, 1, 1], [U.HERNKYN_PIONEERS, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.when(COND.OPPONENT_HAS_MORALE_DICE,
@@ -187,7 +187,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9014: Void in Our Veins ---
+	# --- 16014: Void in Our Veins ---
 	C.card(db, ID.VOTANN_VOID_IN_OUR_VEINS, "Void in Our Veins", T.TIER_2, [2, 1, 0], [U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.rally(1),
@@ -199,7 +199,7 @@ static func register(db: Dictionary) -> void:
 		[C.spawn_unit(U.BASTION_COMMERCE_VESSELS, 1)]
 	)
 
-	# --- 9015: Ancestors Are Watching ---
+	# --- 16015: Ancestors Are Watching ---
 	C.card(db, ID.VOTANN_ANCESTORS_ARE_WATCHING, "Ancestors Are Watching", T.TIER_3, [2, 2, 0], [U.HEKATON_LAND_FORTRESSES, U.STRONGHOLD_COMMERCE_VESSELS],
 		[],
 		[
@@ -211,7 +211,7 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 9016: Eye of the Ancestors ---
+	# --- 16016: Eye of the Ancestors ---
 	C.card(db, ID.VOTANN_EYE_OF_THE_ANCESTORS, "Eye of the Ancestors", T.TIER_3, [1, 1, 2], [U.HEKATON_LAND_FORTRESSES, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.choice([
@@ -224,7 +224,7 @@ static func register(db: Dictionary) -> void:
 		[C.lose_dice(TGT.OPPONENT, 3)]
 	)
 
-	# --- 9017: Return to Ancestors ---
+	# --- 16017: Return to Ancestors ---
 	C.card(db, ID.VOTANN_RETURN_TO_ANCESTORS, "Return to Ancestors", T.TIER_3, [3, 0, 0], [U.HEKATON_LAND_FORTRESSES, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.choice([

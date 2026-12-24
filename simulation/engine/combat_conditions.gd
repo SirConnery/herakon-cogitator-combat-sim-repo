@@ -140,5 +140,7 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 			return CombatUnitOps.has_unrouted_non_tier_0_unit(opp_side)
 		CardData.ConditionType.HAS_OFFENCE_DICE_OR_TOKEN:
 			return side[CombatSchema.S.OFFENCE] >= 1 or CombatUnitOps.get_token_amount(token_pools, side_id, 1) >= 1
+		CardData.ConditionType.OPPONENT_HAS_AT_LEAST_2_UNITS:
+			return CombatUnitOps.has_at_least_2_units(opp_side)
 		_:
 			return true

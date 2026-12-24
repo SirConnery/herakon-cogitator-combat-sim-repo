@@ -4,6 +4,7 @@ extends RefCounted
 static var _cached_db: Dictionary = {}
 static var _unit_by_type_cache: Dictionary = {} # faction_id -> { unit_type -> unit_dict }
 static var _tier_0_cache: Dictionary = {}       # faction_id -> { is_ship (bool) -> unit_dict }
+static var _unit_by_tier_cache: Dictionary = {} # faction_id -> { is_ship (bool) -> { tier_slot (int) -> unit_dict } }
 static var _bonus_starting_dice_cache: PackedInt32Array = PackedInt32Array()
 
 static func get_faction_count() -> int:
@@ -16,20 +17,30 @@ static func warm_cache() -> Dictionary:
 		_cached_db = get_database()
 		_unit_by_type_cache.clear()
 		_tier_0_cache.clear()
-		_bonus_starting_dice_cache.resize(FactionID.size())
+		_unit_by_tier_cache.clear()
+		var max_fid: int = 0
+		for fid in FactionID.values():
+			if int(fid) > max_fid:
+				max_fid = int(fid)
+		_bonus_starting_dice_cache.resize(max_fid + 1)
 		_bonus_starting_dice_cache.fill(0)
 		for faction_id in _cached_db:
 			var by_type := {}
 			var tier_0 := {}
+			var by_tier := {false: {}, true: {}}
 			var base_tier: int = _cached_db[faction_id].get("tier_offset", 0)
 			if faction_id >= 0 and faction_id < _bonus_starting_dice_cache.size():
 				_bonus_starting_dice_cache[faction_id] = int(_cached_db[faction_id].get("bonus_starting_dice", 0))
 			for unit_cfg in _cached_db[faction_id].get("units", []):
 				by_type[unit_cfg["unit_type"]] = unit_cfg
+				var is_ship_flag: bool = unit_cfg["is_ship"]
+				var tier_slot: int = int(unit_cfg["tier"]) - base_tier
+				by_tier[is_ship_flag][tier_slot] = unit_cfg
 				if unit_cfg["tier"] == base_tier:
-					tier_0[unit_cfg["is_ship"]] = unit_cfg
+					tier_0[is_ship_flag] = unit_cfg
 			_unit_by_type_cache[faction_id] = by_type
 			_tier_0_cache[faction_id] = tier_0
+			_unit_by_tier_cache[faction_id] = by_tier
 	return _cached_db
 
 static func get_cached_database() -> Dictionary:
@@ -44,6 +55,17 @@ static func get_bonus_starting_dice(faction_id: int) -> int:
 		return _bonus_starting_dice_cache[faction_id]
 	return 0
 
+## Safe faction display-name lookup that works with sparse FactionID enum values.
+static func get_faction_name(faction_id: int) -> String:
+	var db: Dictionary = get_cached_database()
+	var profile = db.get(faction_id)
+	if profile != null and profile.has("name"):
+		return profile["name"]
+	var enum_idx: int = FactionID.values().find(faction_id)
+	if enum_idx != -1:
+		return FactionID.keys()[enum_idx]
+	return "Faction #%d" % faction_id
+
 static func get_unit_blueprint(faction_id: int, unit_type: int) -> Dictionary:
 	if _cached_db.is_empty():
 		warm_cache()
@@ -56,18 +78,31 @@ static func get_tier_0_blueprint(faction_id: int, is_ship: bool) -> Dictionary:
 	var faction_map: Dictionary = _tier_0_cache.get(faction_id, {})
 	return faction_map.get(is_ship, {})
 
+## Returns the unit blueprint matching the relative tier slot (0 = base/reinforcement tier, 1 = CL1, etc.).
+static func get_unit_by_tier_blueprint(faction_id: int, tier_slot: int, is_ship: bool) -> Dictionary:
+	if _cached_db.is_empty():
+		warm_cache()
+	var faction_map: Dictionary = _unit_by_tier_cache.get(faction_id, {})
+	var domain_map: Dictionary = faction_map.get(is_ship, {})
+	return domain_map.get(tier_slot, {})
+
 enum FactionID {
-	SPACE_MARINES,
-	CHAOS_SPACE_MARINES,
-	ORKS,
-	ELDAR,
-	IMPERIAL_GUARD,
-	TYRANIDS,
-	NECRONS,
-	TAU_EMPIRE,
-	LEAGUES_OF_VOTANN,
-	ADEPTUS_CUSTODES,
-	GENESTEALER_CULTS,
+	# Base Game (CardIDs 1000-4000)
+	SPACE_MARINES = 0,
+	CHAOS_SPACE_MARINES = 1,
+	ORKS = 2,
+	ELDAR = 3,
+	# Galaxy in Flames (CardIDs 5000-8000)
+	IMPERIAL_GUARD = 4,
+	TYRANIDS = 5,
+	NECRONS = 6,
+	TAU_EMPIRE = 7,
+	# Reserved IDs 8-11 (CardIDs 9000-12000) for Pack 3
+	# The Dying Light (CardIDs 13000-16000)
+	ADEPTUS_CUSTODES = 12,
+	GENESTEALER_CULTS = 13,
+	THOUSAND_SONS = 14,
+	LEAGUES_OF_VOTANN = 15,
 }
 
 static func _starter_deck(base_id: int) -> Array[int]:
@@ -258,37 +293,18 @@ static func get_database() -> Dictionary:
 	}
 
 	# =========================================================================
-	# --- LEAGUES OF VOTANN (VOTANN) ---
+	# --- THE DYING LIGHT (13-16): CUSTODES, GSC, THOUSAND SONS, VOTANN ---
 	# =========================================================================
-	db[FactionID.LEAGUES_OF_VOTANN] = {
-		"name": "Votann",
-		"debug_deck": [],
-		"upgrade_deck": _upgrade_deck(9000, 12),
-		"starting_combat_deck": _starter_deck(9000),
-		"combat_deck": [],
-		"units": [
-			# Ground Units
-			{"unit_type": CardData.UnitType.HEARTHKYN_WARRIORS, "unit_name": "Hearthkyn Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 2, "morale_value": 1},
-			{"unit_type": CardData.UnitType.EINHYR_HEARTHGUARDS, "unit_name": "Einhyr Hearthguards", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.HERNKYN_PIONEERS, "unit_name": "Hernkyn Pioneers", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 2},
-			{"unit_type": CardData.UnitType.HEKATON_LAND_FORTRESSES, "unit_name": "Hekaton Land Fortresses", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 3, "morale_value": 6},
-			# Ships
-			{"unit_type": CardData.UnitType.BASTION_COMMERCE_VESSELS, "unit_name": "Bastion Commerce Vessels", "tier": 0, "is_ship": true, "unit_count": 5, "combat_value": 2, "health_value": 3, "morale_value": 1},
-			{"unit_type": CardData.UnitType.STRONGHOLD_COMMERCE_VESSELS, "unit_name": "Stronghold Commerce Vessels", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4},
-		]
-	}
 
-	# =========================================================================
-	# --- ADEPTUS CUSTODES (CUSTODES) ---
-	# =========================================================================
+	# --- 13: ADEPTUS CUSTODES (CUSTODES) ---
 	db[FactionID.ADEPTUS_CUSTODES] = {
 		"name": "Custodes",
 		"max_deployment_units": 2, # Data-Driven Rule: Hard limits deployment sizing ceiling to 2 units max
 		"tier_offset": 1,          # Custodes units start at Command Level 1 (Ground: 1-4, Ships: 1 & 3)
 		"bonus_starting_dice": 1,  # Starts combat with +1 bonus die (respects starting dice cap)
 		"debug_deck": [],
-		"upgrade_deck": _upgrade_deck(10000),
-		"starting_combat_deck": _starter_deck(10000),
+		"upgrade_deck": _upgrade_deck(13000),
+		"starting_combat_deck": _starter_deck(13000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units (Command Levels 1, 2, 3, 4)
@@ -302,15 +318,13 @@ static func get_database() -> Dictionary:
 		]
 	}
 
-	# =========================================================================
-	# --- GENESTEALER CULTS (GSC) ---
-	# =========================================================================
+	# --- 14: GENESTEALER CULTS (GSC) ---
 	db[FactionID.GENESTEALER_CULTS] = {
 		"name": "GSC",
 		"post_generation_injection": [0], # Data-Driven Rule: Automatically injects 1x Tier 0 unit (ground only)
 		"debug_deck": [],
-		"upgrade_deck": [],
-		"starting_combat_deck": [],
+		"upgrade_deck": _upgrade_deck(14000),
+		"starting_combat_deck": _starter_deck(14000),
 		"combat_deck": [],
 		"units": [
 			# Ground Units
@@ -321,6 +335,44 @@ static func get_database() -> Dictionary:
 			# Ships
 			{"unit_type": CardData.UnitType.STOLEN_FREIGHTERS, "unit_name": "Stolen Freighters", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 1, "health_value": 2, "morale_value": 3},
 			{"unit_type": CardData.UnitType.STOLEN_BATTLESHIPS, "unit_name": "Stolen Battleships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 4, "morale_value": 6},
+		]
+	}
+
+	# --- 15: THOUSAND SONS (TS) ---
+	db[FactionID.THOUSAND_SONS] = {
+		"name": "TS",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(15000),
+		"starting_combat_deck": _starter_deck(15000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.TZAANGORS, "unit_name": "Tzaangors", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.RUBRIC_MARINES, "unit_name": "Rubric Marines", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.EXALTED_SORCERERS, "unit_name": "Exalted Sorcerers", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 4, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.LORDS_OF_CHANGE, "unit_name": "Lords of Change", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 2},
+			# Ships
+			{"unit_type": CardData.UnitType.RUBRICIAN_FRIGATES, "unit_name": "Rubrician Frigates", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.SILVER_TOWERS, "unit_name": "Silver Towers", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 5, "health_value": 5, "morale_value": 3},
+		]
+	}
+
+	# --- 16: LEAGUES OF VOTANN (VOTANN) ---
+	db[FactionID.LEAGUES_OF_VOTANN] = {
+		"name": "Votann",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(16000, 12),
+		"starting_combat_deck": _starter_deck(16000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.HEARTHKYN_WARRIORS, "unit_name": "Hearthkyn Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.EINHYR_HEARTHGUARDS, "unit_name": "Einhyr Hearthguards", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.HERNKYN_PIONEERS, "unit_name": "Hernkyn Pioneers", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			{"unit_type": CardData.UnitType.HEKATON_LAND_FORTRESSES, "unit_name": "Hekaton Land Fortresses", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 3, "morale_value": 6},
+			# Ships
+			{"unit_type": CardData.UnitType.BASTION_COMMERCE_VESSELS, "unit_name": "Bastion Commerce Vessels", "tier": 0, "is_ship": true, "unit_count": 5, "combat_value": 2, "health_value": 3, "morale_value": 1},
+			{"unit_type": CardData.UnitType.STRONGHOLD_COMMERCE_VESSELS, "unit_name": "Stronghold Commerce Vessels", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4},
 		]
 	}
 	

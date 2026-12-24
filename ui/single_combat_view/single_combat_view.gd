@@ -158,10 +158,8 @@ func _setup_dropdown_options() -> void:
 	faction_select_defender_btn.add_item("Random Faction", RANDOM_ID)
 	stage_select_btn.add_item("Random Stage", RANDOM_ID)
 	
-	var raw_factions: Dictionary = FactionRegistry.get_database()
 	for f_enum in FactionRegistry.FactionID.values():
-		var profile = raw_factions.get(f_enum)
-		var f_name: String = profile.get("name", FactionRegistry.FactionID.keys()[f_enum].capitalize())
+		var f_name: String = FactionRegistry.get_faction_name(f_enum)
 		faction_select_attacker_btn.add_item(f_name, f_enum)
 		faction_select_defender_btn.add_item(f_name, f_enum)
 		

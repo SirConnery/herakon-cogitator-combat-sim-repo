@@ -25,8 +25,11 @@ static func get_database() -> Dictionary:
 	TyranidsCards.register(db)
 	NecronsCards.register(db)
 	TauCards.register(db)
-	VotannCards.register(db)
+	# The Dying Light (13-16)
 	CustodesCards.register(db)
+	GscCards.register(db)
+	TsCards.register(db)
+	VotannCards.register(db)
 
 	validate_database(db)
 	_cached_db = db
@@ -106,6 +109,28 @@ static func _validate_effect(card: CardData, fx: CardEffect) -> void:
 				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing specific_unit_tier!" % [card.card_name, card.card_id])
 			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing valid gain_token_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.RALLY_SPECIFIC_UNIT_TYPE, \
+		CardData.EffectType.GAIN_DICE_PER_SPECIFIC_UNROUTED_UNITS:
+			assert(fx.value > 0,
+				"CardRegistry Error: '%s' (ID %d) specific-unit effect has value <= 0!" % [card.card_name, card.card_id])
+			assert(not fx.gain_per_unit_type.is_empty(),
+				"CardRegistry Error: '%s' (ID %d) specific-unit effect missing gain_per_unit_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.SPEND_DICE_TO_ROUT_ENEMY_MAX_TIER, \
+		CardData.EffectType.SPEND_DICE_TO_RETREAT_ENEMY_SPECIFIC_TIER, \
+		CardData.EffectType.SPEND_OPPONENT_DICE_TO_DESTROY_SPECIFIC_TIER:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) spend-dice enemy unit effect missing valid DicePoolType!" % [card.card_name, card.card_id])
+			assert(fx.specific_unit_tier >= 0,
+				"CardRegistry Error: '%s' (ID %d) spend-dice enemy unit effect missing specific_unit_tier!" % [card.card_name, card.card_id])
+		CardData.EffectType.SPEND_ANY_DICE_TO_REMOVE_OPPONENT_DICE:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) SPEND_ANY_DICE_TO_REMOVE_OPPONENT_DICE missing valid pool_type!" % [card.card_name, card.card_id])
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) SPEND_ANY_DICE_TO_REMOVE_OPPONENT_DICE missing valid gain_dice_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.PRIME_REVIVE_UNIT_TYPE_ROUTED_ON_DESTROY, \
+		CardData.EffectType.PRIME_DESTROY_ENEMY_ON_UNIT_TYPE_DESTROYED:
+			assert(not fx.gain_per_unit_type.is_empty(),
+				"CardRegistry Error: '%s' (ID %d) unit-type destroy trigger missing gain_per_unit_type!" % [card.card_name, card.card_id])
 
 	for child in fx.choices:
 		_validate_effect(card, child)

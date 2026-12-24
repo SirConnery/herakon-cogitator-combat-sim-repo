@@ -368,10 +368,8 @@ func run_single_logged_combat(config: Dictionary) -> void:
 	var attacker_power: int = _calculate_units_weight(attacker_blueprint["selected_units"])
 	var defender_power: int = _calculate_units_weight(defender_blueprint["selected_units"])
 
-	var atk_profile = raw_factions.get(current_atk_id)
-	var def_profile = raw_factions.get(current_def_id)
-	var atk_name_string: String = atk_profile.get("name", FactionRegistry.FactionID.keys()[current_atk_id])
-	var def_name_string: String = def_profile.get("name", FactionRegistry.FactionID.keys()[current_def_id])
+	var atk_name_string: String = FactionRegistry.get_faction_name(current_atk_id)
+	var def_name_string: String = FactionRegistry.get_faction_name(current_def_id)
 
 	attacker_faction_name = atk_name_string
 	defender_faction_name = def_name_string

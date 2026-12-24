@@ -39,6 +39,24 @@ static func rally_highest_health_unit(side: Array, side_id: int, card_id: int, o
 	return false
 
 
+static func rally_highest_health_specific_unit_type(side: Array, allowed_unit_types: Array, side_id: int, card_id: int, on_event: Callable) -> bool:
+	var target_unit: Array = []
+	var highest_health: int = -1
+
+	for unit in side[S.UNITS]:
+		var hp: int = unit[U.HP]
+		if hp > 0 and unit[U.ROUTED] and allowed_unit_types.has(unit[U.TYPE]):
+			if hp > highest_health:
+				highest_health = hp
+				target_unit = unit
+
+	if not target_unit.is_empty():
+		rally_specific_unit(target_unit, side_id, card_id, on_event)
+		return true
+
+	return false
+
+
 static func rout_unit(unit: Array, side_name: String, damage: int, newly_routed_units: Array, on_event: Callable) -> void:
 	unit[U.ROUTED] = true
 	newly_routed_units.append(unit)

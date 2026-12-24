@@ -17,6 +17,7 @@ var sim: SimController
 var ui_refresh_timer: Timer
 var _faction_checkboxes: Dictionary = {}
 var _is_sim_running: bool = false
+var _is_web: bool = OS.has_feature("web")
 
 
 func _ready() -> void:
@@ -24,6 +25,8 @@ func _ready() -> void:
 	setup_heartbeat_timer()
 	_populate_iteration_presets()
 	_populate_faction_checkboxes()
+	if _is_web:
+		simulate_mass_combat_btn.tooltip_text = "Mass simulation is only available in local builds."
 	_update_match_summary()
 
 
@@ -59,11 +62,9 @@ func _populate_faction_checkboxes() -> void:
 		child.queue_free()
 	_faction_checkboxes.clear()
 
-	var raw_factions: Dictionary = FactionRegistry.get_cached_database()
 	for raw_fid in FactionRegistry.FactionID.values():
 		var fid: int = int(raw_fid)
-		var profile: Dictionary = raw_factions.get(fid, {})
-		var faction_name: String = profile.get("name", FactionRegistry.FactionID.keys()[fid])
+		var faction_name: String = FactionRegistry.get_faction_name(fid)
 
 		var cb := CheckBox.new()
 		cb.text = faction_name
@@ -128,16 +129,19 @@ func _update_match_summary() -> void:
 	var theater_count: int = 2 if (sim != null and sim.simulate_void) else 1
 	var matchups: int = theater_count * 3 * selected_count * (selected_count - 1)
 	var total_matches: int = matchups * iters
-	match_summary_label.text = "%d factions • 3 stages • %s/matchup = %s total matches" % [
+	var summary_text: String = "%d factions • 3 stages • %s/matchup = %s total matches" % [
 		selected_count,
 		_format_int(iters),
 		_format_int(total_matches)
 	]
-	simulate_mass_combat_btn.disabled = _is_sim_running
+	if _is_web:
+		summary_text += "\n(Mass simulation is disabled in web builds — local desktop only)"
+	match_summary_label.text = summary_text
+	simulate_mass_combat_btn.disabled = _is_sim_running or _is_web
 
 
 func simulate_mass_combat_btn_pressed() -> void:
-	if sim == null:
+	if _is_web or sim == null:
 		return
 
 	var selected_factions: Array[FactionRegistry.FactionID] = _get_selected_factions()

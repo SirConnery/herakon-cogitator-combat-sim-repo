@@ -56,6 +56,15 @@ enum S {
 	NO_ROUT_EXACT_TIER = 27,
 	ALL_UNITS_NO_ABILITY_DESTROY = 28,
 	MAX_DICE_CAP = 29,
+	SPEND_DICE_TO_DESTROY_ROUTED_FX = 30,
+	REINFORCE_ON_GROUND_DESTROY_FX = 31,
+	SKIP_UNIT_ABILITY = 32,
+	FORCED_NEXT_CARD_ID = 33,
+	REPLACE_CASUALTIES_FX = 34,
+	REVIVE_UNIT_ROUTED_FX = 35,
+	NEXT_ROUND_TOKENS_ON_DMG_FX = 36,
+	SPEND_DIE_REVIVE_ROUTED_FX = 37,
+	DESTROY_ENEMY_ON_UNIT_DESTROYED_FX = 38,
 }
 
 ## Flat runtime Match State Array layout.
@@ -255,6 +264,15 @@ static func create_side(side_name: String, faction_id: int, units: Array[Array],
 		-1,                   # S.NO_ROUT_EXACT_TIER
 		false,                # S.ALL_UNITS_NO_ABILITY_DESTROY
 		DEFAULT_MAX_DICE,     # S.MAX_DICE_CAP
+		null,                 # S.SPEND_DICE_TO_DESTROY_ROUTED_FX ([cost, stat_idx, card_id])
+		null,                 # S.REINFORCE_ON_GROUND_DESTROY_FX ([min_destroyed_tier, spawn_count, spawn_tier, card_id])
+		false,                # S.SKIP_UNIT_ABILITY
+		0,                    # S.FORCED_NEXT_CARD_ID
+		null,                 # S.REPLACE_CASUALTIES_FX ([spawn_tier, card_id, triggered])
+		null,                 # S.REVIVE_UNIT_ROUTED_FX ([allowed_unit_types, remaining_triggers, card_id])
+		null,                 # S.NEXT_ROUND_TOKENS_ON_DMG_FX ([multiplier, token_type, max_cap, card_id, dmg_accumulated])
+		null,                 # S.SPEND_DIE_REVIVE_ROUTED_FX ([dice_cost, remaining_triggers, card_id])
+		null,                 # S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX ([allowed_unit_types, remaining_triggers, card_id])
 	]
 
 

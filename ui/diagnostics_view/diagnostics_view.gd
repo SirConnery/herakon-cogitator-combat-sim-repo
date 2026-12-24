@@ -165,31 +165,30 @@ func populate_diagnostics_dashboard() -> void:
 		active_factions.sort()
 
 	# 4. RESOLVE IDENTITY NAMING STRINGS
-	var raw_factions: Dictionary = FactionRegistry.get_cached_database()
 	var raw_cards: Dictionary = CardRegistry.get_database()
 
 	# 5. PROCESS, SORT, AND FILL ALL 4 DASHBOARD GROUPS
-	_process_and_render_group(matrix_cache[-1], overall_faction_winrates, attacker_win_rates, defender_win_rates, raw_factions)
-	_process_and_render_group(matrix_cache[0], overall_early_stage_win_rates, attacker_early_stage_win_rates, defender_early_stage_win_rates, raw_factions)
-	_process_and_render_group(matrix_cache[1], overall_middle_stage_win_rates, attacker_middle_stage_win_rates, defender_middle_stage_win_rates, raw_factions)
-	_process_and_render_group(matrix_cache[2], overall_late_stage_win_rates, attacker_late_stage_win_rates, defender_late_stage_win_rates, raw_factions)
+	_process_and_render_group(matrix_cache[-1], overall_faction_winrates, attacker_win_rates, defender_win_rates)
+	_process_and_render_group(matrix_cache[0], overall_early_stage_win_rates, attacker_early_stage_win_rates, defender_early_stage_win_rates)
+	_process_and_render_group(matrix_cache[1], overall_middle_stage_win_rates, attacker_middle_stage_win_rates, defender_middle_stage_win_rates)
+	_process_and_render_group(matrix_cache[2], overall_late_stage_win_rates, attacker_late_stage_win_rates, defender_late_stage_win_rates)
 
 	# DEPLOY TARGETED MATCHUP FEEDS TO ALL STAGE SUBSYSTEMS
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_attacker_values, "atk_rate", "atk_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_defender_values, "def_rate", "def_wins", active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_overall_values, "overall_rate", "overall_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_attacker_values, "atk_rate", "atk_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[0], matchups_early_stage_defender_values, "def_rate", "def_wins", active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_overall_values, "overall_rate", "overall_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_attacker_values, "atk_rate", "atk_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[1], matchups_middle_stage_defender_values, "def_rate", "def_wins", active_factions)
 	
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_overall_values, "overall_rate", "overall_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_attacker_values, "atk_rate", "atk_wins", raw_factions, active_factions)
-	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_defender_values, "def_rate", "def_wins", raw_factions, active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_overall_values, "overall_rate", "overall_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_attacker_values, "atk_rate", "atk_wins", active_factions)
+	_render_matchup_stage_group(head_to_head_matrix[2], matchups_late_stage_defender_values, "def_rate", "def_wins", active_factions)
 
 	# ─── CARD LEADERBOARD DATA PROCESSING ───
 	var sorted_card_list: Array[Dictionary] = []
@@ -226,8 +225,7 @@ func populate_diagnostics_dashboard() -> void:
 
 	# ─── DYNAMIC MULTI-CONTAINER TACTICAL FACTION TAB COMPILER ───
 	for faction_id in active_factions:
-		var faction_profile = raw_factions.get(faction_id, {})
-		var faction_name: String = faction_profile.get("name", FactionRegistry.FactionID.keys()[faction_id])
+		var faction_name: String = FactionRegistry.get_faction_name(faction_id)
 		
 		var overall_list: Array[Dictionary] = []
 		var attacker_list: Array[Dictionary] = []
@@ -273,8 +271,7 @@ func populate_diagnostics_dashboard() -> void:
 				if faction_id == enemy_id:
 					continue
 					
-				var enemy_profile = raw_factions.get(enemy_id, {})
-				var enemy_name_string: String = enemy_profile.get("name", FactionRegistry.FactionID.keys()[enemy_id])
+				var enemy_name_string: String = FactionRegistry.get_faction_name(enemy_id)
 				
 				var m_stats: Dictionary = enemy_map.get(enemy_id, {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0})
 				var m_wins: int = m_stats["atk_wins"] + m_stats["def_wins"]
@@ -326,15 +323,14 @@ func populate_diagnostics_dashboard() -> void:
 			tab_instance.initialize_faction_card_rows(overall_list, attacker_list, defender_list, card_matchup_row_list)
 
 
-func _process_and_render_group(stage_data: Dictionary, overall_box: VBoxContainer, atk_box: VBoxContainer, def_box: VBoxContainer, raw_factions: Dictionary) -> void:
+func _process_and_render_group(stage_data: Dictionary, overall_box: VBoxContainer, atk_box: VBoxContainer, def_box: VBoxContainer) -> void:
 	var overall_list: Array[Dictionary] = []
 	var attack_list: Array[Dictionary] = []
 	var defense_list: Array[Dictionary] = []
 	
 	for f_id in stage_data:
 		var stats: Dictionary = stage_data[f_id]
-		var faction_profile = raw_factions.get(f_id)
-		var name_string: String = faction_profile.get("name", FactionRegistry.FactionID.keys()[f_id])
+		var name_string: String = FactionRegistry.get_faction_name(f_id)
 		
 		var total_wins: int = stats["atk_wins"] + stats["def_wins"]
 		var total_games: int = stats["atk_games"] + stats["def_games"]
@@ -373,12 +369,11 @@ func _spawn_leaderboard_bars(sorted_data: Array[Dictionary], target_container: V
 
 # ─── MODULAR MATCHUP MATRIX GENERATION SUB-ENGINE ───
 
-func _render_matchup_stage_group(stage_matrix_slice: Dictionary, target_container: VBoxContainer, rate_key: String, wins_key: String, raw_factions: Dictionary, active_factions: Array[int]) -> void:
+func _render_matchup_stage_group(stage_matrix_slice: Dictionary, target_container: VBoxContainer, rate_key: String, wins_key: String, active_factions: Array[int]) -> void:
 	if target_container == null: return
 	
 	for focus_id in active_factions:
-		var focus_profile = raw_factions.get(focus_id)
-		var focus_name: String = focus_profile.get("name", FactionRegistry.FactionID.keys()[focus_id])
+		var focus_name: String = FactionRegistry.get_faction_name(focus_id)
 		
 		var compiled_matchups_list: Array[Dictionary] = []
 		var focus_slice: Dictionary = stage_matrix_slice.get(focus_id, {})
@@ -387,8 +382,7 @@ func _render_matchup_stage_group(stage_matrix_slice: Dictionary, target_containe
 			if focus_id == enemy_id:
 				continue
 				
-			var enemy_profile = raw_factions.get(enemy_id)
-			var enemy_name: String = enemy_profile.get("name", FactionRegistry.FactionID.keys()[enemy_id])
+			var enemy_name: String = FactionRegistry.get_faction_name(enemy_id)
 			
 			var stats: Dictionary = focus_slice.get(enemy_id, {"atk_wins": 0, "atk_games": 0, "def_wins": 0, "def_games": 0})
 			
