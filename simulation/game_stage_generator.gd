@@ -89,9 +89,9 @@ static func build_generation_cache(factions_db: Dictionary, card_db: Dictionary)
 	for faction_id in factions_db:
 		var faction_raw: Dictionary = factions_db[faction_id]
 		var ground_units_by_tier: Dictionary = {}
-		var ground_max_counts := PackedInt32Array([99, 99, 99, 99])
+		var ground_max_counts := PackedInt32Array([0, 0, 0, 0])
 		var void_units_by_tier: Dictionary = {}
-		var void_max_counts := PackedInt32Array([99, 99, 99, 99])
+		var void_max_counts := PackedInt32Array([0, 0, 0, 0])
 
 		var tier_offset: int = faction_raw.get("tier_offset", 0)
 		for unit_data in faction_raw.get("units", []):
@@ -214,7 +214,7 @@ static func generate_faction_blueprint(faction_id: int, stage: Stage, unit_count
 		if faction_raw.has("max_deployment_units"):
 			unit_count = min(faction_raw["max_deployment_units"], unit_count)
 
-		max_counts = PackedInt32Array([99, 99, 99, 99])
+		max_counts = PackedInt32Array([0, 0, 0, 0])
 		registry_units_by_tier = {}
 		var tier_offset: int = faction_raw.get("tier_offset", 0)
 		for unit_data in faction_raw["units"]:

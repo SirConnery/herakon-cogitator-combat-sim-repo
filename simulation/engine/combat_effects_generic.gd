@@ -16,10 +16,38 @@ const IconSlot = CombatSchema.IconSlot
 # SHARED DICE & ROUT POOL PIPELINES (Also used by CombatEffectsFaction)
 # ==============================================================================
 
+static func get_spendable_dice_count(target_side: Array) -> int:
+	if target_side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+		return target_side[S.OFFENCE] + target_side[S.DEFENCE]
+	return target_side[S.OFFENCE] + target_side[S.DEFENCE] + target_side[S.MORALE]
+
+
+static func spend_any_dice(target_side: Array, target_side_id: int, amount: int, card_id: int, original_side: Array, on_event: Callable, prefer_morale: bool = true) -> void:
+	var rng: RandomNumberGenerator = CombatSchema.get_rng(original_side)
+	var morale_blocked: bool = target_side[S.CANNOT_GAIN_OR_SPEND_MORALE]
+	for _i in range(amount):
+		if prefer_morale and not morale_blocked and target_side[S.MORALE] > 0:
+			remove_dice_from_pool(target_side, target_side_id, 1, CardData.DicePoolType.MORALE, card_id, original_side, on_event)
+		elif morale_blocked:
+			var o: int = target_side[S.OFFENCE]
+			var d: int = target_side[S.DEFENCE]
+			if o + d <= 0:
+				break
+			var pick_pool: int = CardData.DicePoolType.OFFENSE if CombatSchema.rand_index(o + d, rng) < o else CardData.DicePoolType.DEFENSE
+			remove_dice_from_pool(target_side, target_side_id, 1, pick_pool, card_id, original_side, on_event)
+		else:
+			remove_dice_from_pool(target_side, target_side_id, 1, CardData.DicePoolType.RANDOM, card_id, original_side, on_event)
+
+
 static func add_dice_to_pool(target_side: Array, target_side_id: int, requested_val: int, pool_type: int, card_id: int, original_side: Array, on_event: Callable) -> void:
+	var has_log: bool = on_event.is_valid()
+	if pool_type == CardData.DicePoolType.MORALE and target_side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+		if has_log:
+			on_event.call("ability_triggered", [card_id, " Morale gain blocked: %s cannot gain Morale dice during this combat!" % CombatSchema.ROLE_NAMES[target_side_id], "x_icon"])
+		return
+
 	var dice_cap: int = target_side[S.MAX_DICE_CAP]
 	var allowed_val: int = min(requested_val, CombatUnitOps.get_dice_headroom(target_side))
-	var has_log: bool = on_event.is_valid()
 
 	if allowed_val <= 0:
 		if has_log:
@@ -308,7 +336,8 @@ static func reroll_dice_in_pool(target_side: Array, target_side_id: int, val: in
 
 
 static func perform_rout_or_spend_tax(opp_side: Array, opp_id: int, target_stat: int, penalty_amount: int, card_id: int, state: Array, on_event: Callable) -> void:
-	if opp_side[target_stat] >= penalty_amount:
+	var can_pay: bool = opp_side[target_stat] >= penalty_amount and not (target_stat == Stat.MORALE and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE])
+	if can_pay:
 		opp_side[target_stat] -= penalty_amount
 
 		if on_event.is_valid():
@@ -349,7 +378,7 @@ static func check_spend_dice_to_destroy_routed(routed_side: Array, routed_side_i
 
 	var cost: int = int(trigger[0])
 	var stat_idx: int = int(trigger[1])
-	if stat_idx < 0 or killer_side[stat_idx] < cost:
+	if stat_idx < 0 or killer_side[stat_idx] < cost or (stat_idx == Stat.MORALE and killer_side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
 		return
 
 	killer_side[stat_idx] -= cost
@@ -366,7 +395,9 @@ static func check_spend_dice_to_destroy_routed(routed_side: Array, routed_side_i
 		CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
 
 
-static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_unit: Array, state: Array, on_event: Callable) -> void:
+static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_unit: Array, state: Array, on_event: Callable, is_damage_step: bool = false) -> void:
+	state[M.UNITS_DESTROYED_THIS_ROUND] += 1
+
 	# 1. Track Replace Casualties (spawns 1 CL0 unit at end of assess damage step if ANY unit died this round)
 	var replace_fx = destroyed_side[S.REPLACE_CASUALTIES_FX]
 	if replace_fx != null:
@@ -395,13 +426,11 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 	if spend_revive_fx != null and destroyed_unit[U.HP] <= 0:
 		var cost: int = int(spend_revive_fx[0])
 		var rem_revives: int = int(spend_revive_fx[1])
-		var total_dice: int = destroyed_side[S.OFFENCE] + destroyed_side[S.DEFENCE] + destroyed_side[S.MORALE]
-		if (rem_revives > 0 or rem_revives == -1) and total_dice >= cost:
+		var spendable_dice: int = get_spendable_dice_count(destroyed_side)
+		if (rem_revives > 0 or rem_revives == -1) and spendable_dice >= cost:
 			var destroyed_side_id: int = Side.ATTACKER if is_same(destroyed_side, state[M.ATTACKER]) else Side.DEFENDER
 			var sr_card_id: int = int(spend_revive_fx[2])
-			for _d in range(cost):
-				var spend_pool: int = CardData.DicePoolType.MORALE if destroyed_side[S.MORALE] > 0 else CardData.DicePoolType.RANDOM
-				remove_dice_from_pool(destroyed_side, destroyed_side_id, 1, spend_pool, sr_card_id, destroyed_side, on_event)
+			spend_any_dice(destroyed_side, destroyed_side_id, cost, sr_card_id, destroyed_side, on_event, true)
 			destroyed_unit[U.HP] = destroyed_unit[U.MAX_HP]
 			destroyed_unit[U.ROUTED] = true
 			if rem_revives > 0:
@@ -414,25 +443,23 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 				on_event.call("ability_triggered", [sr_card_id, " Return to Dust: Spent %d die to return %s to the battlefield routed!" % [cost, destroyed_unit[U.NAME]], "saved_from_destruction_icon"])
 				CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
 
-	# 4. Deadly Demise retaliation: when a matching friendly unit is destroyed, destroy 1 enemy unit
+	# 4. Deadly Demise / Driven Onwards retaliation: when a matching friendly unit is destroyed, destroy 1 enemy unit
 	var dd_fx = destroyed_side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX]
 	if dd_fx != null:
 		var dd_types: Array = dd_fx[0]
 		var dd_rem: int = int(dd_fx[1])
-		if (dd_rem > 0 or dd_rem == -1) and dd_types.has(destroyed_unit[U.TYPE]):
+		var dd_enemy_tier: int = int(dd_fx[3])
+		var dd_damage_only: bool = bool(dd_fx[4])
+		if (not dd_damage_only or is_damage_step) and (dd_rem > 0 or dd_rem == -1) and dd_types.has(destroyed_unit[U.TYPE]):
 			var dd_card_id: int = int(dd_fx[2])
-			if dd_rem > 0:
-				dd_rem -= 1
-				if dd_rem <= 0:
-					destroyed_side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = null
-				else:
-					dd_fx[1] = dd_rem
 			var opp_id: int = Side.DEFENDER if is_same(destroyed_side, state[M.ATTACKER]) else Side.ATTACKER
 			var opp_side: Array = state[opp_id]
 			var target_unit: Array = []
 			var best_tier: int = -1
 			for unit in opp_side[S.UNITS]:
 				if unit[U.HP] <= 0:
+					continue
+				if dd_enemy_tier != -1 and unit[U.TIER] != dd_enemy_tier:
 					continue
 				if CombatUnitOps.is_unit_ability_destroy_protected(opp_side, unit):
 					continue
@@ -442,19 +469,29 @@ static func check_on_unit_destroyed_triggers(destroyed_side: Array, destroyed_un
 					target_unit = unit
 				elif utier == best_tier and not unit[U.ROUTED] and target_unit[U.ROUTED]:
 					target_unit = unit
+			if dd_rem > 0:
+				dd_rem -= 1
+				if dd_rem <= 0:
+					destroyed_side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = null
+				else:
+					dd_fx[1] = dd_rem
 			if not target_unit.is_empty():
 				var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
 				CombatUnitOps.destroy_unit(target_unit, opp_role, on_event)
 				if on_event.is_valid():
-					on_event.call("ability_triggered", [dd_card_id, " Deadly Demise: %s destroyed! Retaliated by destroying enemy %s!" % [destroyed_unit[U.NAME], target_unit[U.NAME]], "boom_icon"])
+					on_event.call("ability_triggered", [dd_card_id, " Retaliation: %s destroyed! Destroyed enemy %s!" % [destroyed_unit[U.NAME], target_unit[U.NAME]], "boom_icon"])
 					CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
-				check_on_unit_destroyed_triggers(opp_side, target_unit, state, on_event)
+				check_on_unit_destroyed_triggers(opp_side, target_unit, state, on_event, is_damage_step)
 
 	# 5. Immediate per-destruction ground reinforcement (e.g. GSC The Purebrood)
 	var trigger = destroyed_side[S.REINFORCE_ON_GROUND_DESTROY_FX]
 	if trigger == null:
 		return
 	if destroyed_unit[U.IS_SHIP]:
+		return
+	if destroyed_side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [int(trigger[3]), " Reinforcement token blocked: Cannot place reinforcement tokens this round.", "x_icon"])
 		return
 
 	var min_destroyed_tier: int = int(trigger[0])
@@ -879,8 +916,16 @@ static func execute_spend_specific_dice_to_gain_tokens(fx: Array, token_pools: A
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Conversion blocked: Suppression Active!", "x_icon"])
 		return
+	if gain_token_type == 1 and side[S.CANNOT_GAIN_OFF_TOKENS]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Conversion blocked: Offense token suppression active!", "x_icon"])
+		return
 
 	var source_stat: int = Stat.DEFENCE if pool_type == CardData.DicePoolType.DEFENSE else (Stat.MORALE if pool_type == CardData.DicePoolType.MORALE else Stat.OFFENCE)
+	if source_stat == Stat.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Conversion blocked: Cannot spend Morale dice during this combat!", "x_icon"])
+		return
 	var spend_amount: int = side[source_stat]
 	if max_spend > 0:
 		spend_amount = min(spend_amount, max_spend)
@@ -907,6 +952,11 @@ static func execute_spend_token_to_gain_specific_dice(fx: Array, token_pools: Ar
 	var token_type: int = CombatUnitOps.validate_token_type(int(fx[Fx.POOL]))
 	var gain_dice_type: int = int(fx[Fx.GAIN_DICE_TYPE]) if fx.size() > Fx.GAIN_DICE_TYPE else 0
 
+	if gain_dice_type == CardData.DicePoolType.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Token conversion blocked: Cannot gain Morale dice during this combat.", "x_icon"])
+		return
+
 	var token_idx: int = CombatUnitOps.get_token_index(side_id, token_type, false)
 	var available_tokens: int = token_pools[token_idx]
 	var dice_headroom: int = CombatUnitOps.get_dice_headroom(side)
@@ -932,7 +982,7 @@ static func execute_spend_token_to_gain_specific_dice(fx: Array, token_pools: Ar
 static func execute_gain_token_per_unrouted_unit(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var multiplier: int = int(fx[Fx.VALUE])
 	var token_type: int = int(fx[Fx.POOL])
-	var filter_mode: int = int(fx[Fx.ABILITY_BLOCK])
+	var filter_mode: int = int(fx[Fx.MAX_SPEND])
 	var allowed_unit_types: Array = fx[Fx.REQ_UNIT_TYPES] if fx.size() > Fx.REQ_UNIT_TYPES and fx[Fx.REQ_UNIT_TYPES] is Array else []
 	var max_cap: int = int(fx[Fx.MAX_VALUE]) if fx.size() > Fx.MAX_VALUE else -1
 
@@ -1283,6 +1333,11 @@ static func execute_activate_maximized_casualties_targeting(fx: Array, _token_po
 static func execute_rally(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	if fx[Fx.VALUE] is Array: return
 
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rally blocked: Cannot rally units this round.", "x_icon"])
+		return
+
 	if not CombatUnitOps.has_any_routed_units(side):
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Rally skipped: All units already standing.", "skip_icon"])
@@ -1299,6 +1354,11 @@ static func execute_rally(fx: Array, _token_pools: Array, side: Array, side_id: 
 
 static func execute_rally_specific_unit_type(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	if fx[Fx.VALUE] is Array: return
+
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rally blocked: Cannot rally units this round.", "x_icon"])
+		return
 
 	var val: int = int(fx[Fx.VALUE])
 	var allowed_unit_types: Array = fx[Fx.GAIN_PER_UNIT_TYPE] if fx.size() > Fx.GAIN_PER_UNIT_TYPE and fx[Fx.GAIN_PER_UNIT_TYPE] is Array else []
@@ -1323,6 +1383,11 @@ static func execute_rally_specific_unit_type(fx: Array, _token_pools: Array, sid
 
 
 static func execute_rally_all_friendly_units(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rally blocked: Cannot rally units this round.", "x_icon"])
+		return
+
 	if not CombatUnitOps.has_any_routed_units(side):
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Rally skipped: All units are already steady.", "skip_icon"])
@@ -1404,15 +1469,17 @@ static func execute_rout_lowest_tier_or_spend_dice_unconditional(fx: Array, _tok
 	var penalty_amount: int = int(fx[Fx.VALUE])
 	var pool_type: int = int(fx[Fx.POOL])
 
-	if not CombatUnitOps.has_any_dice(opp_side, pool_type, penalty_amount):
-		if pool_type == 0:
+	if pool_type == 0:
+		var eligible_pools: Array[int] = []
+		for p in [1, 2, 3]:
+			if p == 3 and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+				continue
+			if opp_side[CombatSchema.STAT_BY_POOL[p]] >= penalty_amount:
+				eligible_pools.append(p)
+		if eligible_pools.is_empty():
 			pool_type = 1
-	else:
-		if pool_type == 0:
-			for p in [1, 2, 3]:
-				if opp_side[CombatSchema.STAT_BY_POOL[p]] >= penalty_amount:
-					pool_type = p
-					break
+		else:
+			pool_type = eligible_pools[CombatSchema.rand_index(eligible_pools.size(), state[M.RNG])]
 
 	var target_stat: int = CombatSchema.STAT_BY_POOL.get(pool_type, -1)
 	if target_stat == -1:
@@ -1425,6 +1492,11 @@ static func execute_rout_lowest_tier_or_spend_dice_unconditional(fx: Array, _tok
 static func execute_rout_unit_to_rally_higher_tier(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
 	var state = side[S.PARENT_STATE]
 	if state == null: return
+
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rout-to-rally blocked: Cannot rally units this round.", "x_icon"])
+		return
 
 	var opp_side: Array = state[1 - side_id]
 	if CombatUnitOps.is_rout_destruction_active(opp_side):
@@ -1674,6 +1746,8 @@ static func execute_discard_opponent_top_deck_card_and_gain_icon_as_dice(_fx: Ar
 		return
 
 	var discarded_id: int = opp_deck.pop_front()
+	CombatUnitOps.add_specific_card_to_combat_deck(opp_side, discarded_id, state[M.RNG])
+
 	var card_db: Dictionary = state[M.CARD_DB]
 	if not card_db.has(discarded_id):
 		return
@@ -2051,6 +2125,11 @@ static func execute_spawn_reinforcement_token(fx: Array, _token_pools: Array, si
 	var state = side[S.PARENT_STATE]
 	if state == null: return
 
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Reinforcement token blocked: Cannot place reinforcement tokens this round.", "x_icon"])
+		return
+
 	var is_ground: bool = state[M.IS_GROUND]
 	var faction: int = side[S.FACTION_ID]
 	var spawn_count: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
@@ -2217,7 +2296,7 @@ static func execute_spend_dice_to_rout_enemy_max_tier(fx: Array, _token_pools: A
 	var pool_type: int = int(fx[Fx.POOL])
 	var stat_idx: int = CombatSchema.STAT_BY_POOL.get(pool_type, -1)
 	var max_tier: int = int(fx[Fx.SPECIFIC_UNIT_TIER]) if fx.size() > Fx.SPECIFIC_UNIT_TIER else 0
-	if stat_idx == -1 or side[stat_idx] < cost:
+	if stat_idx == -1 or side[stat_idx] < cost or (stat_idx == Stat.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Rout skipped: Insufficient %s dice to spend." % CombatSchema.POOL_LABELS.get(pool_type, ""), "skip_icon"])
 		return
@@ -2264,7 +2343,7 @@ static func execute_spend_dice_to_retreat_enemy_specific_tier(fx: Array, _token_
 	var stat_idx: int = CombatSchema.STAT_BY_POOL.get(pool_type, -1)
 	var target_tier: int = int(fx[Fx.SPECIFIC_UNIT_TIER]) if fx.size() > Fx.SPECIFIC_UNIT_TIER else 0
 	var target_mode: int = int(fx[Fx.DESTRUCTION_MODE]) if fx.size() > Fx.DESTRUCTION_MODE else CardData.DestructionMode.ANY
-	if stat_idx == -1 or side[stat_idx] < cost:
+	if stat_idx == -1 or side[stat_idx] < cost or (stat_idx == Stat.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Retreat skipped: Insufficient %s dice to spend." % CombatSchema.POOL_LABELS.get(pool_type, ""), "skip_icon"])
 		return
@@ -2315,14 +2394,14 @@ static func execute_spend_any_dice_to_remove_opponent_dice(fx: Array, _token_poo
 
 	var opp_id: int = 1 - side_id
 	var opp_side: Array = state[opp_id]
-	var my_avail: int = side[spend_stat]
+	var my_avail: int = 0 if (spend_stat == Stat.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]) else side[spend_stat]
 	var opp_avail: int = opp_side[opp_stat]
 	if my_avail <= 0 or opp_avail <= 0:
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Dice trade skipped: No matching dice to trade.", "skip_icon"])
 		return
 
-	var needed_to_strip_all: int = (opp_avail + ratio - 1) / ratio
+	var needed_to_strip_all: int = ceili(float(opp_avail) / float(ratio))
 	var spend_count: int = mini(my_avail, needed_to_strip_all)
 	var remove_count: int = mini(opp_avail, spend_count * ratio)
 
@@ -2450,7 +2529,9 @@ static func execute_prime_destroy_enemy_on_unit_type_destroyed(fx: Array, _token
 	if allowed_types.is_empty():
 		return
 	var max_triggers: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) != 0 else 1
-	side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = [allowed_types, max_triggers, card_id]
+	var enemy_tier_filter: int = int(fx[Fx.SPECIFIC_UNIT_TIER]) if fx.size() > Fx.SPECIFIC_UNIT_TIER else -1
+	var damage_step_only: bool = (int(fx[Fx.POOL]) != 0)
+	side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = [allowed_types, max_triggers, card_id, enemy_tier_filter, damage_step_only]
 	if on_event.is_valid():
 		on_event.call("ability_triggered", [card_id, " Armed: If a matching friendly unit is destroyed this round, destroy 1 enemy unit!", "boom_icon"])
 
@@ -2491,3 +2572,551 @@ static func execute_reroll_all_dice_and_gain_matching_tokens(_fx: Array, token_p
 		on_event.call("dice_updated", [self_role, new_o, new_d, new_m])
 		on_event.call("tokens_updated", [self_role, token_pools[base_idx], token_pools[base_idx + 1]])
 		CombatTelemetry.log_current_dice_pools(on_event, state[M.ATTACKER], state[M.DEFENDER], "Reroll")
+
+
+static func execute_replace_unit_type_with_unit_type(fx: Array, _token_pools: Array, side: Array, _side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var source_types: Array = fx[Fx.GAIN_PER_UNIT_TYPE] if fx.size() > Fx.GAIN_PER_UNIT_TYPE and fx[Fx.GAIN_PER_UNIT_TYPE] is Array else []
+	var replacement_type: int = int(fx[Fx.POOL])
+	var replace_count: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	if source_types.is_empty():
+		return
+
+	var blueprint: Dictionary = FactionRegistry.get_unit_blueprint(side[S.FACTION_ID], replacement_type)
+	if blueprint.is_empty():
+		return
+
+	var units: Array = side[S.UNITS]
+	var replaced_count: int = 0
+
+	for _c in range(replace_count):
+		var chosen_idx: int = -1
+		# Prioritize replacing a routed matching unit first, otherwise an unrouted matching unit
+		for i in range(units.size()):
+			var u: Array = units[i]
+			if u[U.HP] > 0 and source_types.has(u[U.TYPE]):
+				if u[U.ROUTED]:
+					chosen_idx = i
+					break
+				if chosen_idx == -1:
+					chosen_idx = i
+
+		if chosen_idx == -1:
+			break
+
+		units[chosen_idx] = CombatSchema.create_unit(blueprint)
+		replaced_count += 1
+
+	if replaced_count > 0 and on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Replaced %d unit(s) with unrouted %s!" % [replaced_count, blueprint.get("unit_name", "")], "guard_icon"])
+		CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
+	elif replaced_count == 0 and on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Replace skipped: No matching living unit found.", "skip_icon"])
+
+
+static func execute_prevent_opponent_rally_and_reinforcements_this_round(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	opp_side[S.CANNOT_RALLY_OR_REINFORCE] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " %s cannot rally units or place reinforcement tokens during this execution round!" % CombatSchema.ROLE_NAMES[1 - side_id], "x_icon"])
+
+
+static func execute_prime_martyrdom_excess_damage_stop(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var dice_gain: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var pool_type: int = int(fx[Fx.POOL]) if int(fx[Fx.POOL]) > 0 else CardData.DicePoolType.DEFENSE
+	side[S.MARTYRDOM_FX] = [dice_gain, pool_type, card_id]
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Martyrdom primed: First %s unit destroyed during Assess Damage grants +%d Defense die and discards all excess damage!" % [CombatSchema.ROLE_NAMES[side_id], dice_gain], "shield_icon"])
+
+
+static func execute_force_opponent_assign_damage_one_at_a_time(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	opp_side[S.ASSIGN_DAMAGE_ONE_AT_A_TIME] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Angelic Descent: %s must assign damage 1 at a time with no damage accumulation!" % CombatSchema.ROLE_NAMES[1 - side_id], "zap_icon"])
+
+
+static func execute_gain_token_per_living_unit(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var count_opp: bool = (int(fx[Fx.TARGET]) == CardData.TargetType.OPPONENT)
+	var multiplier: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var token_type: int = int(fx[Fx.POOL])
+	var max_cap: int = int(fx[Fx.MAX_VALUE]) if fx.size() > Fx.MAX_VALUE else -1
+
+	var count_side: Array = CombatSchema.get_opponent_side(side, side_id) if count_opp else side
+	if count_side.is_empty(): return
+
+	var living_count: int = CombatUnitOps.count_living_units(count_side)
+	if living_count <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Scaling failed: Zero living units found.", "x_icon"])
+		return
+
+	var tokens_to_gain: int = living_count * multiplier
+	if max_cap > 0 and tokens_to_gain > max_cap:
+		tokens_to_gain = max_cap
+
+	CombatUnitOps.gain_or_lose_tokens(token_pools, side_id, token_type, tokens_to_gain, false, side[S.PARENT_STATE])
+
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		var base_idx: int = side_id * 2
+		var label: String = "Offence" if CombatUnitOps.validate_token_type(token_type) == CardData.CombatTokenType.OFFENSE else "Defence"
+		var side_desc: String = "enemy" if count_opp else "friendly"
+		on_event.call("ability_triggered", [card_id, " Scaling: Found %d living %s unit(s). %s gained +%d %s token(s)!" % [living_count, side_desc, self_role, tokens_to_gain, label], "token_icon"])
+		on_event.call("tokens_updated", [self_role, token_pools[base_idx], token_pools[base_idx + 1]])
+
+
+static func execute_spend_def_or_morale_to_remove_opp_offence(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var opp_off: int = opp_side[S.OFFENCE]
+	if opp_off <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Divine Blessing skipped: Opponent has 0 Offense dice.", "skip_icon"])
+		return
+
+	# Spend Morale dice first (unless blocked), then Defense dice, up to opponent's Offense dice count
+	var spend_m: int = 0 if side[S.CANNOT_GAIN_OR_SPEND_MORALE] else mini(opp_off, side[S.MORALE])
+	var spend_d: int = mini(opp_off - spend_m, side[S.DEFENCE])
+	var total_spent: int = spend_m + spend_d
+	if total_spent <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Divine Blessing skipped: No Morale or Defense dice to spend.", "skip_icon"])
+		return
+
+	side[S.MORALE] -= spend_m
+	side[S.DEFENCE] -= spend_d
+	opp_side[S.OFFENCE] -= total_spent
+
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
+		on_event.call("ability_triggered", [card_id, " Divine Blessing: %s spent %d Morale + %d Defense dice -> %s lost %d Offense dice!" % [self_role, spend_m, spend_d, opp_role, total_spent], "dice_icon"])
+		on_event.call("dice_updated", [self_role, side[S.OFFENCE], side[S.DEFENCE], side[S.MORALE]])
+		on_event.call("dice_updated", [opp_role, opp_side[S.OFFENCE], opp_side[S.DEFENCE], opp_side[S.MORALE]])
+		CombatTelemetry.log_current_dice_pools(on_event, state[M.ATTACKER], state[M.DEFENDER], "Divine Blessing")
+
+
+static func execute_ignore_all_offence_dice_this_round(_fx: Array, _token_pools: Array, side: Array, _side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	state[M.IGNORE_OFFENCE_DICE] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Divine Smiting: Offense dice will not be added to either player's offence value this round!", "shield_icon"])
+
+
+static func execute_allow_assign_damage_to_routed_this_round(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side[S.CAN_ASSIGN_DAMAGE_TO_ROUTED] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " %s may assign damage to routed units during this round's Assess Damage Step!" % CombatSchema.ROLE_NAMES[side_id], "shield_icon"])
+
+
+static func execute_steal_random_dice(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var steal_count: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var rng: RandomNumberGenerator = state[M.RNG]
+
+	for _i in range(steal_count):
+		var available_pools: Array[int] = []
+		if opp_side[S.OFFENCE] > 0:
+			available_pools.append(CardData.DicePoolType.OFFENSE)
+		if opp_side[S.DEFENCE] > 0:
+			available_pools.append(CardData.DicePoolType.DEFENSE)
+		if opp_side[S.MORALE] > 0:
+			available_pools.append(CardData.DicePoolType.MORALE)
+
+		if available_pools.is_empty():
+			if on_event.is_valid():
+				on_event.call("ability_triggered", [card_id, " Steal skipped: %s has no dice remaining." % CombatSchema.ROLE_NAMES[opp_id], "skip_icon"])
+			break
+
+		var chosen_pool: int = available_pools[CombatSchema.rand_index(available_pools.size(), rng)]
+		remove_dice_from_pool(opp_side, opp_id, 1, chosen_pool, card_id, side, on_event)
+		add_dice_to_pool(side, side_id, 1, chosen_pool, card_id, side, on_event)
+
+
+static func execute_gain_tokens_unless_opponent_spends_dice(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var token_amount: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var opp_spend_pool: int = int(fx[Fx.POOL])
+	var opp_spend_cost: int = int(fx[Fx.MAX_SPEND]) if fx.size() > Fx.MAX_SPEND and int(fx[Fx.MAX_SPEND]) > 0 else 1
+	var gain_token_type: int = int(fx[Fx.GAIN_TOKEN_TYPE]) if fx.size() > Fx.GAIN_TOKEN_TYPE else CardData.CombatTokenType.OFFENSE
+
+	var opp_stat: int = CombatSchema.STAT_BY_POOL.get(opp_spend_pool, -1)
+	if opp_stat != -1 and opp_side[opp_stat] >= opp_spend_cost and not (opp_stat == Stat.MORALE and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
+		remove_dice_from_pool(opp_side, opp_id, opp_spend_cost, opp_spend_pool, card_id, side, on_event)
+		if on_event.is_valid():
+			var tok_label: String = "Offense" if gain_token_type == CardData.CombatTokenType.OFFENSE else "Defense"
+			on_event.call("ability_triggered", [card_id, " %s spent %d %s die to deny %d %s tokens!" % [CombatSchema.ROLE_NAMES[opp_id], opp_spend_cost, CombatSchema.STAT_LABELS[opp_stat], token_amount, tok_label], "dice_icon"])
+		return
+
+	CombatUnitOps.gain_or_lose_tokens(token_pools, side_id, gain_token_type, token_amount, false, state)
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		var base_idx: int = side_id * 2
+		var tok_label: String = "Offense" if gain_token_type == CardData.CombatTokenType.OFFENSE else "Defense"
+		on_event.call("ability_triggered", [card_id, " %s could not spend die! %s gained +%d %s tokens." % [CombatSchema.ROLE_NAMES[opp_id], self_role, token_amount, tok_label], "token_icon"])
+		on_event.call("tokens_updated", [self_role, token_pools[base_idx], token_pools[base_idx + 1]])
+
+
+static func execute_convert_opponent_largest_combat_dice_to_morale(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var max_convert: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 2
+	var opp_o: int = opp_side[S.OFFENCE]
+	var opp_d: int = opp_side[S.DEFENCE]
+
+	if opp_o <= 0 and opp_d <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Conversion skipped: %s has no Offense or Defense dice." % CombatSchema.ROLE_NAMES[opp_id], "skip_icon"])
+		return
+
+	var src_pool: int
+	if opp_o > opp_d:
+		src_pool = CardData.DicePoolType.OFFENSE
+	elif opp_d > opp_o:
+		src_pool = CardData.DicePoolType.DEFENSE
+	else:
+		src_pool = CardData.DicePoolType.OFFENSE if CombatSchema.rand_index(2, state[M.RNG]) == 0 else CardData.DicePoolType.DEFENSE
+
+	convert_dice_in_pool(opp_side, opp_id, max_convert, CardData.DicePoolType.MORALE, card_id, side, on_event, src_pool)
+
+
+static func execute_retain_tokens_at_end_of_round(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var token_type: int = int(fx[Fx.POOL])
+	if token_type == CardData.CombatTokenType.DEFENSE:
+		side[S.RETAIN_DEF_TOKENS_CARD] = card_id
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " %s will retain all Defense tokens at the end of this execution round!" % CombatSchema.ROLE_NAMES[side_id], "shield_icon"])
+	else:
+		side[S.RETAIN_OFF_TOKENS_CARD] = card_id
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " %s will retain all Offense tokens at the end of this execution round!" % CombatSchema.ROLE_NAMES[side_id], "sword_icon"])
+
+
+static func execute_rout_highest_tier_up_to_own_max_unrouted_tier(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var max_friendly_tier: int = -1
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and not unit[U.ROUTED] and unit[U.TIER] > max_friendly_tier:
+			max_friendly_tier = unit[U.TIER]
+
+	if max_friendly_tier < 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rout skipped: No unrouted friendly units on the battlefield.", "skip_icon"])
+		return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var target_unit: Array = []
+	var best_tier: int = -1
+
+	for unit in opp_side[S.UNITS]:
+		if unit[U.HP] > 0 and not unit[U.ROUTED] and unit[U.TIER] <= max_friendly_tier:
+			if CombatUnitOps.is_unit_rout_protected(opp_side, unit):
+				continue
+			if unit[U.TIER] > best_tier:
+				best_tier = unit[U.TIER]
+				target_unit = unit
+
+	if target_unit.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Rout skipped: No routable enemy units of CL <= %d." % max_friendly_tier, "skip_icon"])
+		return
+
+	target_unit[U.ROUTED] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Elimination Volley (max CL %d): Routed enemy %s (CL %d)!" % [max_friendly_tier, target_unit[U.NAME], target_unit[U.TIER]], "routed_icon"])
+		on_event.call("unit_routed", [CombatSchema.ROLE_NAMES[opp_id], target_unit[U.NAME], 0])
+		CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
+	check_spend_dice_to_destroy_routed(opp_side, opp_id, target_unit, state, on_event)
+
+
+static func execute_prime_no_damage_taken_rout_opponent(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	side[S.NO_DMG_ROUT_CARD] = card_id
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Primed: If %s suffers 0 damage this round, opponent's highest-tier unit will be routed!" % CombatSchema.ROLE_NAMES[side_id], "zap_icon"])
+
+
+static func execute_spend_any_dice_to_destroy_specific_tier(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var dice_cost: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 2
+	var target_tier: int = int(fx[Fx.SPECIFIC_UNIT_TIER]) if fx.size() > Fx.SPECIFIC_UNIT_TIER else 0
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+
+	var spendable_dice: int = get_spendable_dice_count(side)
+	if spendable_dice < dice_cost:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Destroy skipped: Need %d spendable dice (have %d)." % [dice_cost, spendable_dice], "skip_icon"])
+		return
+
+	# Pick a destroyable enemy unit of target_tier (prioritizing unrouted first)
+	var target_unit: Array = []
+	for unit in opp_side[S.UNITS]:
+		if unit[U.HP] <= 0 or unit[U.TIER] != target_tier:
+			continue
+		if CombatUnitOps.is_unit_ability_destroy_protected(opp_side, unit):
+			continue
+		if not unit[U.ROUTED]:
+			target_unit = unit
+			break
+		if target_unit.is_empty():
+			target_unit = unit
+
+	if target_unit.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Destroy skipped: Opponent has no destroyable CL %d units." % target_tier, "skip_icon"])
+		return
+
+	# Spend Morale dice first (if allowed), then random among remaining spendable dice
+	spend_any_dice(side, side_id, dice_cost, card_id, side, on_event, true)
+
+	var opp_role: String = CombatSchema.ROLE_NAMES[opp_id]
+	CombatUnitOps.destroy_unit(target_unit, opp_role, on_event)
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Spent %d dice to destroy enemy CL %d unit: %s!" % [dice_cost, target_tier, target_unit[U.NAME]], "skull_icon"])
+		CombatTelemetry.log_current_army_statuses(state, on_event, "damage_step")
+	check_on_unit_destroyed_triggers(opp_side, target_unit, state, on_event)
+
+
+static func execute_prevent_opponent_gaining_offense_tokens_this_round(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	opp_side[S.CANNOT_GAIN_OFF_TOKENS] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Suppression active: %s cannot gain Offence tokens this round." % CombatSchema.ROLE_NAMES[1 - side_id], "x_icon"])
+
+
+static func execute_spend_specific_dice_to_spawn_reinforcement(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, units_valid: bool, on_event: Callable) -> void:
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Reinforcement token blocked: Cannot place reinforcement tokens this round.", "x_icon"])
+		return
+
+	var dice_cost: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var pool_type: int = int(fx[Fx.POOL])
+	var stat_idx: int = CombatSchema.STAT_BY_POOL.get(pool_type, -1)
+	if stat_idx == -1 or side[stat_idx] < dice_cost or (stat_idx == Stat.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Spend-to-reinforce skipped: Insufficient required dice.", "skip_icon"])
+		return
+
+	remove_dice_from_pool(side, side_id, dice_cost, pool_type, card_id, side, on_event)
+	execute_spawn_reinforcement_token([CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN, 0, 1], token_pools, side, side_id, card_id, units_valid, on_event)
+
+
+static func execute_prevent_opponent_gain_or_spend_morale_for_combat(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Crucible of Malediction: %s cannot gain or spend Morale dice for the rest of this combat!" % CombatSchema.ROLE_NAMES[1 - side_id], "crystal_ball_icon"])
+
+
+static func execute_block_opponent_next_card_ability_block(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	var block_unit_block: bool = (int(fx[Fx.VALUE]) == 1)
+	if block_unit_block:
+		opp_side[S.BLOCK_NEXT_CARD_UNIT] = true
+	else:
+		opp_side[S.BLOCK_NEXT_CARD_GENERAL] = true
+
+	if on_event.is_valid():
+		var block_label: String = "Unit" if block_unit_block else "General"
+		on_event.call("ability_triggered", [card_id, " Suppression primed: %s cannot resolve %s abilities on their next revealed combat card!" % [CombatSchema.ROLE_NAMES[1 - side_id], block_label], "x_icon"])
+
+
+static func execute_spend_tokens_to_spawn_reinforcement(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, units_valid: bool, on_event: Callable) -> void:
+	if side[S.CANNOT_RALLY_OR_REINFORCE]:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Reinforcement token blocked: Cannot place reinforcement tokens this round.", "x_icon"])
+		return
+
+	var token_cost: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 2
+	var token_type: int = CombatUnitOps.validate_token_type(int(fx[Fx.POOL]))
+	var token_idx: int = CombatUnitOps.get_token_index(side_id, token_type, false)
+	if token_pools[token_idx] < token_cost:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Spend-to-reinforce skipped: Insufficient combat tokens.", "skip_icon"])
+		return
+
+	token_pools[token_idx] -= token_cost
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		var base_idx: int = side_id * 2
+		on_event.call("tokens_updated", [self_role, token_pools[base_idx], token_pools[base_idx + 1]])
+
+	execute_spawn_reinforcement_token([CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN, 0, 1], token_pools, side, side_id, card_id, units_valid, on_event)
+
+
+static func execute_discard_hand_card_gain_icons_this_round(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var hand: Array = side[S.HAND]
+	if hand.is_empty():
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Discard skipped: No cards remaining in hand.", "skip_icon"])
+		return
+
+	var card_db: Dictionary = state[M.CARD_DB]
+	var rng: RandomNumberGenerator = state[M.RNG]
+	var round_index: int = state[M.ROUND_INDEX]
+	var pick_idx: int = 0
+
+	if round_index == 2:
+		# Round 3: pick the card in hand with the highest total combat icons (random tiebreak)
+		var max_icons: int = -1
+		var best_indices: Array[int] = []
+		for i in range(hand.size()):
+			var cid: int = int(hand[i])
+			var c_data = card_db.get(cid)
+			var total_icons: int = (c_data[CardField.OFFENCE] + c_data[CardField.DEFENCE] + c_data[CardField.MORALE]) if c_data != null else 0
+			if total_icons > max_icons:
+				max_icons = total_icons
+				best_indices = [i]
+			elif total_icons == max_icons:
+				best_indices.append(i)
+		pick_idx = best_indices[0] if best_indices.size() == 1 else best_indices[CombatSchema.rand_index(best_indices.size(), rng)]
+	else:
+		# Round 1 & 2: pick a random card from hand
+		pick_idx = CombatSchema.rand_index(hand.size(), rng)
+
+	var discarded_id: int = int(hand.pop_at(pick_idx))
+	CombatUnitOps.add_specific_card_to_combat_deck(side, discarded_id, rng)
+
+	var flat_card = card_db.get(discarded_id)
+	if flat_card == null:
+		return
+
+	var c_off: int = int(flat_card[CardField.OFFENCE])
+	var c_def: int = int(flat_card[CardField.DEFENCE])
+	var c_mor: int = int(flat_card[CardField.MORALE])
+	CombatUnitOps.add_extra_icons(side, c_off, c_def, c_mor)
+
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Unquestionable Wisdom: %s discarded card #%d -> gained +%d⚔️/+%d🛡️/+%d🎖️ icons this round!" % [CombatSchema.ROLE_NAMES[side_id], discarded_id, c_off, c_def, c_mor], "discard_harvest_icon"])
+		CombatTelemetry.log_current_extra_icons(on_event, state[M.ATTACKER][S.EXTRA_ICONS], state[M.DEFENDER][S.EXTRA_ICONS], "damage_step")
+
+
+static func execute_spend_tokens_to_convert_all_dice(fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var token_cost: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 2
+	var token_type: int = CombatUnitOps.validate_token_type(int(fx[Fx.POOL]))
+	var from_pool: int = int(fx[Fx.MAX_SPEND]) if fx.size() > Fx.MAX_SPEND else CardData.DicePoolType.MORALE
+	var to_pool: int = int(fx[Fx.GAIN_DICE_TYPE]) if fx.size() > Fx.GAIN_DICE_TYPE else CardData.DicePoolType.OFFENSE
+
+	var from_stat: int = CombatSchema.STAT_BY_POOL.get(from_pool, -1)
+	if from_stat == -1 or side[from_stat] <= 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Token-to-convert skipped: No source dice to convert.", "skip_icon"])
+		return
+
+	var token_idx: int = CombatUnitOps.get_token_index(side_id, token_type, false)
+	if token_pools[token_idx] < token_cost:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Token-to-convert skipped: Insufficient combat tokens.", "skip_icon"])
+		return
+
+	token_pools[token_idx] -= token_cost
+	if on_event.is_valid():
+		var self_role: String = CombatSchema.ROLE_NAMES[side_id]
+		var base_idx: int = side_id * 2
+		on_event.call("tokens_updated", [self_role, token_pools[base_idx], token_pools[base_idx + 1]])
+
+	convert_dice_in_pool(side, side_id, 99, to_pool, card_id, side, on_event, from_pool)
+
+
+static func execute_lose_dice_morale_first(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var is_opp: bool = (int(fx[Fx.TARGET]) == CardData.TargetType.OPPONENT)
+	var target_side: Array = CombatSchema.get_opponent_side(side, side_id) if is_opp else side
+	if target_side.is_empty(): return
+	var target_id: int = (1 - side_id) if is_opp else side_id
+	var loss_count: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+
+	var morale_loss: int = mini(loss_count, target_side[S.MORALE])
+	if morale_loss > 0:
+		remove_dice_from_pool(target_side, target_id, morale_loss, CardData.DicePoolType.MORALE, card_id, side, on_event)
+
+	var rem_loss: int = loss_count - morale_loss
+	if rem_loss > 0:
+		remove_dice_from_pool(target_side, target_id, rem_loss, CardData.DicePoolType.RANDOM, card_id, side, on_event)
+
+
+static func execute_reroll_preferred_pool_to_remove_opp_die(fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var state = side[S.PARENT_STATE]
+	if state == null: return
+
+	var opp_id: int = 1 - side_id
+	var opp_side: Array = state[opp_id]
+	var opp_loss_count: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	var fallback_and_opp_pool: int = int(fx[Fx.POOL])
+	var preferred_pool: int = int(fx[Fx.MAX_SPEND]) if fx.size() > Fx.MAX_SPEND and int(fx[Fx.MAX_SPEND]) > 0 else CardData.DicePoolType.MORALE
+
+	var pref_stat: int = CombatSchema.STAT_BY_POOL.get(preferred_pool, -1)
+	var fall_stat: int = CombatSchema.STAT_BY_POOL.get(fallback_and_opp_pool, -1)
+
+	var chosen_reroll_pool: int = 0
+	if pref_stat != -1 and side[pref_stat] > 0:
+		chosen_reroll_pool = preferred_pool
+	elif fall_stat != -1 and side[fall_stat] > 0:
+		chosen_reroll_pool = fallback_and_opp_pool
+
+	if chosen_reroll_pool == 0:
+		if on_event.is_valid():
+			on_event.call("ability_triggered", [card_id, " Reroll-to-strip skipped: No eligible dice to reroll.", "skip_icon"])
+		return
+
+	reroll_dice_in_pool(side, side_id, 1, chosen_reroll_pool, card_id, on_event)
+	remove_dice_from_pool(opp_side, opp_id, opp_loss_count, fallback_and_opp_pool, card_id, side, on_event)
+
+
+static func execute_increase_units_health_for_combat(fx: Array, _token_pools: Array, side: Array, _side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var delta: int = int(fx[Fx.VALUE]) if int(fx[Fx.VALUE]) > 0 else 1
+	side[S.COMBAT_BONUS_HP] += delta
+
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0:
+			unit[U.MAX_HP] += delta
+			unit[U.HP] += delta
+
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Truesilver Armour: %s units' health value increased by +%d for the rest of this combat!" % [side[S.NAME], delta], "shield_icon"])
+
+
+static func execute_prime_any_damage_destroys_opponent_units(_fx: Array, _token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var opp_side: Array = CombatSchema.get_opponent_side(side, side_id)
+	if opp_side.is_empty(): return
+
+	opp_side[S.ANY_DAMAGE_DESTROYS] = true
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [card_id, " Deep Strike: Any damage suffered by %s's units this round is immediately lethal!" % CombatSchema.ROLE_NAMES[1 - side_id], "skull_icon"])

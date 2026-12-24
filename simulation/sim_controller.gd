@@ -450,7 +450,8 @@ func _flatten_card_database(raw_db: Dictionary) -> Dictionary:
 			card.offence_icons,  # CombatSchema.CardField.OFFENCE
 			card.defence_icons,  # CombatSchema.CardField.DEFENCE
 			card.morale_icons,   # CombatSchema.CardField.MORALE
-			effects_list         # CombatSchema.CardField.EFFECTS
+			effects_list,        # CombatSchema.CardField.EFFECTS
+			card.card_tier,      # CombatSchema.CardField.TIER
 		]
 	return flat_db
 

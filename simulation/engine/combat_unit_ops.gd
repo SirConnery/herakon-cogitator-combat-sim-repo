@@ -66,11 +66,17 @@ static func rout_unit(unit: Array, side_name: String, damage: int, newly_routed_
 
 
 static func spawn_unit(side: Array, unit_name: String, unit_type: int, tier: int, combat: int, health: int, morale: int, is_ship: bool) -> void:
-	side[S.UNITS].append(CombatSchema.create_unit_raw(unit_name, unit_type, tier, combat, health, morale, is_ship))
+	var bonus_hp: int = side[S.COMBAT_BONUS_HP]
+	side[S.UNITS].append(CombatSchema.create_unit_raw(unit_name, unit_type, tier, combat, health + bonus_hp, morale, is_ship))
 
 
 static func spawn_unit_from_blueprint(side: Array, blueprint: Dictionary) -> void:
-	side[S.UNITS].append(CombatSchema.create_unit(blueprint))
+	var new_unit: Array = CombatSchema.create_unit(blueprint)
+	var bonus_hp: int = side[S.COMBAT_BONUS_HP]
+	if bonus_hp > 0:
+		new_unit[U.MAX_HP] += bonus_hp
+		new_unit[U.HP] += bonus_hp
+	side[S.UNITS].append(new_unit)
 
 
 static func destroy_unit(unit: Array, role_or_name: String, on_event: Callable) -> void:
@@ -114,6 +120,21 @@ static func find_perfect_absorption_target(units: Array, total_damage: int, rest
 		if routing_is_lethal and not is_routed:
 			continue
 
+		if total_damage < hp_left and hp_left < smallest_surviving_hp:
+			smallest_surviving_hp = hp_left
+			perfect_target = unit
+
+	return perfect_target
+
+
+static func find_perfect_routed_absorption_target(units: Array, total_damage: int) -> Array:
+	var perfect_target: Array = []
+	var smallest_surviving_hp: int = 9999
+
+	for unit in units:
+		var hp_left: int = unit[U.HP]
+		if hp_left <= 0 or not unit[U.ROUTED]:
+			continue
 		if total_damage < hp_left and hp_left < smallest_surviving_hp:
 			smallest_surviving_hp = hp_left
 			perfect_target = unit
@@ -173,6 +194,8 @@ static func find_highest_health_living_unit(units: Array, restrict_to_unrouted: 
 			if current_hp > max_hp:
 				max_hp = current_hp
 				target = unit
+			elif current_hp == max_hp and not target.is_empty() and unit[U.ROUTED] and not target[U.ROUTED]:
+				target = unit
 	return target
 
 
@@ -182,11 +205,14 @@ static func find_lowest_tier_living_unit(units: Array, restrict_to_unrouted: boo
 
 	for unit in units:
 		var tier: int = unit[U.TIER]
-		if tier < lowest_tier and unit[U.HP] > 0:
+		if unit[U.HP] > 0:
 			if restrict_to_unrouted and unit[U.ROUTED]:
 				continue
-			lowest_tier = tier
-			target = unit
+			if tier < lowest_tier:
+				lowest_tier = tier
+				target = unit
+			elif tier == lowest_tier and not target.is_empty() and unit[U.ROUTED] and not target[U.ROUTED]:
+				target = unit
 	return target
 
 
@@ -621,9 +647,11 @@ static func gain_or_lose_tokens(token_pools: Array, side_id: int, token_type: in
 	var verified_type: int = validate_token_type(token_type)
 	var subject_id: int = (1 - side_id) if is_opponent else side_id
 
-	if amount > 0 and verified_type == CardData.CombatTokenType.DEFENSE and state != null:
+	if amount > 0 and state != null:
 		var target_side: Array = state[subject_id]
-		if target_side[S.CANNOT_GAIN_DEF_TOKENS]:
+		if verified_type == CardData.CombatTokenType.DEFENSE and target_side[S.CANNOT_GAIN_DEF_TOKENS]:
+			return
+		if verified_type == CardData.CombatTokenType.OFFENSE and target_side[S.CANNOT_GAIN_OFF_TOKENS]:
 			return
 
 	var offset: int = 0 if verified_type == CardData.CombatTokenType.OFFENSE else 1

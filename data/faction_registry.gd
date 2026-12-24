@@ -97,7 +97,11 @@ enum FactionID {
 	TYRANIDS = 5,
 	NECRONS = 6,
 	TAU_EMPIRE = 7,
-	# Reserved IDs 8-11 (CardIDs 9000-12000) for Pack 3
+	# Shadow of War (CardIDs 9000-12000)
+	SISTERS_OF_BATTLE = 8,
+	ADEPTUS_MECHANICUS = 9,
+	DARK_ELDAR = 10,
+	INQUISITION = 11,
 	# The Dying Light (CardIDs 13000-16000)
 	ADEPTUS_CUSTODES = 12,
 	GENESTEALER_CULTS = 13,
@@ -132,13 +136,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.SCOUTS, "unit_name": "Scouts", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 1, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.SPACE_MARINES, "unit_name": "Space Marines", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.LAND_RAIDERS, "unit_name": "Land Raiders", "tier": 2, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.WARLORD_TITANS, "unit_name": "Warlord Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 4},
+			{"unit_type": CardData.UnitType.SCOUTS, "unit_name": "Scouts", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 1, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.SPACE_MARINES, "unit_name": "Space Marines", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.LAND_RAIDERS, "unit_name": "Land Raiders", "tier": 2, "is_ship": false, "unit_count": 6, "materiel_cost": 4, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.WARLORD_TITANS, "unit_name": "Warlord Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 5, "morale_value": 4},
 			# Ships
-			{"unit_type": CardData.UnitType.STRIKE_CRUISERS, "unit_name": "Strike Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.BATTLE_BARGES, "unit_name": "Battle Barges", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4},
+			{"unit_type": CardData.UnitType.STRIKE_CRUISERS, "unit_name": "Strike Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.BATTLE_BARGES, "unit_name": "Battle Barges", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4},
 		]
 	}
 	
@@ -153,13 +157,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.CULTISTS, "unit_name": "Cultists", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CHAOS_SPACE_MARINES, "unit_name": "Chaos Marines", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 3, "morale_value": 2},
-			{"unit_type": CardData.UnitType.HELBRUTES, "unit_name": "Helbrutes", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.CHAOS_REAVER_TITANS, "unit_name": "Chaos Reaver Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CULTISTS, "unit_name": "Cultists", "tier": 0, "is_ship": false, "unit_count": 9, "materiel_cost": 2, "combat_value": 1, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CHAOS_SPACE_MARINES, "unit_name": "Chaos Marines", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 3, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.HELBRUTES, "unit_name": "Helbrutes", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CHAOS_REAVER_TITANS, "unit_name": "Chaos Reaver Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.ICONOCLAST_DESTROYERS, "unit_name": "Iconoclasts", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.REPULSIVE_GRAND_CRUISERS, "unit_name": "Grand Cruisers", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4}
+			{"unit_type": CardData.UnitType.ICONOCLAST_DESTROYERS, "unit_name": "Iconoclasts", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.REPULSIVE_GRAND_CRUISERS, "unit_name": "Grand Cruisers", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4}
 		]
 	}
 	
@@ -174,13 +178,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.ORK_BOYZ, "unit_name": "Ork Boyz", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 2, "health_value": 2, "morale_value": 1},
-			{"unit_type": CardData.UnitType.NOBZ, "unit_name": "Nobz", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.BATTLE_WAGONS, "unit_name": "Battle Wagons", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 2},
-			{"unit_type": CardData.UnitType.GARGANTS, "unit_name": "Gargants", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 6, "morale_value": 3},
+			{"unit_type": CardData.UnitType.ORK_BOYZ, "unit_name": "Ork Boyz", "tier": 0, "is_ship": false, "unit_count": 9, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.NOBZ, "unit_name": "Nobz", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.BATTLE_WAGONS, "unit_name": "Battle Wagons", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			{"unit_type": CardData.UnitType.GARGANTS, "unit_name": "Gargants", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.ONSLAUGHTS, "unit_name": "Onslaughts", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 1, "health_value": 3, "morale_value": 2},
-			{"unit_type": CardData.UnitType.KILL_KROOZERS, "unit_name": "Kill Kroozers", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 3, "health_value": 6, "morale_value": 4}
+			{"unit_type": CardData.UnitType.ONSLAUGHTS, "unit_name": "Onslaughts", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 1, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.KILL_KROOZERS, "unit_name": "Kill Kroozers", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 4}
 		]
 	}
 
@@ -195,13 +199,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.ASPECT_WARRIORS, "unit_name": "Aspect Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.WRAITHGUARDS, "unit_name": "Wraithguards", "tier": 1, "is_ship": false, "unit_count": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.FALCONS, "unit_name": "Falcons", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.WARLOCK_TITANS, "unit_name": "Warlock Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 3},
+			{"unit_type": CardData.UnitType.ASPECT_WARRIORS, "unit_name": "Aspect Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.WRAITHGUARDS, "unit_name": "Wraithguards", "tier": 1, "is_ship": false, "unit_count": 3, "materiel_cost": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.FALCONS, "unit_name": "Falcons", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.WARLOCK_TITANS, "unit_name": "Warlock Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.HELLEBORE_FRIGATES, "unit_name": "Hellebore Frigates", "tier": 0, "is_ship": true, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 1},
-			{"unit_type": CardData.UnitType.VOID_STALKERS, "unit_name": "Void Stalkers", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4}
+			{"unit_type": CardData.UnitType.HELLEBORE_FRIGATES, "unit_name": "Hellebore Frigates", "tier": 0, "is_ship": true, "unit_count": 6, "materiel_cost": 2, "combat_value": 3, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.VOID_STALKERS, "unit_name": "Void Stalkers", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4}
 		]
 	}
 	
@@ -217,13 +221,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units 
-			{"unit_type": CardData.UnitType.GUARDSMEN, "unit_name": "Guardsmen", "tier": 0, "is_ship": false, "unit_count": 12, "combat_value": 1, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.OGRYNS, "unit_name": "Ogryns", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, "unit_name": "Leman Russ Tanks", "tier": 2, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.WARHOUND_TITANS, "unit_name": "Warhound Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 4},
+			{"unit_type": CardData.UnitType.GUARDSMEN, "unit_name": "Guardsmen", "tier": 0, "is_ship": false, "unit_count": 12, "materiel_cost": 2, "combat_value": 1, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.OGRYNS, "unit_name": "Ogryns", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.LEMAN_RUSS_BATTLE_TANKS, "unit_name": "Leman Russ Tanks", "tier": 2, "is_ship": false, "unit_count": 6, "materiel_cost": 4, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.WARHOUND_TITANS, "unit_name": "Warhound Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 5, "morale_value": 4},
 			# Ships
-			{"unit_type": CardData.UnitType.LUNAR_CLASS_CRUISERS, "unit_name": "Lunar Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS, "unit_name": "Emperor Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 3}
+			{"unit_type": CardData.UnitType.LUNAR_CLASS_CRUISERS, "unit_name": "Lunar Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.EMPEROR_CLASS_BATTLESHIPS, "unit_name": "Emperor Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 6, "morale_value": 3}
 		]
 	}
 	
@@ -239,13 +243,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 1, "health_value": 1, "morale_value": 3},
-			{"unit_type": CardData.UnitType.TYRANID_WARRIORS, "unit_name": "Tyrannid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 2, "morale_value": 3},
-			{"unit_type": CardData.UnitType.CARNIFEXES, "unit_name": "Carnifexes", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.HIEROPHANT_BIO_TITANS, "unit_name": "Bio Titans", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 5, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.GAUNTS, "unit_name": "Gaunts", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 1, "health_value": 1, "morale_value": 3},
+			{"unit_type": CardData.UnitType.TYRANID_WARRIORS, "unit_name": "Tyranid Warriors", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 3, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CARNIFEXES, "unit_name": "Carnifexes", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 4, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.HIEROPHANT_BIO_TITANS, "unit_name": "Bio Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 5, "health_value": 4, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.DEVOURER_BIO_SHIPS, "unit_name": "Devourers", "tier": 0, "is_ship": true, "unit_count": 6, "combat_value": 1, "health_value": 2, "morale_value": 3},
-			{"unit_type": CardData.UnitType.LEVIATHAN_HIVE_SHIPS, "unit_name": "Hive Ships", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 3, "health_value": 6, "morale_value": 4}
+			{"unit_type": CardData.UnitType.DEVOURER_BIO_SHIPS, "unit_name": "Devourers", "tier": 0, "is_ship": true, "unit_count": 6, "materiel_cost": 2, "combat_value": 1, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.LEVIATHAN_HIVE_SHIPS, "unit_name": "Hive Ships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 4}
 		]
 	}
 	
@@ -261,13 +265,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "combat_value": 2, "health_value": 3, "morale_value": 0},
-			{"unit_type": CardData.UnitType.IMMORTALS, "unit_name": "Immortals", "tier": 1, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 4, "morale_value": 1},
-			{"unit_type": CardData.UnitType.MONOLITHS, "unit_name": "Monoliths", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 3, "health_value": 5, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CTAN_SHARDS, "unit_name": "C'tan Shards", "tier": 3, "is_ship": false, "unit_count": 1, "combat_value": 3, "health_value": 6, "morale_value": 3},
+			{"unit_type": CardData.UnitType.NECRON_WARRIORS, "unit_name": "Necron Warriors", "tier": 0, "is_ship": false, "unit_count": 4, "materiel_cost": 2, "combat_value": 2, "health_value": 3, "morale_value": 0},
+			{"unit_type": CardData.UnitType.IMMORTALS, "unit_name": "Immortals", "tier": 1, "is_ship": false, "unit_count": 3, "materiel_cost": 3, "combat_value": 3, "health_value": 4, "morale_value": 1},
+			{"unit_type": CardData.UnitType.MONOLITHS, "unit_name": "Monoliths", "tier": 2, "is_ship": false, "unit_count": 2, "materiel_cost": 4, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CTAN_SHARDS, "unit_name": "C'tan Shards", "tier": 3, "is_ship": false, "unit_count": 1, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.HARVEST_SHIPS, "unit_name": "Harvest Ships", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 3, "morale_value": 1},
-			{"unit_type": CardData.UnitType.CAIRN_TOMB_SHIPS, "unit_name": "Cairn Tomb Ships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 6, "morale_value": 4}
+			{"unit_type": CardData.UnitType.HARVEST_SHIPS, "unit_name": "Harvest Ships", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 3, "morale_value": 1},
+			{"unit_type": CardData.UnitType.CAIRN_TOMB_SHIPS, "unit_name": "Cairn Tomb Ships", "tier": 2, "is_ship": true, "unit_count": 2, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 4}
 		]
 	}
 	
@@ -282,13 +286,92 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.FIRE_WARRIORS, "unit_name": "Fire Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CRISIS_BATTLE_SUITS, "unit_name": "Crisis Battlesuits", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 3, "morale_value": 2},
-			{"unit_type": CardData.UnitType.HAMMERHEAD_GUNSHIPS, "unit_name": "Hammerhead Gunships", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.SUPREMACY_ARMOURS, "unit_name": "Supremacy Armours", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 3},
+			{"unit_type": CardData.UnitType.FIRE_WARRIORS, "unit_name": "Fire Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CRISIS_BATTLE_SUITS, "unit_name": "Crisis Battlesuits", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 3, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.HAMMERHEAD_GUNSHIPS, "unit_name": "Hammerhead Gunships", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 4, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.SUPREMACY_ARMOURS, "unit_name": "Supremacy Armours", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 3},
 			# Ships
-			{"unit_type": CardData.UnitType.PROTECTOR_CRUISERS, "unit_name": "Protector Cruisers", "tier": 0, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CUSTODIAN_CARRIERS, "unit_name": "Custodian Carriers", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 5, "health_value": 4, "morale_value": 4}
+			{"unit_type": CardData.UnitType.PROTECTOR_CRUISERS, "unit_name": "Protector Cruisers", "tier": 0, "is_ship": true, "unit_count": 2, "materiel_cost": 2, "combat_value": 3, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.CUSTODIAN_CARRIERS, "unit_name": "Custodian Carriers", "tier": 2, "is_ship": true, "unit_count": 2, "materiel_cost": 5, "combat_value": 5, "health_value": 4, "morale_value": 4}
+		]
+	}
+
+	# =========================================================================
+	# --- SHADOW OF WAR (9-12): SISTERS, ADMECH, DARK ELDAR, INQUISITION ---
+	# =========================================================================
+
+	# --- 9: SISTERS OF BATTLE ---
+	db[FactionID.SISTERS_OF_BATTLE] = {
+		"name": "Sisters of Battle",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(9000),
+		"starting_combat_deck": _starter_deck(9000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.SISTERS_REPENTIA, "unit_name": "Sisters Repentia", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 0, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.BATTLE_SISTERS, "unit_name": "Battle Sisters", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.EXORCIST_TANKS, "unit_name": "Exorcist Tanks", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 4, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.LIVING_SAINT, "unit_name": "Living Saint", "tier": 3, "is_ship": false, "unit_count": 1, "materiel_cost": 5, "combat_value": 4, "health_value": 4, "morale_value": 4},
+			# Ships
+			{"unit_type": CardData.UnitType.SOB_ENDURANCE_LIGHT_CRUISERS, "unit_name": "Endurance Light Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 1, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.APOCALYPSE_CLASS_BATTLESHIPS, "unit_name": "Apocalypse-Class Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 6, "health_value": 5, "morale_value": 2},
+		]
+	}
+
+	# --- 10: ADEPTUS MECHANICUS ---
+	db[FactionID.ADEPTUS_MECHANICUS] = {
+		"name": "Adeptus Mechanicus",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(10000),
+		"starting_combat_deck": _starter_deck(10000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.SKITARII, "unit_name": "Skitarii", "tier": 0, "is_ship": false, "unit_count": 8, "materiel_cost": 2, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.KATAPHRON_BATTLE_SERVITORS, "unit_name": "Kataphron Battle Servitors", "tier": 1, "is_ship": false, "unit_count": 3, "materiel_cost": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.ONAGER_DUNECRAWLERS, "unit_name": "Onager Dunecrawlers", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 3, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.WARLORD_BATTLE_TITANS, "unit_name": "Warlord Battle Titans", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 5, "morale_value": 4},
+			# Ships
+			{"unit_type": CardData.UnitType.ADMECH_ENDURANCE_LIGHT_CRUISERS, "unit_name": "Endurance Light Cruisers", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 3, "morale_value": 1},
+			{"unit_type": CardData.UnitType.ARK_MECHANICUS_BATTLESHIPS, "unit_name": "Ark Mechanicus Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 4, "morale_value": 5},
+		]
+	}
+
+	# --- 11: DARK ELDAR ---
+	db[FactionID.DARK_ELDAR] = {
+		"name": "Dark Eldar",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(11000),
+		"starting_combat_deck": _starter_deck(11000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units (Tiers 0, 1, 2 only — no Tier 3 unit)
+			{"unit_type": CardData.UnitType.KABALITE_WARRIORS, "unit_name": "Kabalite Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.WYCHES, "unit_name": "Wyches", "tier": 1, "is_ship": false, "unit_count": 4, "materiel_cost": 3, "combat_value": 3, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.RAVAGERS, "unit_name": "Ravagers", "tier": 2, "is_ship": false, "unit_count": 4, "materiel_cost": 4, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			# Ships
+			{"unit_type": CardData.UnitType.VENOM_BLADE_FRIGATES, "unit_name": "Venom Blade Frigates", "tier": 0, "is_ship": true, "unit_count": 6, "materiel_cost": 2, "combat_value": 3, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.DYING_SUNS_BATTLESHIPS, "unit_name": "Dying Suns Battleships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 5, "health_value": 4, "morale_value": 4},
+		]
+	}
+
+	# --- 12: INQUISITION ---
+	db[FactionID.INQUISITION] = {
+		"name": "Inquisition",
+		"debug_deck": [],
+		"upgrade_deck": _upgrade_deck(12000),
+		"starting_combat_deck": _starter_deck(12000),
+		"combat_deck": [],
+		"units": [
+			# Ground Units
+			{"unit_type": CardData.UnitType.STORMTROOPERS, "unit_name": "Stormtroopers", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.DEATHWATCH, "unit_name": "Deathwatch", "tier": 1, "is_ship": false, "unit_count": 3, "materiel_cost": 3, "combat_value": 3, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.VALKYRIES, "unit_name": "Valkyries", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 4, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.GREY_KNIGHTS, "unit_name": "Grey Knights", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 6, "morale_value": 3},
+			# Ships
+			{"unit_type": CardData.UnitType.ROGUE_TRADERS, "unit_name": "Rogue Traders", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.BLACK_SHIPS, "unit_name": "Black Ships", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4},
 		]
 	}
 
@@ -308,13 +391,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units (Command Levels 1, 2, 3, 4)
-			{"unit_type": CardData.UnitType.CUSTODIAN_GUARDS, "unit_name": "Custodian Guards", "tier": 1, "is_ship": false, "unit_count": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.BLADE_CHAMPIONS, "unit_name": "Blade Champions", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 4, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.CONTEMPTOR_GALATUS_DREADNOUGHTS, "unit_name": "Contemptor Galatus Dreadnoughts", "tier": 3, "is_ship": false, "unit_count": 2, "combat_value": 4, "health_value": 5, "morale_value": 4},
-			{"unit_type": CardData.UnitType.TRAJANN_VALORIS, "unit_name": "Trajann Valoris", "tier": 4, "is_ship": false, "unit_count": 1, "combat_value": 5, "health_value": 7, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CUSTODIAN_GUARDS, "unit_name": "Custodian Guards", "tier": 1, "is_ship": false, "unit_count": 3, "materiel_cost": 3, "combat_value": 2, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.BLADE_CHAMPIONS, "unit_name": "Blade Champions", "tier": 2, "is_ship": false, "unit_count": 2, "materiel_cost": 4, "combat_value": 4, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.CONTEMPTOR_GALATUS_DREADNOUGHTS, "unit_name": "Contemptor Galatus Dreadnoughts", "tier": 3, "is_ship": false, "unit_count": 2, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4},
+			{"unit_type": CardData.UnitType.TRAJANN_VALORIS, "unit_name": "Trajann Valoris", "tier": 4, "is_ship": false, "unit_count": 1, "materiel_cost": 6, "combat_value": 5, "health_value": 7, "morale_value": 3},
 			# Ships (Command Levels 1, 3)
-			{"unit_type": CardData.UnitType.CLASSIFIED_CRUISERS, "unit_name": "Classified Cruisers", "tier": 1, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.MOIRAIDEIS, "unit_name": "Moiraideis", "tier": 3, "is_ship": true, "unit_count": 3, "combat_value": 6, "health_value": 6, "morale_value": 4},
+			{"unit_type": CardData.UnitType.CLASSIFIED_CRUISERS, "unit_name": "Classified Cruisers", "tier": 1, "is_ship": true, "unit_count": 2, "materiel_cost": 3, "combat_value": 3, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.MOIRAIDEIS, "unit_name": "Moiraideis", "tier": 3, "is_ship": true, "unit_count": 3, "materiel_cost": 6, "combat_value": 6, "health_value": 6, "morale_value": 4},
 		]
 	}
 
@@ -328,13 +411,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.NEOPHYTE_HYBRIDS, "unit_name": "Neophyte Hybrids", "tier": 0, "is_ship": false, "unit_count": 10, "combat_value": 1, "health_value": 2, "morale_value": 1},
-			{"unit_type": CardData.UnitType.HYBRID_METAMORPHS, "unit_name": "Hybrid Metamorphs", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 2},
-			{"unit_type": CardData.UnitType.PURESTRAIN_GENESTEALERS, "unit_name": "Purestrain Genestealers", "tier": 2, "is_ship": false, "unit_count": 5, "combat_value": 2, "health_value": 4, "morale_value": 3},
-			{"unit_type": CardData.UnitType.THE_PATRIARCH, "unit_name": "The Patriarch", "tier": 3, "is_ship": false, "unit_count": 1, "combat_value": 3, "health_value": 4, "morale_value": 4},
+			{"unit_type": CardData.UnitType.NEOPHYTE_HYBRIDS, "unit_name": "Neophyte Hybrids", "tier": 0, "is_ship": false, "unit_count": 10, "materiel_cost": 2, "combat_value": 1, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.HYBRID_METAMORPHS, "unit_name": "Hybrid Metamorphs", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 3, "morale_value": 2},
+			{"unit_type": CardData.UnitType.PURESTRAIN_GENESTEALERS, "unit_name": "Purestrain Genestealers", "tier": 2, "is_ship": false, "unit_count": 5, "materiel_cost": 4, "combat_value": 2, "health_value": 4, "morale_value": 3},
+			{"unit_type": CardData.UnitType.THE_PATRIARCH, "unit_name": "The Patriarch", "tier": 3, "is_ship": false, "unit_count": 1, "materiel_cost": 5, "combat_value": 3, "health_value": 4, "morale_value": 4},
 			# Ships
-			{"unit_type": CardData.UnitType.STOLEN_FREIGHTERS, "unit_name": "Stolen Freighters", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 1, "health_value": 2, "morale_value": 3},
-			{"unit_type": CardData.UnitType.STOLEN_BATTLESHIPS, "unit_name": "Stolen Battleships", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 4, "morale_value": 6},
+			{"unit_type": CardData.UnitType.STOLEN_FREIGHTERS, "unit_name": "Stolen Freighters", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 1, "health_value": 2, "morale_value": 3},
+			{"unit_type": CardData.UnitType.STOLEN_BATTLESHIPS, "unit_name": "Stolen Battleships", "tier": 2, "is_ship": true, "unit_count": 2, "materiel_cost": 5, "combat_value": 3, "health_value": 4, "morale_value": 6},
 		]
 	}
 
@@ -347,13 +430,13 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.TZAANGORS, "unit_name": "Tzaangors", "tier": 0, "is_ship": false, "unit_count": 9, "combat_value": 2, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.RUBRIC_MARINES, "unit_name": "Rubric Marines", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.EXALTED_SORCERERS, "unit_name": "Exalted Sorcerers", "tier": 2, "is_ship": false, "unit_count": 2, "combat_value": 4, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.LORDS_OF_CHANGE, "unit_name": "Lords of Change", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 6, "morale_value": 2},
+			{"unit_type": CardData.UnitType.TZAANGORS, "unit_name": "Tzaangors", "tier": 0, "is_ship": false, "unit_count": 9, "materiel_cost": 2, "combat_value": 2, "health_value": 1, "morale_value": 2},
+			{"unit_type": CardData.UnitType.RUBRIC_MARINES, "unit_name": "Rubric Marines", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.EXALTED_SORCERERS, "unit_name": "Exalted Sorcerers", "tier": 2, "is_ship": false, "unit_count": 2, "materiel_cost": 4, "combat_value": 4, "health_value": 4, "morale_value": 2},
+			{"unit_type": CardData.UnitType.LORDS_OF_CHANGE, "unit_name": "Lords of Change", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 6, "morale_value": 2},
 			# Ships
-			{"unit_type": CardData.UnitType.RUBRICIAN_FRIGATES, "unit_name": "Rubrician Frigates", "tier": 0, "is_ship": true, "unit_count": 3, "combat_value": 2, "health_value": 2, "morale_value": 2},
-			{"unit_type": CardData.UnitType.SILVER_TOWERS, "unit_name": "Silver Towers", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 5, "health_value": 5, "morale_value": 3},
+			{"unit_type": CardData.UnitType.RUBRICIAN_FRIGATES, "unit_name": "Rubrician Frigates", "tier": 0, "is_ship": true, "unit_count": 3, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 2},
+			{"unit_type": CardData.UnitType.SILVER_TOWERS, "unit_name": "Silver Towers", "tier": 2, "is_ship": true, "unit_count": 2, "materiel_cost": 5, "combat_value": 5, "health_value": 5, "morale_value": 3},
 		]
 	}
 
@@ -366,41 +449,14 @@ static func get_database() -> Dictionary:
 		"combat_deck": [],
 		"units": [
 			# Ground Units
-			{"unit_type": CardData.UnitType.HEARTHKYN_WARRIORS, "unit_name": "Hearthkyn Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 2, "morale_value": 1},
-			{"unit_type": CardData.UnitType.EINHYR_HEARTHGUARDS, "unit_name": "Einhyr Hearthguards", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 3, "morale_value": 3},
-			{"unit_type": CardData.UnitType.HERNKYN_PIONEERS, "unit_name": "Hernkyn Pioneers", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 5, "morale_value": 2},
-			{"unit_type": CardData.UnitType.HEKATON_LAND_FORTRESSES, "unit_name": "Hekaton Land Fortresses", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 3, "health_value": 3, "morale_value": 6},
+			{"unit_type": CardData.UnitType.HEARTHKYN_WARRIORS, "unit_name": "Hearthkyn Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "materiel_cost": 2, "combat_value": 2, "health_value": 2, "morale_value": 1},
+			{"unit_type": CardData.UnitType.EINHYR_HEARTHGUARDS, "unit_name": "Einhyr Hearthguards", "tier": 1, "is_ship": false, "unit_count": 6, "materiel_cost": 3, "combat_value": 2, "health_value": 3, "morale_value": 3},
+			{"unit_type": CardData.UnitType.HERNKYN_PIONEERS, "unit_name": "Hernkyn Pioneers", "tier": 2, "is_ship": false, "unit_count": 3, "materiel_cost": 4, "combat_value": 3, "health_value": 5, "morale_value": 2},
+			{"unit_type": CardData.UnitType.HEKATON_LAND_FORTRESSES, "unit_name": "Hekaton Land Fortresses", "tier": 3, "is_ship": false, "unit_count": 3, "materiel_cost": 5, "combat_value": 3, "health_value": 3, "morale_value": 6},
 			# Ships
-			{"unit_type": CardData.UnitType.BASTION_COMMERCE_VESSELS, "unit_name": "Bastion Commerce Vessels", "tier": 0, "is_ship": true, "unit_count": 5, "combat_value": 2, "health_value": 3, "morale_value": 1},
-			{"unit_type": CardData.UnitType.STRONGHOLD_COMMERCE_VESSELS, "unit_name": "Stronghold Commerce Vessels", "tier": 2, "is_ship": true, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 4},
+			{"unit_type": CardData.UnitType.BASTION_COMMERCE_VESSELS, "unit_name": "Bastion Commerce Vessels", "tier": 0, "is_ship": true, "unit_count": 5, "materiel_cost": 2, "combat_value": 2, "health_value": 3, "morale_value": 1},
+			{"unit_type": CardData.UnitType.STRONGHOLD_COMMERCE_VESSELS, "unit_name": "Stronghold Commerce Vessels", "tier": 2, "is_ship": true, "unit_count": 3, "materiel_cost": 5, "combat_value": 4, "health_value": 5, "morale_value": 4},
 		]
 	}
-	
-	return db
-
-
-static func fake_db () -> Dictionary:
-	var db: Dictionary = {}
-	
-	# =========================================================================
-	# --- T'AU EMPIRE ---
-	# =========================================================================
-	var _tau = {
-		"name": "T'au Empire",
-		"debug_deck": [],
-		"upgrade_deck": [],
-		"combat_deck": [],
-		"units": [
-			# Ground Units
-			{"unit_type": CardData.UnitType.FIRE_WARRIORS, "unit_name": "Fire Warriors", "tier": 0, "is_ship": false, "unit_count": 6, "combat_value": 2, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CRISIS_BATTLE_SUITS, "unit_name": "Crisis Battlesuits", "tier": 1, "is_ship": false, "unit_count": 6, "combat_value": 3, "health_value": 3, "morale_value": 2},
-			{"unit_type": CardData.UnitType.HAMMERHEAD_GUNSHIPS, "unit_name": "Hammerhead Gunships", "tier": 2, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 4, "morale_value": 2},
-			{"unit_type": CardData.UnitType.SUPREMACY_ARMOURS, "unit_name": "Supremacy Armours", "tier": 3, "is_ship": false, "unit_count": 3, "combat_value": 4, "health_value": 5, "morale_value": 3},
-			# Ships
-			{"unit_type": CardData.UnitType.PROTECTOR_CRUISERS, "unit_name": "Protector Cruisers", "tier": 0, "is_ship": true, "unit_count": 2, "combat_value": 3, "health_value": 1, "morale_value": 2},
-			{"unit_type": CardData.UnitType.CUSTODIAN_CARRIERS, "unit_name": "Custodian Carriers", "tier": 2, "is_ship": true, "unit_count": 2, "combat_value": 5, "health_value": 4, "morale_value": 4}
-		]
-	}
-	
 	
 	return db

@@ -65,6 +65,20 @@ enum S {
 	NEXT_ROUND_TOKENS_ON_DMG_FX = 36,
 	SPEND_DIE_REVIVE_ROUTED_FX = 37,
 	DESTROY_ENEMY_ON_UNIT_DESTROYED_FX = 38,
+	CANNOT_RALLY_OR_REINFORCE = 39,
+	MARTYRDOM_FX = 40,
+	ASSIGN_DAMAGE_ONE_AT_A_TIME = 41,
+	KEEP_OFF_TOKENS_ON_DESTROY_CARD = 42,
+	CAN_ASSIGN_DAMAGE_TO_ROUTED = 43,
+	RETAIN_DEF_TOKENS_CARD = 44,
+	RETAIN_OFF_TOKENS_CARD = 45,
+	NO_DMG_ROUT_CARD = 46,
+	CANNOT_GAIN_OFF_TOKENS = 47,
+	CANNOT_GAIN_OR_SPEND_MORALE = 48,
+	BLOCK_NEXT_CARD_GENERAL = 49,
+	BLOCK_NEXT_CARD_UNIT = 50,
+	COMBAT_BONUS_HP = 51,
+	ANY_DAMAGE_DESTROYS = 52,
 }
 
 ## Flat runtime Match State Array layout.
@@ -83,6 +97,8 @@ enum M {
 	DELAYED_END = 10,
 	RNG = 11,
 	DELAYED_NEXT_ROUND = 12,
+	UNITS_DESTROYED_THIS_ROUND = 13,
+	IGNORE_OFFENCE_DICE = 14,
 }
 
 ## Flattened CardEffect Array layout (built in SimController._flatten_single_effect)
@@ -110,6 +126,7 @@ enum CardField {
 	DEFENCE = 1,
 	MORALE = 2,
 	EFFECTS = 3,
+	TIER = 4,
 }
 
 ## Flat 4-element combat token scratchpad layout
@@ -273,6 +290,20 @@ static func create_side(side_name: String, faction_id: int, units: Array[Array],
 		null,                 # S.NEXT_ROUND_TOKENS_ON_DMG_FX ([multiplier, token_type, max_cap, card_id, dmg_accumulated])
 		null,                 # S.SPEND_DIE_REVIVE_ROUTED_FX ([dice_cost, remaining_triggers, card_id])
 		null,                 # S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX ([allowed_unit_types, remaining_triggers, card_id])
+		false,                # S.CANNOT_RALLY_OR_REINFORCE
+		null,                 # S.MARTYRDOM_FX ([dice_gain, pool_type, card_id])
+		false,                # S.ASSIGN_DAMAGE_ONE_AT_A_TIME
+		0,                    # S.KEEP_OFF_TOKENS_ON_DESTROY_CARD (card_id when active)
+		false,                # S.CAN_ASSIGN_DAMAGE_TO_ROUTED
+		0,                    # S.RETAIN_DEF_TOKENS_CARD (card_id when active)
+		0,                    # S.RETAIN_OFF_TOKENS_CARD (card_id when active)
+		0,                    # S.NO_DMG_ROUT_CARD (card_id when active)
+		false,                # S.CANNOT_GAIN_OFF_TOKENS
+		false,                # S.CANNOT_GAIN_OR_SPEND_MORALE (combat-persistent)
+		false,                # S.BLOCK_NEXT_CARD_GENERAL (consumed by next revealed card)
+		false,                # S.BLOCK_NEXT_CARD_UNIT (consumed by next revealed card)
+		0,                    # S.COMBAT_BONUS_HP (combat-persistent +HP, e.g. Truesilver Armour)
+		false,                # S.ANY_DAMAGE_DESTROYS (round-scoped, e.g. Grey Knight Deep Strike)
 	]
 
 
@@ -292,6 +323,8 @@ static func create_match_state(atk_side: Array, def_side: Array, card_db: Dictio
 		[],        # M.DELAYED_END
 		rng,       # M.RNG
 		[],        # M.DELAYED_NEXT_ROUND
+		0,         # M.UNITS_DESTROYED_THIS_ROUND
+		false,     # M.IGNORE_OFFENCE_DICE
 	]
 
 

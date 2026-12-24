@@ -25,6 +25,11 @@ static func get_database() -> Dictionary:
 	TyranidsCards.register(db)
 	NecronsCards.register(db)
 	TauCards.register(db)
+	# Shadow of War (9-12)
+	SistersCards.register(db)
+	AdmechCards.register(db)
+	DarkEldarCards.register(db)
+	InquisitionCards.register(db)
 	# The Dying Light (13-16)
 	CustodesCards.register(db)
 	GscCards.register(db)
@@ -128,9 +133,10 @@ static func _validate_effect(card: CardData, fx: CardEffect) -> void:
 			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
 				"CardRegistry Error: '%s' (ID %d) SPEND_ANY_DICE_TO_REMOVE_OPPONENT_DICE missing valid gain_dice_type!" % [card.card_name, card.card_id])
 		CardData.EffectType.PRIME_REVIVE_UNIT_TYPE_ROUTED_ON_DESTROY, \
-		CardData.EffectType.PRIME_DESTROY_ENEMY_ON_UNIT_TYPE_DESTROYED:
+		CardData.EffectType.PRIME_DESTROY_ENEMY_ON_UNIT_TYPE_DESTROYED, \
+		CardData.EffectType.REPLACE_UNIT_TYPE_WITH_UNIT_TYPE:
 			assert(not fx.gain_per_unit_type.is_empty(),
-				"CardRegistry Error: '%s' (ID %d) unit-type destroy trigger missing gain_per_unit_type!" % [card.card_name, card.card_id])
+				"CardRegistry Error: '%s' (ID %d) unit-type effect missing gain_per_unit_type!" % [card.card_name, card.card_id])
 
 	for child in fx.choices:
 		_validate_effect(card, child)

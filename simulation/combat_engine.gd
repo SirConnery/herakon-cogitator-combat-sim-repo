@@ -170,6 +170,61 @@ static var EFFECT_RESOLVERS: Dictionary = {
 	CardData.EffectType.SPEND_OPPONENT_DICE_TO_DESTROY_SPECIFIC_TIER: CombatEffectsGeneric.execute_spend_opponent_dice_to_destroy_specific_tier,
 	CardData.EffectType.PRIME_DESTROY_ENEMY_ON_UNIT_TYPE_DESTROYED: CombatEffectsGeneric.execute_prime_destroy_enemy_on_unit_type_destroyed,
 	CardData.EffectType.REROLL_ALL_DICE_AND_GAIN_MATCHING_TOKENS: CombatEffectsGeneric.execute_reroll_all_dice_and_gain_matching_tokens,
+
+	# Sisters of Battle / Generic Unit Replace
+	CardData.EffectType.REPLACE_UNIT_TYPE_WITH_UNIT_TYPE: CombatEffectsGeneric.execute_replace_unit_type_with_unit_type,
+	CardData.EffectType.HOLY_TRINITY_GENERAL_ABILITY: CombatEffectsFaction.execute_holy_trinity_general_ability,
+	CardData.EffectType.HOLY_TRINITY_UNIT_ABILITY: CombatEffectsFaction.execute_holy_trinity_unit_ability,
+	CardData.EffectType.SANCTIFIED_CHARGE_GENERAL_ABILITY: CombatEffectsFaction.execute_sanctified_charge_general_ability,
+	CardData.EffectType.SANCTIFIED_CHARGE_UNIT_ABILITY: CombatEffectsFaction.execute_sanctified_charge_unit_ability,
+	CardData.EffectType.PREVENT_OPPONENT_RALLY_AND_REINFORCEMENTS_THIS_ROUND: CombatEffectsGeneric.execute_prevent_opponent_rally_and_reinforcements_this_round,
+	CardData.EffectType.PRIME_MARTYRDOM_EXCESS_DAMAGE_STOP: CombatEffectsGeneric.execute_prime_martyrdom_excess_damage_stop,
+	CardData.EffectType.FORCE_OPPONENT_ASSIGN_DAMAGE_ONE_AT_A_TIME: CombatEffectsGeneric.execute_force_opponent_assign_damage_one_at_a_time,
+	CardData.EffectType.GAIN_TOKEN_PER_LIVING_UNIT: CombatEffectsGeneric.execute_gain_token_per_living_unit,
+	CardData.EffectType.MARTYRS_IMMOLATION_GENERAL_ABILITY: CombatEffectsFaction.execute_martyrs_immolation_general_ability,
+	CardData.EffectType.MARTYRS_IMMOLATION_UNIT_ABILITY: CombatEffectsFaction.execute_martyrs_immolation_unit_ability,
+	CardData.EffectType.ARMOURED_IN_FAITH_UNIT_ABILITY: CombatEffectsFaction.execute_armoured_in_faith_unit_ability,
+	CardData.EffectType.SPEND_DEF_OR_MORALE_TO_REMOVE_OPP_OFFENCE: CombatEffectsGeneric.execute_spend_def_or_morale_to_remove_opp_offence,
+	CardData.EffectType.IGNORE_ALL_OFFENCE_DICE_THIS_ROUND: CombatEffectsGeneric.execute_ignore_all_offence_dice_this_round,
+
+	# Adeptus Mechanicus
+	CardData.EffectType.SKITARII_RANGERS_GENERAL_ABILITY: _execute_skitarii_rangers_general_ability,
+	CardData.EffectType.TECH_PRIEST_ENGINEER_GENERAL_ABILITY: CombatEffectsFaction.execute_tech_priest_engineer_general_ability,
+	CardData.EffectType.ALLOW_ASSIGN_DAMAGE_TO_ROUTED_THIS_ROUND: CombatEffectsGeneric.execute_allow_assign_damage_to_routed_this_round,
+	CardData.EffectType.SICARIAN_RUSTSTALKERS_UNIT_ABILITY: CombatEffectsFaction.execute_sicarian_ruststalkers_unit_ability,
+	CardData.EffectType.STEAL_RANDOM_DICE: CombatEffectsGeneric.execute_steal_random_dice,
+	CardData.EffectType.GAIN_TOKENS_UNLESS_OPPONENT_SPENDS_DICE: CombatEffectsGeneric.execute_gain_tokens_unless_opponent_spends_dice,
+	CardData.EffectType.SIPHONED_VIGOUR_RALLY_OR_CONVERT_MORALE: CombatEffectsFaction.execute_siphoned_vigour_rally_or_convert_morale,
+	CardData.EffectType.SIPHONED_VIGOUR_COPY_UNIT_OR_GAIN_DICE: _execute_siphoned_vigour_copy_unit_or_gain_dice,
+	CardData.EffectType.CONVERT_OPPONENT_LARGEST_COMBAT_DICE_TO_MORALE: CombatEffectsGeneric.execute_convert_opponent_largest_combat_dice_to_morale,
+	CardData.EffectType.RETAIN_TOKENS_AT_END_OF_ROUND: CombatEffectsGeneric.execute_retain_tokens_at_end_of_round,
+	CardData.EffectType.ROUT_HIGHEST_TIER_UP_TO_OWN_MAX_UNROUTED_TIER: CombatEffectsGeneric.execute_rout_highest_tier_up_to_own_max_unrouted_tier,
+	CardData.EffectType.PRIME_NO_DAMAGE_TAKEN_ROUT_OPPONENT: CombatEffectsGeneric.execute_prime_no_damage_taken_rout_opponent,
+	CardData.EffectType.SPEND_ANY_DICE_TO_DESTROY_SPECIFIC_TIER: CombatEffectsGeneric.execute_spend_any_dice_to_destroy_specific_tier,
+
+	# Dark Eldar
+	CardData.EffectType.PREY_ON_THE_WEAK_GENERAL_ABILITY: CombatEffectsFaction.execute_prey_on_the_weak_general_ability,
+	CardData.EffectType.WINGED_STRIKE_GENERAL_ABILITY: CombatEffectsFaction.execute_winged_strike_general_ability,
+	CardData.EffectType.PREVENT_OPPONENT_GAINING_OFFENSE_TOKENS_THIS_ROUND: CombatEffectsGeneric.execute_prevent_opponent_gaining_offense_tokens_this_round,
+	CardData.EffectType.SPEND_SPECIFIC_DICE_TO_SPAWN_REINFORCEMENT: CombatEffectsGeneric.execute_spend_specific_dice_to_spawn_reinforcement,
+	CardData.EffectType.ECSTATIC_CARNAGE_UNIT_ABILITY: CombatEffectsFaction.execute_ecstatic_carnage_unit_ability,
+	CardData.EffectType.PREVENT_OPPONENT_GAIN_OR_SPEND_MORALE_FOR_COMBAT: CombatEffectsGeneric.execute_prevent_opponent_gain_or_spend_morale_for_combat,
+	CardData.EffectType.HARROWING_EMBRACE_UNIT_ABILITY: CombatEffectsFaction.execute_harrowing_embrace_unit_ability,
+	CardData.EffectType.MALICIOUS_FRENZY_GENERAL_ABILITY: CombatEffectsFaction.execute_malicious_frenzy_general_ability,
+
+	# Inquisition / Generic
+	CardData.EffectType.BLOCK_OPPONENT_NEXT_CARD_ABILITY_BLOCK: CombatEffectsGeneric.execute_block_opponent_next_card_ability_block,
+	CardData.EffectType.SPEND_TOKENS_TO_SPAWN_REINFORCEMENT: CombatEffectsGeneric.execute_spend_tokens_to_spawn_reinforcement,
+	CardData.EffectType.DISCARD_HAND_CARD_GAIN_ICONS_THIS_ROUND: CombatEffectsGeneric.execute_discard_hand_card_gain_icons_this_round,
+	CardData.EffectType.SPEND_TOKENS_TO_CONVERT_ALL_DICE: CombatEffectsGeneric.execute_spend_tokens_to_convert_all_dice,
+	CardData.EffectType.SANCTIONED_PSYKER_GENERAL_ABILITY: CombatEffectsFaction.execute_sanctioned_psyker_general_ability,
+	CardData.EffectType.SANCTIONED_PSYKER_UNIT_ABILITY: CombatEffectsFaction.execute_sanctioned_psyker_unit_ability,
+	CardData.EffectType.UNFLINCHING_CRUSADERS_UNIT_ABILITY: CombatEffectsFaction.execute_unflinching_crusaders_unit_ability,
+	CardData.EffectType.LOSE_DICE_MORALE_FIRST: CombatEffectsGeneric.execute_lose_dice_morale_first,
+	CardData.EffectType.REROLL_PREFERRED_POOL_TO_REMOVE_OPP_DIE: CombatEffectsGeneric.execute_reroll_preferred_pool_to_remove_opp_die,
+	CardData.EffectType.INCREASE_UNITS_HEALTH_FOR_COMBAT: CombatEffectsGeneric.execute_increase_units_health_for_combat,
+	CardData.EffectType.DEEP_STRIKE_GENERAL_ABILITY: CombatEffectsFaction.execute_deep_strike_general_ability,
+	CardData.EffectType.PRIME_ANY_DAMAGE_DESTROYS_OPPONENT_UNITS: CombatEffectsGeneric.execute_prime_any_damage_destroys_opponent_units,
 }
 
 
@@ -255,6 +310,8 @@ static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable
 		state[M.ROUND_INDEX] = round_index
 		state[M.EXTRA_DAMAGE_STEPS] = 0
 		state[M.ALL_DAMAGE_IMMUNE] = false
+		state[M.UNITS_DESTROYED_THIS_ROUND] = 0
+		state[M.IGNORE_OFFENCE_DICE] = false
 
 		atk[S.ROUT_DESTRUCTION_FX] = null
 		def[S.ROUT_DESTRUCTION_FX] = null
@@ -332,6 +389,26 @@ static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable
 		def[S.SPEND_DIE_REVIVE_ROUTED_FX] = null
 		atk[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = null
 		def[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] = null
+		atk[S.CANNOT_RALLY_OR_REINFORCE] = false
+		def[S.CANNOT_RALLY_OR_REINFORCE] = false
+		atk[S.MARTYRDOM_FX] = null
+		def[S.MARTYRDOM_FX] = null
+		atk[S.ASSIGN_DAMAGE_ONE_AT_A_TIME] = false
+		def[S.ASSIGN_DAMAGE_ONE_AT_A_TIME] = false
+		atk[S.KEEP_OFF_TOKENS_ON_DESTROY_CARD] = 0
+		def[S.KEEP_OFF_TOKENS_ON_DESTROY_CARD] = 0
+		atk[S.CAN_ASSIGN_DAMAGE_TO_ROUTED] = false
+		def[S.CAN_ASSIGN_DAMAGE_TO_ROUTED] = false
+		atk[S.RETAIN_DEF_TOKENS_CARD] = 0
+		def[S.RETAIN_DEF_TOKENS_CARD] = 0
+		atk[S.RETAIN_OFF_TOKENS_CARD] = 0
+		def[S.RETAIN_OFF_TOKENS_CARD] = 0
+		atk[S.NO_DMG_ROUT_CARD] = 0
+		def[S.NO_DMG_ROUT_CARD] = 0
+		atk[S.CANNOT_GAIN_OFF_TOKENS] = false
+		def[S.CANNOT_GAIN_OFF_TOKENS] = false
+		atk[S.ANY_DAMAGE_DESTROYS] = false
+		def[S.ANY_DAMAGE_DESTROYS] = false
 
 		for unit in atk[S.UNITS]:
 			if unit[U.HP] > 0:
@@ -386,13 +463,15 @@ static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable
 		_resolve_instant_ability(atk_card_id, card_db, token_pools, Side.ATTACKER, state, on_event)
 		CombatEffectsFaction.check_weirdboyz_after_attacker_resolves(state, round_index, token_pools, pre_atk_o, pre_atk_d, on_event)
 
-		# Re-sync def_card_id in case Attacker swapped Defender's facedown card (e.g. TS Staff of Change)
+		# Re-sync active card IDs in case Attacker replaced its own card or swapped Defender's facedown card
+		atk_card_id = atk[S.PLAY_AREA][round_index]
 		def_card_id = def[S.PLAY_AREA][round_index]
 
 		var pre_def_o: int = token_pools[TokenSlot.DEF_OFF]
 		var pre_def_d: int = token_pools[TokenSlot.DEF_DEF]
 		_resolve_instant_ability(def_card_id, card_db, token_pools, Side.DEFENDER, state, on_event)
 		CombatEffectsFaction.check_weirdboyz_after_defender_resolves(state, round_index, token_pools, pre_def_o, pre_def_d, on_event)
+		def_card_id = def[S.PLAY_AREA][round_index]
 
 		# --- GATE 2: COMBAT DAMAGE LOOP PHASE ---
 		var extra_steps: int = state[M.EXTRA_DAMAGE_STEPS]
@@ -419,6 +498,40 @@ static func run_full_match(state: Array, card_db: Dictionary, on_event: Callable
 							int(dmg_fx[1]),
 						]
 						CombatEffectsGeneric.queue_delayed_effect_until_start_of_next_round(state, delayed_tok_fx, token_pools, side_dmg, s_id, int(dmg_fx[3]), true, on_event)
+
+				# Retain Defense tokens at end of round (e.g. AdMech Manoeuvrable Craft)
+				var retain_def_card: int = side_dmg[S.RETAIN_DEF_TOKENS_CARD]
+				if retain_def_card != 0 and token_pools[s_id * 2 + 1] > 0:
+					var delayed_def_keep: Array = [
+						CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS,
+						CardData.TargetType.SELF,
+						token_pools[s_id * 2 + 1],
+						CardData.CombatTokenType.DEFENSE,
+					]
+					CombatEffectsGeneric.queue_delayed_effect_until_start_of_next_round(state, delayed_def_keep, token_pools, side_dmg, s_id, retain_def_card, true, on_event)
+
+				# Retain Offense tokens at end of round (full retain e.g. AdMech Rage of the Machine, or per-kill e.g. SoB Martyr's Immolation)
+				var retain_off_card: int = side_dmg[S.RETAIN_OFF_TOKENS_CARD]
+				if retain_off_card != 0 and token_pools[s_id * 2] > 0:
+					var delayed_off_keep: Array = [
+						CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS,
+						CardData.TargetType.SELF,
+						token_pools[s_id * 2],
+						CardData.CombatTokenType.OFFENSE,
+					]
+					CombatEffectsGeneric.queue_delayed_effect_until_start_of_next_round(state, delayed_off_keep, token_pools, side_dmg, s_id, retain_off_card, true, on_event)
+				else:
+					var keep_card_id: int = side_dmg[S.KEEP_OFF_TOKENS_ON_DESTROY_CARD]
+					if keep_card_id != 0 and state[M.UNITS_DESTROYED_THIS_ROUND] > 0:
+						var kept_off_tokens: int = mini(state[M.UNITS_DESTROYED_THIS_ROUND], token_pools[s_id * 2])
+						if kept_off_tokens > 0:
+							var delayed_keep_fx: Array = [
+								CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS,
+								CardData.TargetType.SELF,
+								kept_off_tokens,
+								CardData.CombatTokenType.OFFENSE,
+							]
+							CombatEffectsGeneric.queue_delayed_effect_until_start_of_next_round(state, delayed_keep_fx, token_pools, side_dmg, s_id, keep_card_id, true, on_event)
 
 	# Break state <-> side cyclic references before returning
 	atk[S.PARENT_STATE] = null
@@ -479,9 +592,11 @@ static func _assess_damage_step(state: Array, card_db: Dictionary, round_index: 
 	var def_ex: Array = def[S.EXTRA_ICONS]
 
 	var context: Array = [0, 0, 0, 0, 0, 0]
-	context[DmgCtx.ATK_OFF] = atk[S.OFFENCE] + atk_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.ATK_OFF] + atk_ex[IconSlot.OFFENCE]
+	var atk_off_dice: int = 0 if state[M.IGNORE_OFFENCE_DICE] else atk[S.OFFENCE]
+	var def_off_dice: int = 0 if state[M.IGNORE_OFFENCE_DICE] else def[S.OFFENCE]
+	context[DmgCtx.ATK_OFF] = atk_off_dice + atk_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.ATK_OFF] + atk_ex[IconSlot.OFFENCE]
 	context[DmgCtx.ATK_DEF] = atk[S.DEFENCE] + atk_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.ATK_DEF] + atk_ex[IconSlot.DEFENCE]
-	context[DmgCtx.DEF_OFF] = def[S.OFFENCE] + def_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.DEF_OFF] + def_ex[IconSlot.OFFENCE]
+	context[DmgCtx.DEF_OFF] = def_off_dice + def_card_icons[IconSlot.OFFENCE] + token_pools[TokenSlot.DEF_OFF] + def_ex[IconSlot.OFFENCE]
 	context[DmgCtx.DEF_DEF] = def[S.DEFENCE] + def_card_icons[IconSlot.DEFENCE] + token_pools[TokenSlot.DEF_DEF] + def_ex[IconSlot.DEFENCE]
 
 	_execute_timing_hook(CardData.TimingWindow.BEFORE_DAMAGE, state, context, round_index, card_db, on_event)
@@ -571,11 +686,15 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 
 	var max_protected_tier: int = side[S.CANNOT_ROUT_MAX_TIER]
 
+	if side[S.ASSIGN_DAMAGE_ONE_AT_A_TIME]:
+		return _apply_one_at_a_time_damage(side, total_damage, round_index, is_routing_lethal, hostile_card_id, on_event)
+
 	if side[S.MAXIMIZE_CASUALTIES]:
 		return _apply_maximized_casualties_targeting(side, total_damage, max_protected_tier, hostile_card_id, on_event)
 
-	var track_destroyed: bool = side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null or side[S.REPLACE_CASUALTIES_FX] != null or side[S.REVIVE_UNIT_ROUTED_FX] != null or side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null or side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null
+	var track_destroyed: bool = _should_track_destroyed(side)
 	var destroyed_this_step: Array[Array] = []
+	var any_dmg_destroys: bool = side[S.ANY_DAMAGE_DESTROYS] and not side[S.ALL_UNITS_NO_ABILITY_DESTROY]
 
 	while total_damage > 0:
 		var has_unrouted_units: bool = false
@@ -591,7 +710,21 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 			break
 
 		# STEP 1: PERFECT ABSORPTION (0 DEATHS STRATEGY)
-		var perfect_target: Array = CombatUnitOps.find_perfect_absorption_target(units, total_damage, has_unrouted_units, is_routing_lethal)
+		var can_assign_routed: bool = side[S.CAN_ASSIGN_DAMAGE_TO_ROUTED]
+		var effective_restrict: bool = has_unrouted_units and not can_assign_routed
+		var perfect_target: Array = []
+		if any_dmg_destroys:
+			# Only a unit protected from card-ability destruction (e.g. Custodes) can survive taking non-lethal damage under Deep Strike
+			var prot_unit = side[S.NO_ABILITY_DESTROY_UNIT]
+			if prot_unit != null and prot_unit[U.HP] > total_damage:
+				var eligible_prot: bool = (not effective_restrict or not prot_unit[U.ROUTED]) and not (is_routing_lethal and not prot_unit[U.ROUTED])
+				if eligible_prot:
+					perfect_target = prot_unit
+		else:
+			if can_assign_routed:
+				perfect_target = CombatUnitOps.find_perfect_routed_absorption_target(units, total_damage)
+			if perfect_target.is_empty():
+				perfect_target = CombatUnitOps.find_perfect_absorption_target(units, total_damage, effective_restrict, is_routing_lethal)
 		if not perfect_target.is_empty():
 			if perfect_target[U.ROUTED]:
 				if has_log:
@@ -608,12 +741,14 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 			break
 
 		# STEP 2: LETHAL DAMAGE FALLBACKS
-		var sacrifice_target: Array = CombatUnitOps.find_lethal_sacrifice_target(units, total_damage, round_index, has_unrouted_units, is_routing_lethal)
+		var has_martyrdom: bool = side[S.MARTYRDOM_FX] != null
+		var sacrifice_target: Array = CombatUnitOps.find_lowest_tier_living_unit(units, effective_restrict) if (has_martyrdom or any_dmg_destroys) else CombatUnitOps.find_lethal_sacrifice_target(units, total_damage, round_index, effective_restrict, is_routing_lethal)
 		if sacrifice_target.is_empty():
 			break
 
 		var final_was_routed: bool = sacrifice_target[U.ROUTED]
-		var hp_to_kill: int = sacrifice_target[U.HP]
+		var is_deep_strike_kill: bool = any_dmg_destroys and not CombatUnitOps.is_unit_ability_destroy_protected(side, sacrifice_target)
+		var hp_to_kill: int = 1 if is_deep_strike_kill else sacrifice_target[U.HP]
 		var final_routing_prevented: bool = CombatUnitOps.is_unit_rout_protected(side, sacrifice_target)
 
 		if not final_was_routed and not final_routing_prevented:
@@ -623,10 +758,15 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 			if has_log:
 				on_event.call("ability_triggered", [hostile_card_id, "    AI executes healthy %s: Forced overkill because Routing is Lethal!" % sacrifice_target[U.NAME], "axe_icon"])
 
+		var excess_damage: int = maxi(0, total_damage - hp_to_kill)
 		total_damage -= hp_to_kill
 		CombatUnitOps.destroy_unit(sacrifice_target, side_name, on_event)
 		if track_destroyed:
 			destroyed_this_step.append(sacrifice_target)
+		if has_martyrdom:
+			_trigger_martyrdom_on_kill(side, sacrifice_target, excess_damage, on_event)
+			total_damage = 0
+			break
 
 	if track_destroyed and not destroyed_this_step.is_empty():
 		var parent_state = side[S.PARENT_STATE]
@@ -634,7 +774,136 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 			if destroyed_this_step.size() > 1:
 				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
 			for dead_unit in destroyed_this_step:
-				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event)
+				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
+
+	return newly_routed_units
+
+
+static func _should_track_destroyed(side: Array) -> bool:
+	if side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null or side[S.REPLACE_CASUALTIES_FX] != null or side[S.REVIVE_UNIT_ROUTED_FX] != null or side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null or side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null:
+		return true
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state != null:
+		return parent_state[M.ATTACKER][S.KEEP_OFF_TOKENS_ON_DESTROY_CARD] != 0 or parent_state[M.DEFENDER][S.KEEP_OFF_TOKENS_ON_DESTROY_CARD] != 0
+	return false
+
+
+static func _trigger_martyrdom_on_kill(side: Array, destroyed_unit: Array, excess_lost: int, on_event: Callable) -> void:
+	var mart_fx = side[S.MARTYRDOM_FX]
+	if mart_fx == null:
+		return
+	side[S.MARTYRDOM_FX] = null
+
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state == null:
+		return
+
+	var side_id: int = Side.ATTACKER if is_same(side, parent_state[M.ATTACKER]) else Side.DEFENDER
+	var dice_gain: int = int(mart_fx[0])
+	var pool_type: int = int(mart_fx[1])
+	var mart_card_id: int = int(mart_fx[2])
+
+	if on_event.is_valid():
+		on_event.call("ability_triggered", [mart_card_id, " Martyrdom: %s fell! %d excess damage lost; gaining +%d Defense die!" % [destroyed_unit[U.NAME], excess_lost, dice_gain], "shield_icon"])
+
+	CombatEffectsGeneric.add_dice_to_pool(side, side_id, dice_gain, pool_type, mart_card_id, side, on_event)
+
+
+static func _apply_one_at_a_time_damage(side: Array, total_damage: int, round_index: int, is_routing_lethal: bool, hostile_card_id: int, on_event: Callable) -> Array[Array]:
+	var units: Array = side[S.UNITS]
+	var side_name: String = side[S.NAME]
+	var newly_routed_units: Array[Array] = []
+	var has_log: bool = on_event.is_valid()
+	var maximize: bool = side[S.MAXIMIZE_CASUALTIES]
+	var track_destroyed: bool = _should_track_destroyed(side)
+	var destroyed_this_step: Array[Array] = []
+
+	for pt_idx in range(total_damage):
+		var has_unrouted_units: bool = false
+		var has_any_living_units: bool = false
+		for unit in units:
+			if unit[U.HP] > 0:
+				has_any_living_units = true
+				if not unit[U.ROUTED]:
+					has_unrouted_units = true
+		if not has_any_living_units:
+			break
+
+		var has_martyrdom: bool = side[S.MARTYRDOM_FX] != null
+
+		if maximize:
+			# Priority 1: Destroy any 1-HP living unit
+			var kill_target: Array = []
+			for unit in units:
+				if unit[U.HP] > 0 and unit[U.HP] <= 1:
+					kill_target = unit
+					break
+			if not kill_target.is_empty():
+				var kill_rout_prot: bool = CombatUnitOps.is_unit_rout_protected(side, kill_target)
+				if not kill_target[U.ROUTED] and not kill_rout_prot:
+					newly_routed_units.append(kill_target)
+				CombatUnitOps.destroy_unit(kill_target, side_name, on_event)
+				if track_destroyed:
+					destroyed_this_step.append(kill_target)
+				if has_martyrdom:
+					_trigger_martyrdom_on_kill(side, kill_target, maxi(0, total_damage - 1 - pt_idx), on_event)
+					break
+				continue
+
+			# Priority 2: Rout highest-tier unrouted routable 2+ HP unit (no HP accumulation)
+			var rout_target: Array = CombatUnitOps.find_highest_tier_routable_unit(side)
+			if not rout_target.is_empty():
+				CombatUnitOps.rout_unit(rout_target, side_name, 1, newly_routed_units, on_event)
+				continue
+			# All remaining living units are either already routed or rout-protected with 2+ HP
+			break
+
+		# Standard 1-at-a-time targeting: unrouted first (unless Vanguard allows routed), no HP accumulation across assignments
+		var can_assign_routed: bool = side[S.CAN_ASSIGN_DAMAGE_TO_ROUTED]
+		var effective_restrict: bool = has_unrouted_units and not can_assign_routed
+		var perfect_target: Array = []
+		if can_assign_routed:
+			perfect_target = CombatUnitOps.find_perfect_routed_absorption_target(units, 1)
+		if perfect_target.is_empty():
+			perfect_target = CombatUnitOps.find_perfect_absorption_target(units, 1, effective_restrict, is_routing_lethal)
+		if not perfect_target.is_empty():
+			var remaining_pts: int = total_damage - pt_idx
+			if perfect_target[U.ROUTED]:
+				if has_log:
+					on_event.call("damage_absorbed", [side_name, perfect_target[U.NAME], remaining_pts, true])
+				break
+			var target_routing_prevented: bool = CombatUnitOps.is_unit_rout_protected(side, perfect_target)
+			if target_routing_prevented:
+				if has_log:
+					on_event.call("ability_triggered", [hostile_card_id, " Routing prevented! %s absorbs %d non-accumulating damage without routing." % [perfect_target[U.NAME], remaining_pts], "shield_icon"])
+				break
+			CombatUnitOps.rout_unit(perfect_target, side_name, 1, newly_routed_units, on_event)
+			continue
+
+		# Lethal 1-damage assignment (all eligible units have 1 HP, or routing is lethal)
+		var sacrifice_target: Array = CombatUnitOps.find_lowest_tier_living_unit(units, effective_restrict) if has_martyrdom else CombatUnitOps.find_lethal_sacrifice_target(units, 1, round_index, effective_restrict, is_routing_lethal)
+		if sacrifice_target.is_empty():
+			break
+
+		var final_was_routed: bool = sacrifice_target[U.ROUTED]
+		var final_routing_prevented: bool = CombatUnitOps.is_unit_rout_protected(side, sacrifice_target)
+		if not final_was_routed and not final_routing_prevented:
+			newly_routed_units.append(sacrifice_target)
+
+		CombatUnitOps.destroy_unit(sacrifice_target, side_name, on_event)
+		if track_destroyed:
+			destroyed_this_step.append(sacrifice_target)
+		if has_martyrdom:
+			_trigger_martyrdom_on_kill(side, sacrifice_target, maxi(0, total_damage - 1 - pt_idx), on_event)
+			break
+
+	if track_destroyed and not destroyed_this_step.is_empty():
+		var parent_state = side[S.PARENT_STATE]
+		if parent_state != null:
+			if destroyed_this_step.size() > 1:
+				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
+			for dead_unit in destroyed_this_step:
+				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
 
 	return newly_routed_units
 
@@ -644,7 +913,7 @@ static func _apply_maximized_casualties_targeting(side: Array, total_damage: int
 	var units: Array = side[S.UNITS]
 	var side_name: String = side[S.NAME]
 	var newly_routed_units: Array[Array] = []
-	var track_destroyed: bool = side[S.REINFORCE_ON_GROUND_DESTROY_FX] != null or side[S.REPLACE_CASUALTIES_FX] != null or side[S.REVIVE_UNIT_ROUTED_FX] != null or side[S.SPEND_DIE_REVIVE_ROUTED_FX] != null or side[S.DESTROY_ENEMY_ON_UNIT_DESTROYED_FX] != null
+	var track_destroyed: bool = _should_track_destroyed(side)
 	var destroyed_this_step: Array[Array] = []
 
 	while total_damage > 0:
@@ -659,23 +928,32 @@ static func _apply_maximized_casualties_targeting(side: Array, total_damage: int
 		# Priority 1: Destroy the lowest-health target within kill threshold
 		var best_kill_target: Array = []
 		var min_hp_to_kill: int = 999999
+		var any_dmg_kills: bool = side[S.ANY_DAMAGE_DESTROYS] and not side[S.ALL_UNITS_NO_ABILITY_DESTROY]
 
 		for unit in units:
-			var hp: int = unit[U.HP]
-			if hp > 0 and hp <= total_damage and hp < min_hp_to_kill:
-				min_hp_to_kill = hp
+			var raw_hp: int = unit[U.HP]
+			if raw_hp <= 0:
+				continue
+			var eff_hp: int = 1 if (any_dmg_kills and not CombatUnitOps.is_unit_ability_destroy_protected(side, unit)) else raw_hp
+			if eff_hp <= total_damage and eff_hp < min_hp_to_kill:
+				min_hp_to_kill = eff_hp
 				best_kill_target = unit
 
 		if not best_kill_target.is_empty():
-			var hp_to_kill: int = best_kill_target[U.HP]
+			var hp_to_kill: int = min_hp_to_kill
 			var target_routing_prevented: bool = CombatUnitOps.is_unit_rout_protected(side, best_kill_target)
 			if not best_kill_target[U.ROUTED] and not target_routing_prevented:
 				newly_routed_units.append(best_kill_target)
 
+			var excess_damage: int = maxi(0, total_damage - hp_to_kill)
 			total_damage -= hp_to_kill
 			CombatUnitOps.destroy_unit(best_kill_target, side_name, on_event)
 			if track_destroyed:
 				destroyed_this_step.append(best_kill_target)
+			if side[S.MARTYRDOM_FX] != null:
+				_trigger_martyrdom_on_kill(side, best_kill_target, excess_damage, on_event)
+				total_damage = 0
+				break
 			continue
 
 		# Priority 2: Dump leftover non-lethal damage into highest-tier living unit
@@ -699,7 +977,7 @@ static func _apply_maximized_casualties_targeting(side: Array, total_damage: int
 			if destroyed_this_step.size() > 1:
 				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
 			for dead_unit in destroyed_this_step:
-				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event)
+				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
 
 	return newly_routed_units
 
@@ -736,6 +1014,13 @@ static func _execute_timing_hook(window: int, state: Array, context: Array, roun
 						var eff_type: int = strike_cmd[Fx.TYPE]
 						if EFFECT_RESOLVERS.has(eff_type):
 							EFFECT_RESOLVERS[eff_type].call(strike_cmd, [], player_side, s_id, active_card_id, true, on_event)
+
+					var no_dmg_rout_card: int = player_side[S.NO_DMG_ROUT_CARD]
+					if no_dmg_rout_card != 0:
+						player_side[S.NO_DMG_ROUT_CARD] = 0
+						if has_log:
+							on_event.call("ability_triggered", [no_dmg_rout_card, " %s took 0 damage! Routing opponent's highest-tier unit." % CombatSchema.ROLE_NAMES[s_id], "zap_icon"])
+						CombatEffectsGeneric.execute_rout_highest_tier([], [], player_side, s_id, no_dmg_rout_card, true, on_event)
 
 				# 2. Passive: Custodes Purge the Weak (first routed enemy unit destroyed unless opponent routs another unit)
 				if player_side[S.PURGE_THE_WEAK_ACTIVE]:
@@ -804,7 +1089,7 @@ static func _execute_timing_hook(window: int, state: Array, context: Array, roun
 						on_event.call("ability_triggered", [active_card_id, "Passive Threat Snapped: Ambush conditions met! Demanding survival ransoms.", "boom_icon"])
 						master_header_logged = true
 
-					if opp_side[target_stat_key] >= ransom_cost:
+					if opp_side[target_stat_key] >= ransom_cost and not (target_stat_key == Stat.MORALE and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
 						opp_side[target_stat_key] -= ransom_cost
 						if has_log:
 							on_event.call("ability_triggered", [active_card_id, " Opponent spends %d %s die ransom! %s unit survives." % [ransom_cost, pool_name, unit[U.NAME]], "rally_icon"])
@@ -820,8 +1105,12 @@ static func _execute_timing_hook(window: int, state: Array, context: Array, roun
 				var rc_fx = side_rc[S.REPLACE_CASUALTIES_FX]
 				if rc_fx != null and rc_fx[2]:
 					side_rc[S.REPLACE_CASUALTIES_FX] = null
-					var spawn_tier: int = int(rc_fx[0])
 					var rc_card_id: int = int(rc_fx[1])
+					if side_rc[S.CANNOT_RALLY_OR_REINFORCE]:
+						if has_log:
+							on_event.call("ability_triggered", [rc_card_id, " Replace Casualties blocked: Cannot place reinforcement tokens this round.", "x_icon"])
+						continue
+					var spawn_tier: int = int(rc_fx[0])
 					var bp: Dictionary = FactionRegistry.get_unit_by_tier_blueprint(side_rc[S.FACTION_ID], spawn_tier, not state[M.IS_GROUND])
 					if not bp.is_empty():
 						CombatUnitOps.spawn_unit_from_blueprint(side_rc, bp)
@@ -907,30 +1196,47 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 	if active_card_id == 0 or not card_db.has(active_card_id):
 		return
 
+	var has_log: bool = on_event.is_valid()
+	var role_label: String = CombatSchema.ROLE_NAMES[side_id] if has_log else ""
+	var side: Array = state[side_id]
+
+	# Consume one-shot suppression from Inquisition Blinding Salvo / Faith Guidance on this revealed card
+	var block_general: bool = side[S.BLOCK_NEXT_CARD_GENERAL]
+	var block_unit: bool = side[S.BLOCK_NEXT_CARD_UNIT]
+	side[S.BLOCK_NEXT_CARD_GENERAL] = false
+	side[S.BLOCK_NEXT_CARD_UNIT] = false
+	if block_general and has_log:
+		on_event.call("ability_triggered", [active_card_id, " Blinding Salvo: %s's General abilities on this card are blocked!" % role_label, "x_icon"])
+	if block_unit:
+		var r_idx: int = state[M.ROUND_INDEX]
+		if r_idx >= 0 and r_idx < side[S.UNIT_ABILITIES_UNLOCKED].size():
+			side[S.UNIT_ABILITIES_UNLOCKED][r_idx] = false
+		if has_log:
+			on_event.call("ability_triggered", [active_card_id, " Faith Guidance: %s's Unit abilities on this card are blocked!" % role_label, "x_icon"])
+
 	var card_data: Array = card_db[active_card_id]
 	var effects_list: Array = card_data[CardField.EFFECTS]
 	if effects_list.is_empty():
 		return
 
-	var has_log: bool = on_event.is_valid()
-	var role_label: String = CombatSchema.ROLE_NAMES[side_id] if has_log else ""
-	var side: Array = state[side_id]
-
-	var has_valid_units: bool = true
+	var has_valid_units: bool = not block_unit
 	var resolve_unit_first: bool = false
-	for fx in effects_list:
-		if fx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT:
-			var req_types: Array = fx[Fx.REQ_UNIT_TYPES]
-			if not req_types.is_empty() and not CombatUnitOps.has_active_unit_type(side, req_types):
-				has_valid_units = false
-				if has_log:
-					on_event.call("unit_ability_not_resolved", [role_label, active_card_id, req_types])
-				break
-			if fx[Fx.TYPE] == CardData.EffectType.SET_DICE_LIMIT_FOR_COMBAT:
-				resolve_unit_first = true
+	var unit_req_types: Array = []
+	if has_valid_units:
+		for fx in effects_list:
+			if fx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT:
+				var req_types: Array = fx[Fx.REQ_UNIT_TYPES]
+				if not req_types.is_empty():
+					unit_req_types = req_types
+					if not CombatUnitOps.has_active_unit_type(side, req_types):
+						has_valid_units = false
+						break
+				if fx[Fx.TYPE] == CardData.EffectType.SET_DICE_LIMIT_FOR_COMBAT:
+					resolve_unit_first = true
 
 	var general_phase_started: bool = false
 	var unit_phase_started: bool = false
+	var unit_prereq_rechecked: bool = block_unit
 	var prev_skip_unit: bool = side[S.SKIP_UNIT_ABILITY]
 	side[S.SKIP_UNIT_ABILITY] = false
 
@@ -950,24 +1256,35 @@ static func _resolve_instant_ability(active_card_id: int, card_db: Dictionary, t
 			elif effect_type != CardData.EffectType.MIRROR_OPPONENT_TOKEN_GAINS:
 				print("    -> ⚠️ Engine skipped non-instant or unresolved effect archetype: %d" % effect_type)
 
-		for fx in effects_list:
-			if fx[Fx.ABILITY_BLOCK] != AbilityBlock.GENERAL:
-				continue
-			if not general_phase_started:
-				general_phase_started = true
-				if has_log: on_event.call("ability_block_started", [role_label, "General"])
-			var effect_type: int = fx[Fx.TYPE]
-			if EFFECT_RESOLVERS.has(effect_type):
-				EFFECT_RESOLVERS[effect_type].call(fx, token_pools, side, side_id, active_card_id, has_valid_units, on_event)
-			elif effect_type != CardData.EffectType.MIRROR_OPPONENT_TOKEN_GAINS:
-				print("    -> ⚠️ Engine skipped non-instant or unresolved effect archetype: %d" % effect_type)
+		if not block_general:
+			for fx in effects_list:
+				if fx[Fx.ABILITY_BLOCK] != AbilityBlock.GENERAL:
+					continue
+				if not general_phase_started:
+					general_phase_started = true
+					if has_log: on_event.call("ability_block_started", [role_label, "General"])
+				var effect_type: int = fx[Fx.TYPE]
+				if EFFECT_RESOLVERS.has(effect_type):
+					EFFECT_RESOLVERS[effect_type].call(fx, token_pools, side, side_id, active_card_id, has_valid_units, on_event)
+				elif effect_type != CardData.EffectType.MIRROR_OPPONENT_TOKEN_GAINS:
+					print("    -> ⚠️ Engine skipped non-instant or unresolved effect archetype: %d" % effect_type)
 		side[S.SKIP_UNIT_ABILITY] = prev_skip_unit
 		return
 
 	for fx in effects_list:
 		var is_unit_fx: bool = (fx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT)
-		if is_unit_fx and (not has_valid_units or side[S.SKIP_UNIT_ABILITY]):
+		if not is_unit_fx and block_general:
 			continue
+		if is_unit_fx:
+			if not unit_prereq_rechecked:
+				unit_prereq_rechecked = true
+				# Re-check in case General spawned a required unit (e.g. Rain of Cruelty / Drop Pod Assault)
+				if not has_valid_units and not unit_req_types.is_empty():
+					has_valid_units = CombatUnitOps.has_active_unit_type(side, unit_req_types)
+				if not has_valid_units and has_log:
+					on_event.call("unit_ability_not_resolved", [role_label, active_card_id, unit_req_types])
+			if not has_valid_units or side[S.SKIP_UNIT_ABILITY]:
+				continue
 
 		var effect_type: int = fx[Fx.TYPE]
 
@@ -1003,10 +1320,17 @@ static func _execute_choice_selection(fx: Array, token_pools: Array, side: Array
 
 		match effect_type:
 			CardData.EffectType.RALLY:
-				if CombatUnitOps.has_any_routed_units(side):
+				if not side[S.CANNOT_RALLY_OR_REINFORCE] and CombatUnitOps.has_any_routed_units(side):
 					valid_options.append(sub_fx)
-			CardData.EffectType.GAIN_DICE, CardData.EffectType.GAIN_SPECIFIC_DICE:
+			CardData.EffectType.SPAWN_REINFORCEMENT_TOKEN:
+				if not side[S.CANNOT_RALLY_OR_REINFORCE]:
+					valid_options.append(sub_fx)
+			CardData.EffectType.GAIN_DICE:
 				if CombatUnitOps.get_dice_headroom(side) > 0:
+					valid_options.append(sub_fx)
+			CardData.EffectType.GAIN_SPECIFIC_DICE:
+				var gain_pool_chk: int = sub_fx[Fx.POOL] if sub_fx.size() > Fx.POOL else 0
+				if CombatUnitOps.get_dice_headroom(side) > 0 and not (gain_pool_chk == CardData.DicePoolType.MORALE and side[S.CANNOT_GAIN_OR_SPEND_MORALE]):
 					valid_options.append(sub_fx)
 			CardData.EffectType.LOSE_SPECIFIC_DICE:
 				var lose_ctx: Array = opp_side if target_type == 1 else side
@@ -1066,6 +1390,18 @@ static func _execute_generic_conditional(fx: Array, token_pools: Array, side: Ar
 	var opp_side: Array = parent_state[1 - side_id]
 	var condition_passed: bool = CombatConditions.evaluate(condition_rule, token_pools, side, opp_side, side_id)
 
+	# Crucible of Malediction: block conditional branches whose cost is spending Morale dice
+	if condition_passed and not sub_effects.is_empty():
+		var first_fx: Array = sub_effects[0]
+		var first_type: int = first_fx[Fx.TYPE]
+		var first_pool: int = first_fx[Fx.POOL] if first_fx.size() > Fx.POOL else 0
+		if side[S.CANNOT_GAIN_OR_SPEND_MORALE] and first_pool == CardData.DicePoolType.MORALE:
+			if (first_type == CardData.EffectType.LOSE_SPECIFIC_DICE and first_fx[Fx.TARGET] == CardData.TargetType.SELF) or first_type == CardData.EffectType.SPEND_SPECIFIC_DICE_TO_GAIN_TOKENS:
+				condition_passed = false
+		elif opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE] and not else_effects.is_empty() and condition_rule == CardData.ConditionType.OPPONENT_HAS_MORALE_DICE:
+			if first_type == CardData.EffectType.LOSE_SPECIFIC_DICE and first_fx[Fx.TARGET] == CardData.TargetType.OPPONENT and first_pool == CardData.DicePoolType.MORALE:
+				condition_passed = false
+
 	if condition_passed:
 		if on_event.is_valid():
 			on_event.call("ability_triggered", [card_id, " Executing inner abilities.", "inner_ability_icon"])
@@ -1090,20 +1426,47 @@ static func _execute_play_random_card_and_resolve_abilities(_fx: Array, token_po
 	var parent_state = side[S.PARENT_STATE]
 	if parent_state == null: return
 
+	var rng: RandomNumberGenerator = parent_state[M.RNG]
+	var play_area: Array = side[S.PLAY_AREA]
+	var round_index: int = parent_state[M.ROUND_INDEX]
+	var card_db: Dictionary = parent_state[M.CARD_DB]
+	var has_log: bool = on_event.is_valid()
+
+	# Locate this card's slot in PLAY_AREA so it is discarded back into the combat deck
+	var self_slot: int = -1
+	if round_index >= 0 and round_index < play_area.size() and play_area[round_index] == card_id:
+		self_slot = round_index
+	else:
+		for i in range(play_area.size() - 1, -1, -1):
+			if play_area[i] == card_id:
+				self_slot = i
+				break
+
 	var hand: Array = side[S.HAND]
 	if hand.is_empty():
-		if on_event.is_valid():
-			on_event.call("ability_triggered", [card_id, " Play failed: No cards remaining in hand.", "x_icon"])
+		if self_slot != -1:
+			CombatUnitOps.discard_and_recycle_faceup_card(side, self_slot, rng)
+			if self_slot == round_index:
+				side[S.UNIT_ABILITIES_UNLOCKED][round_index] = false
+		if has_log:
+			on_event.call("ability_triggered", [card_id, " Play failed: No cards remaining in hand. Card discarded back into combat deck.", "x_icon"])
 		return
 
-	var rand_idx: int = CombatSchema.rand_index(hand.size(), parent_state[M.RNG])
-	var chosen_card_id: int = hand.pop_at(rand_idx)
-	CombatUnitOps.add_card_to_play_area(side, chosen_card_id, -1)
+	var rand_idx: int = CombatSchema.rand_index(hand.size(), rng)
+	var chosen_card_id: int = int(hand.pop_at(rand_idx))
 
-	if on_event.is_valid():
+	if self_slot != -1:
+		play_area[self_slot] = chosen_card_id
+		CombatUnitOps.add_specific_card_to_combat_deck(side, card_id, rng)
+		if self_slot == round_index:
+			side[S.UNIT_ABILITIES_UNLOCKED][round_index] = CombatUnitOps.check_card_unit_reqs_met(chosen_card_id, card_db, side)
+	else:
+		CombatUnitOps.add_card_to_play_area(side, chosen_card_id, -1)
+
+	if has_log:
+		on_event.call("ability_triggered", [card_id, " Discarded back into combat deck.", "discard_icon"])
 		on_event.call("ability_triggered", [chosen_card_id, " Played from hand via ability! Triggering card actions...", "cards_played_icon"])
 
-	var card_db: Dictionary = parent_state[M.CARD_DB]
 	_resolve_instant_ability(chosen_card_id, card_db, token_pools, side_id, parent_state, on_event)
 
 
@@ -1178,3 +1541,75 @@ static func _execute_change_of_plans_defend_play_card(_fx: Array, token_pools: A
 
 	var card_db: Dictionary = parent_state[M.CARD_DB]
 	_resolve_instant_ability(chosen_card_id, card_db, token_pools, side_id, parent_state, on_event)
+
+
+static func _resolve_card_ability_block(target_card_id: int, target_block: int, card_db: Dictionary, token_pools: Array, side: Array, side_id: int, on_event: Callable) -> bool:
+	if target_card_id == 0 or not card_db.has(target_card_id):
+		return false
+
+	var card_data: Array = card_db[target_card_id]
+	var effects_list: Array = card_data[CardField.EFFECTS]
+	var resolved_any: bool = false
+
+	for fx in effects_list:
+		if fx[Fx.ABILITY_BLOCK] != target_block:
+			continue
+		var effect_type: int = fx[Fx.TYPE]
+		if EFFECT_RESOLVERS.has(effect_type):
+			resolved_any = true
+			EFFECT_RESOLVERS[effect_type].call(fx, token_pools, side, side_id, target_card_id, true, on_event)
+
+	return resolved_any
+
+
+static func _execute_skitarii_rangers_general_ability(_fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state == null: return
+
+	var round_index: int = parent_state[M.ROUND_INDEX]
+	if round_index >= 1:
+		var prev_card_id: int = side[S.PLAY_AREA][round_index - 1]
+		if prev_card_id != 0 and prev_card_id != card_id:
+			var card_db: Dictionary = parent_state[M.CARD_DB]
+			if on_event.is_valid() and card_db.has(prev_card_id):
+				# Only log copy header if previous card actually has a General effect
+				var prev_effects: Array = card_db[prev_card_id][CardField.EFFECTS]
+				var has_gen: bool = false
+				for pfx in prev_effects:
+					if pfx[Fx.ABILITY_BLOCK] == AbilityBlock.GENERAL and EFFECT_RESOLVERS.has(pfx[Fx.TYPE]):
+						has_gen = true
+						break
+				if has_gen:
+					on_event.call("ability_triggered", [card_id, " Skitarii Rangers: Copying General abilities from previous round's card (#%d)!" % prev_card_id, "cards_played_icon"])
+			if _resolve_card_ability_block(prev_card_id, AbilityBlock.GENERAL, card_db, token_pools, side, side_id, on_event):
+				return
+
+	# Fallback (Round 1, previous card discarded / Skitarii Rangers / no General ability): gain 1 die
+	CombatEffectsGeneric.add_dice_to_pool(side, side_id, 1, 0, card_id, side, on_event)
+
+
+static func _execute_siphoned_vigour_copy_unit_or_gain_dice(_fx: Array, token_pools: Array, side: Array, side_id: int, card_id: int, _units_valid: bool, on_event: Callable) -> void:
+	var parent_state = side[S.PARENT_STATE]
+	if parent_state == null: return
+
+	var round_index: int = parent_state[M.ROUND_INDEX]
+	if round_index >= 1:
+		var prev_card_id: int = side[S.PLAY_AREA][round_index - 1]
+		var card_db: Dictionary = parent_state[M.CARD_DB]
+		if prev_card_id != 0 and card_db.has(prev_card_id):
+			var prev_card_data: Array = card_db[prev_card_id]
+			if int(prev_card_data[CardField.TIER]) <= CardData.CardTier.TIER_2:
+				if on_event.is_valid():
+					var prev_effects: Array = prev_card_data[CardField.EFFECTS]
+					var has_unit: bool = false
+					for pfx in prev_effects:
+						if pfx[Fx.ABILITY_BLOCK] == AbilityBlock.UNIT and EFFECT_RESOLVERS.has(pfx[Fx.TYPE]):
+							has_unit = true
+							break
+					if has_unit:
+						on_event.call("ability_triggered", [card_id, " Siphoned Vigour: Copying Unit abilities from previous round's card (#%d), ignoring requisites!" % prev_card_id, "cards_played_icon"])
+				if _resolve_card_ability_block(prev_card_id, AbilityBlock.UNIT, card_db, token_pools, side, side_id, on_event):
+					return
+
+	# Fallback (Round 1, previous card CL3 / discarded / no Unit ability): gain 1 die
+	CombatEffectsGeneric.add_dice_to_pool(side, side_id, 1, 0, card_id, side, on_event)
