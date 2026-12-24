@@ -775,7 +775,11 @@ static func apply_damage(side: Array, total_damage: int, round_index: int, is_ro
 		var parent_state = side[S.PARENT_STATE]
 		if parent_state != null:
 			if destroyed_this_step.size() > 1:
-				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
+				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool:
+					if a[U.TIER] != b[U.TIER]:
+						return a[U.TIER] > b[U.TIER]
+					return a[U.MATERIEL_COST] > b[U.MATERIEL_COST]
+				)
 			for dead_unit in destroyed_this_step:
 				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
 
@@ -904,7 +908,11 @@ static func _apply_one_at_a_time_damage(side: Array, total_damage: int, round_in
 		var parent_state = side[S.PARENT_STATE]
 		if parent_state != null:
 			if destroyed_this_step.size() > 1:
-				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
+				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool:
+					if a[U.TIER] != b[U.TIER]:
+						return a[U.TIER] > b[U.TIER]
+					return a[U.MATERIEL_COST] > b[U.MATERIEL_COST]
+				)
 			for dead_unit in destroyed_this_step:
 				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
 
@@ -978,7 +986,11 @@ static func _apply_maximized_casualties_targeting(side: Array, total_damage: int
 		var parent_state = side[S.PARENT_STATE]
 		if parent_state != null:
 			if destroyed_this_step.size() > 1:
-				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool: return a[U.TIER] > b[U.TIER])
+				destroyed_this_step.sort_custom(func(a: Array, b: Array) -> bool:
+					if a[U.TIER] != b[U.TIER]:
+						return a[U.TIER] > b[U.TIER]
+					return a[U.MATERIEL_COST] > b[U.MATERIEL_COST]
+				)
 			for dead_unit in destroyed_this_step:
 				CombatEffectsGeneric.check_on_unit_destroyed_triggers(side, dead_unit, parent_state, on_event, true)
 

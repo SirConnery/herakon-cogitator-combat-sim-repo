@@ -28,7 +28,7 @@ static func rally_highest_health_unit(side: Array, side_id: int, card_id: int, o
 	for unit in side[S.UNITS]:
 		var hp: int = unit[U.HP]
 		if hp > 0 and unit[U.ROUTED]:
-			if hp > highest_health:
+			if hp > highest_health or (hp == highest_health and not target_unit.is_empty() and unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]):
 				highest_health = hp
 				target_unit = unit
 
@@ -46,7 +46,7 @@ static func rally_highest_health_specific_unit_type(side: Array, allowed_unit_ty
 	for unit in side[S.UNITS]:
 		var hp: int = unit[U.HP]
 		if hp > 0 and unit[U.ROUTED] and allowed_unit_types.has(unit[U.TYPE]):
-			if hp > highest_health:
+			if hp > highest_health or (hp == highest_health and not target_unit.is_empty() and unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]):
 				highest_health = hp
 				target_unit = unit
 
@@ -160,9 +160,13 @@ static func find_perfect_absorption_target(units: Array, total_damage: int, rest
 		if routing_is_lethal and not is_routed:
 			continue
 
-		if total_damage < hp_left and hp_left < smallest_surviving_hp:
-			smallest_surviving_hp = hp_left
-			perfect_target = unit
+		if total_damage < hp_left:
+			if hp_left < smallest_surviving_hp:
+				smallest_surviving_hp = hp_left
+				perfect_target = unit
+			elif hp_left == smallest_surviving_hp and not perfect_target.is_empty() and is_routed == perfect_target[U.ROUTED]:
+				if (not is_routed and unit[U.MATERIEL_COST] > perfect_target[U.MATERIEL_COST]) or (is_routed and unit[U.MATERIEL_COST] < perfect_target[U.MATERIEL_COST]):
+					perfect_target = unit
 
 	return perfect_target
 
@@ -175,9 +179,10 @@ static func find_perfect_routed_absorption_target(units: Array, total_damage: in
 		var hp_left: int = unit[U.HP]
 		if hp_left <= 0 or not unit[U.ROUTED]:
 			continue
-		if total_damage < hp_left and hp_left < smallest_surviving_hp:
-			smallest_surviving_hp = hp_left
-			perfect_target = unit
+		if total_damage < hp_left:
+			if hp_left < smallest_surviving_hp or (hp_left == smallest_surviving_hp and not perfect_target.is_empty() and unit[U.MATERIEL_COST] < perfect_target[U.MATERIEL_COST]):
+				smallest_surviving_hp = hp_left
+				perfect_target = unit
 
 	return perfect_target
 
@@ -218,6 +223,8 @@ static func find_lethal_sacrifice_target(units: Array, total_damage: int, round_
 			elif abs(priority - lowest_priority) < 0.001 and not sacrifice_target.is_empty():
 				if unit[U.ROUTED] and not sacrifice_target[U.ROUTED]:
 					sacrifice_target = unit
+				elif unit[U.ROUTED] == sacrifice_target[U.ROUTED] and unit[U.MATERIEL_COST] < sacrifice_target[U.MATERIEL_COST]:
+					sacrifice_target = unit
 
 	return sacrifice_target
 
@@ -234,8 +241,11 @@ static func find_highest_health_living_unit(units: Array, restrict_to_unrouted: 
 			if current_hp > max_hp:
 				max_hp = current_hp
 				target = unit
-			elif current_hp == max_hp and not target.is_empty() and unit[U.ROUTED] and not target[U.ROUTED]:
-				target = unit
+			elif current_hp == max_hp and not target.is_empty():
+				if unit[U.ROUTED] and not target[U.ROUTED]:
+					target = unit
+				elif unit[U.ROUTED] == target[U.ROUTED] and unit[U.MATERIEL_COST] < target[U.MATERIEL_COST]:
+					target = unit
 	return target
 
 
@@ -251,30 +261,32 @@ static func find_lowest_tier_living_unit(units: Array, restrict_to_unrouted: boo
 			if tier < lowest_tier:
 				lowest_tier = tier
 				target = unit
-			elif tier == lowest_tier and not target.is_empty() and unit[U.ROUTED] and not target[U.ROUTED]:
-				target = unit
+			elif tier == lowest_tier and not target.is_empty():
+				if unit[U.ROUTED] and not target[U.ROUTED]:
+					target = unit
+				elif unit[U.ROUTED] == target[U.ROUTED] and unit[U.MATERIEL_COST] < target[U.MATERIEL_COST]:
+					target = unit
 	return target
 
 
 static func find_lowest_tier_unit_to_destroy(units: Array) -> Array:
+	var target: Array = []
 	var lowest_tier: int = 9999
 
 	for unit in units:
-		if unit[U.HP] > 0 and unit[U.TIER] < lowest_tier:
-			lowest_tier = unit[U.TIER]
+		if unit[U.HP] <= 0:
+			continue
+		var tier: int = unit[U.TIER]
+		if tier < lowest_tier:
+			lowest_tier = tier
+			target = unit
+		elif tier == lowest_tier and not target.is_empty():
+			if unit[U.ROUTED] and not target[U.ROUTED]:
+				target = unit
+			elif unit[U.ROUTED] == target[U.ROUTED] and unit[U.MATERIEL_COST] < target[U.MATERIEL_COST]:
+				target = unit
 
-	if lowest_tier == 9999:
-		return []
-
-	var first_candidate: Array = []
-	for unit in units:
-		if unit[U.TIER] == lowest_tier and unit[U.HP] > 0:
-			if unit[U.ROUTED]:
-				return unit
-			if first_candidate.is_empty():
-				first_candidate = unit
-
-	return first_candidate
+	return target
 
 
 static func find_lowest_tier_matching_unit(units: Array, required_types: Array) -> Array:
@@ -283,9 +295,11 @@ static func find_lowest_tier_matching_unit(units: Array, required_types: Array) 
 
 	for unit in units:
 		if unit[U.HP] > 0 and not unit[U.ROUTED]:
-			if required_types.has(unit[U.TYPE]) and unit[U.TIER] < lowest_tier:
-				lowest_tier = unit[U.TIER]
-				target = unit
+			if required_types.has(unit[U.TYPE]):
+				var tier: int = unit[U.TIER]
+				if tier < lowest_tier or (tier == lowest_tier and not target.is_empty() and unit[U.MATERIEL_COST] < target[U.MATERIEL_COST]):
+					lowest_tier = tier
+					target = unit
 	return target
 
 
@@ -297,8 +311,9 @@ static func find_lowest_tier_routable_unit(side: Array) -> Array:
 		if unit[U.HP] > 0 and not unit[U.ROUTED]:
 			if is_unit_rout_protected(side, unit):
 				continue
-			if unit[U.TIER] < lowest_tier:
-				lowest_tier = unit[U.TIER]
+			var tier: int = unit[U.TIER]
+			if tier < lowest_tier or (tier == lowest_tier and not target.is_empty() and unit[U.MATERIEL_COST] > target[U.MATERIEL_COST]):
+				lowest_tier = tier
 				target = unit
 	return target
 

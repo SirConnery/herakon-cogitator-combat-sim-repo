@@ -1876,8 +1876,10 @@ static func execute_destroy_lowest_tier(fx: Array, _token_pools: Array, side: Ar
 			if unit_tier < lowest_tier:
 				lowest_tier = unit_tier
 				target_unit = unit
-			elif unit_tier == lowest_tier and target_mode == CardData.DestructionMode.ANY:
-				if is_routed and not target_unit[U.ROUTED]:
+			elif unit_tier == lowest_tier and not target_unit.is_empty():
+				if target_mode == CardData.DestructionMode.ANY and is_routed and not target_unit[U.ROUTED]:
+					target_unit = unit
+				elif (target_mode != CardData.DestructionMode.ANY or is_routed == target_unit[U.ROUTED]) and unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]:
 					target_unit = unit
 
 		if not target_unit.is_empty():
@@ -2027,6 +2029,8 @@ static func execute_destroy_specific_tier_unit_to_gain_tokens(fx: Array, token_p
 			continue
 
 		if target_mode == CardData.DestructionMode.ANY and not is_routed and target_unit[U.ROUTED]:
+			target_unit = unit
+		elif (target_mode != CardData.DestructionMode.ANY or is_routed == target_unit[U.ROUTED]) and unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]:
 			target_unit = unit
 
 	if not target_unit.is_empty():
@@ -2498,17 +2502,18 @@ static func execute_spend_opponent_dice_to_destroy_specific_tier(fx: Array, _tok
 			on_event.call("ability_triggered", [card_id, " Destroy skipped: Opponent has insufficient %s dice." % CombatSchema.POOL_LABELS.get(pool_type, ""), "skip_icon"])
 		return
 
-	# Opponent chooses which CL0 unit to destroy: prefer routed first, then unrouted
+	# Opponent chooses which CL0 unit to destroy: prefer routed first, then unrouted; prefer free reinforcement tokens on tie
 	var target_unit: Array = []
 	for unit in opp_side[S.UNITS]:
 		if unit[U.HP] <= 0 or unit[U.TIER] != target_tier:
 			continue
 		if CombatUnitOps.is_unit_ability_destroy_protected(opp_side, unit):
 			continue
-		if unit[U.ROUTED]:
-			target_unit = unit
-			break
 		if target_unit.is_empty():
+			target_unit = unit
+		elif unit[U.ROUTED] and not target_unit[U.ROUTED]:
+			target_unit = unit
+		elif unit[U.ROUTED] == target_unit[U.ROUTED] and unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]:
 			target_unit = unit
 
 	if target_unit.is_empty():

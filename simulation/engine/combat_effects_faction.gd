@@ -422,8 +422,8 @@ static func execute_armoured_spearhead_general_ability_ground(_fx: Array, _token
 					var routed: bool = unit[U.ROUTED]
 					if pass_idx == 0 and not routed: continue
 					if pass_idx == 1 and routed: continue
-					target_unit = unit
-					break
+					if target_unit.is_empty() or unit[U.MATERIEL_COST] < target_unit[U.MATERIEL_COST]:
+						target_unit = unit
 
 		if not target_unit.is_empty():
 			if has_log:
