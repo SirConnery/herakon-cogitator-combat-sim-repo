@@ -10,13 +10,14 @@ const DICE = CardData.DicePoolType
 const TOK = CardData.CombatTokenType
 const COND = CardData.ConditionType
 const U = CardData.UnitType
+const FILTER = CardData.UnitFilterMode
 
 
 static func register(db: Dictionary) -> void:
 	# --- 16001: Weavefield Protection ---
 	C.card(db, ID.VOTANN_WEAVEFIELD_PROTECTION, "Weavefield Protection", T.STARTER, [0, 1, 0], [],
 		[
-			C.fx(E.GAIN_TOKEN_PER_UNROUTED_UNIT, TGT.SELF, 1, TOK.DEFENSE),
+			C.fx(E.GAIN_TOKEN_PER_UNROUTED_UNIT, TGT.SELF, 1, TOK.DEFENSE, {"max_spend": FILTER.ALL_UNITS}),
 			C.spend_token_for_dice(TOK.DEFENSE, DICE.DEFENSE, 1),
 		],
 		[]
@@ -31,9 +32,11 @@ static func register(db: Dictionary) -> void:
 		],
 		[
 			C.when(COND.HAS_DEFENCE_DICE_AND_HAS_ROUTED_UNITS, [
-				C.lose_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
-				C.rally(1),
-				C.tokens(TGT.SELF, 1, TOK.DEFENSE),
+				C.optional([
+					C.lose_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
+					C.rally(1),
+					C.tokens(TGT.SELF, 1, TOK.DEFENSE),
+				]),
 			]),
 		]
 	)
@@ -41,10 +44,7 @@ static func register(db: Dictionary) -> void:
 	# --- 16003: Call for Backup ---
 	C.card(db, ID.VOTANN_CALL_FOR_BACKUP, "Call for Backup", T.STARTER, [0, 0, 1], [U.HEARTHKYN_WARRIORS, U.BASTION_COMMERCE_VESSELS],
 		[
-			C.when(COND.HAS_DEFENCE_DICE, [
-				C.lose_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
-				C.spawn_reinforcement(1),
-			]),
+			C.optional([C.fx(E.SPEND_SPECIFIC_DICE_TO_SPAWN_REINFORCEMENT, TGT.SELF, 1, DICE.DEFENSE)]),
 		],
 		[C.gain_specific_dice(TGT.SELF, 1, DICE.MORALE)]
 	)
@@ -52,7 +52,15 @@ static func register(db: Dictionary) -> void:
 	# --- 16004: Suppressive Fire ---
 	C.card(db, ID.VOTANN_SUPPRESSIVE_FIRE, "Suppressive Fire", T.STARTER, [1, 0, 0], [U.HEARTHKYN_WARRIORS, U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE)],
-		[C.when(COND.HAS_MORE_OFFENCE_DICE_THAN_OPPONENT, [C.convert_dice(TGT.SELF, 1, DICE.RANDOM, DICE.OFFENSE)])]
+		[
+			C.when(COND.HAS_MORE_OFFENCE_DICE_THAN_OPPONENT, [
+				C.choice([
+					C.convert_dice(TGT.SELF, 1, DICE.DEFENSE, DICE.OFFENSE),
+					C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
+					C.pass_action(),
+				]),
+			]),
+		]
 	)
 
 	# --- 16005: Scan for Enemies ---
@@ -61,7 +69,7 @@ static func register(db: Dictionary) -> void:
 			C.when(COND.IS_NOT_LAST_COMBAT_ROUND, [
 				C.choice([
 					C.tokens(TGT.SELF, 2, TOK.OFFENSE),
-					C.fx(E.GAIN_EXTRA_ICONS_FOR_NEXT_ROUND, TGT.SELF, 2, DICE.OFFENSE),
+					C.delay_next_round([C.tokens(TGT.SELF, 2, TOK.OFFENSE)]),
 				]),
 			], [C.tokens(TGT.SELF, 2, TOK.OFFENSE)]),
 		],
@@ -76,6 +84,7 @@ static func register(db: Dictionary) -> void:
 				C.choice([
 					C.fx(E.GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT, TGT.SELF, 1, DICE.MORALE, {"gain_token_type": TOK.OFFENSE}),
 					C.fx(E.GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT, TGT.SELF, 1, DICE.MORALE, {"gain_token_type": TOK.DEFENSE}),
+					C.fx(E.GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT, TGT.SELF, 1, DICE.MORALE, {"gain_token_type": 0}),
 				]),
 			]),
 		]
@@ -83,12 +92,7 @@ static func register(db: Dictionary) -> void:
 
 	# --- 16007: Scanned Shot ---
 	C.card(db, ID.VOTANN_SCANNED_SHOT, "Scanned Shot", T.TIER_0, [1, 0, 1], [U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
-		[
-			C.when(COND.HAS_CARDS_IN_HAND, [
-				C.fx(E.DISCARD_RANDOM_CARD_FROM_HAND, TGT.SELF),
-				C.tokens(TGT.SELF, 2, TOK.OFFENSE),
-			]),
-		],
+		[C.fx(E.DISCARD_HAND_CARD_FOR_TOKENS, TGT.SELF, 2, TOK.OFFENSE)],
 		[C.fx(E.ADD_ADDITIONAL_DAMAGE_INCREASE_FOR_THIS_ROUND, TGT.SELF, 1)]
 	)
 
@@ -102,8 +106,10 @@ static func register(db: Dictionary) -> void:
 		],
 		[
 			C.when(COND.HAS_AT_LEAST_2_OFFENCE_DICE, [
-				C.lose_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
-				C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE),
+				C.optional([
+					C.lose_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
+					C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE),
+				]),
 			]),
 			C.gain_specific_dice(TGT.SELF, 1, DICE.MORALE),
 		]
@@ -113,10 +119,11 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.VOTANN_PRAGMATIC_WITHDRAWAL, "Pragmatic Withdrawal", T.TIER_0, [2, 0, 0], [U.HEARTHKYN_WARRIORS, U.EINHYR_HEARTHGUARDS, U.BASTION_COMMERCE_VESSELS],
 		[], # Optional strategic retreat (skipped in combat-only sim, like T'au Tactical Retreat)
 		[
-			C.when(COND.HAS_MORALE_DICE,
-				[C.spend_dice_for_tokens(DICE.MORALE, TOK.OFFENSE, 3, 1)],
-				[C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 3, 1)]
-			),
+			C.choice([
+				C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 3, 1),
+				C.spend_dice_for_tokens(DICE.MORALE, TOK.OFFENSE, 3, 1),
+				C.pass_action(),
+			]),
 		]
 	)
 
@@ -140,7 +147,11 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.VOTANN_ARMOUR_OF_THE_FORGE, "Armour of the Forge", T.TIER_2, [0, 2, 1], [U.HERNKYN_PIONEERS, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
-			C.spend_dice_for_tokens(DICE.DEFENSE, TOK.DEFENSE, 1, 2),
+			C.choice([
+				C.spend_dice_for_tokens(DICE.DEFENSE, TOK.DEFENSE, 1, 2),
+				C.spend_dice_for_tokens(DICE.DEFENSE, TOK.DEFENSE, 1, 1),
+				C.pass_action(),
+			]),
 		],
 		[
 			C.choice([
@@ -155,7 +166,12 @@ static func register(db: Dictionary) -> void:
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
 			C.tokens(TGT.SELF, 1, TOK.OFFENSE),
-			C.reroll(TGT.SELF, 1),
+			C.choice([
+				C.reroll(TGT.SELF, 1, DICE.OFFENSE),
+				C.reroll(TGT.SELF, 1, DICE.DEFENSE),
+				C.reroll(TGT.SELF, 1, DICE.MORALE),
+				C.pass_action(),
+			]),
 		],
 		[
 			C.tokens(TGT.SELF, 2, TOK.DEFENSE),
@@ -166,25 +182,12 @@ static func register(db: Dictionary) -> void:
 	# --- 16013: Swift Approach ---
 	C.card(db, ID.VOTANN_SWIFT_APPROACH, "Swift Approach", T.TIER_2, [1, 1, 1], [U.HERNKYN_PIONEERS, U.STRONGHOLD_COMMERCE_VESSELS],
 		[
-			C.when(COND.OPPONENT_HAS_MORALE_DICE,
-				[C.lose_specific_dice(TGT.OPPONENT, 1, DICE.MORALE)],
-				[
-					C.choice([
-						C.tokens(TGT.SELF, 3, TOK.OFFENSE),
-						C.tokens(TGT.SELF, 3, TOK.DEFENSE),
-					]),
-				]
-			),
+			C.choice([
+				C.fx(E.SWIFT_APPROACH_ABILITY, TGT.SELF, 3, TOK.OFFENSE),
+				C.fx(E.SWIFT_APPROACH_ABILITY, TGT.SELF, 3, TOK.DEFENSE),
+			]),
 		],
-		[
-			C.when(COND.OPPONENT_HAS_MORALE_DICE,
-				[C.lose_specific_dice(TGT.OPPONENT, 1, DICE.MORALE)],
-				[
-					C.tokens(TGT.SELF, 2, TOK.OFFENSE),
-					C.tokens(TGT.SELF, 2, TOK.DEFENSE),
-				]
-			),
-		]
+		[C.fx(E.SWIFT_APPROACH_ABILITY, TGT.SELF, 2, 0)]
 	)
 
 	# --- 16014: Void in Our Veins ---
@@ -194,19 +197,20 @@ static func register(db: Dictionary) -> void:
 			C.choice([
 				C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
 				C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.DEFENSE),
+				C.pass_action(),
 			]),
 		],
 		[C.spawn_unit(U.BASTION_COMMERCE_VESSELS, 1)]
 	)
 
 	# --- 16015: Ancestors Are Watching ---
+	# 50/50 stage-scaled real unit moves in from adjacent area -> if it moves in, gain +3 (Offense) or +3 (Defense)
 	C.card(db, ID.VOTANN_ANCESTORS_ARE_WATCHING, "Ancestors Are Watching", T.TIER_3, [2, 2, 0], [U.HEKATON_LAND_FORTRESSES, U.STRONGHOLD_COMMERCE_VESSELS],
 		[],
 		[
-			C.spawn_reinforcement(1),
 			C.choice([
-				C.tokens(TGT.SELF, 3, TOK.OFFENSE),
-				C.tokens(TGT.SELF, 3, TOK.DEFENSE),
+				C.fx(E.ANCESTORS_ARE_WATCHING_SPAWN, TGT.SELF, 3, TOK.OFFENSE),
+				C.fx(E.ANCESTORS_ARE_WATCHING_SPAWN, TGT.SELF, 3, TOK.DEFENSE),
 			]),
 		]
 	)
@@ -221,7 +225,23 @@ static func register(db: Dictionary) -> void:
 			]),
 			C.fx(E.DRAW_COMBAT_CARDS, TGT.SELF, 1),
 		],
-		[C.lose_dice(TGT.OPPONENT, 3)]
+		[
+			C.choice([
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.OFFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.DEFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.MORALE),
+			]),
+			C.choice([
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.OFFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.DEFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.MORALE),
+			]),
+			C.choice([
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.OFFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.DEFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.MORALE),
+			]),
+		]
 	)
 
 	# --- 16017: Return to Ancestors ---
@@ -229,8 +249,11 @@ static func register(db: Dictionary) -> void:
 		[
 			C.choice([
 				C.convert_dice(TGT.SELF, 2, DICE.DEFENSE, DICE.OFFENSE),
+				C.convert_dice(TGT.SELF, 1, DICE.DEFENSE, DICE.OFFENSE),
 				C.convert_dice(TGT.SELF, 2, DICE.MORALE, DICE.OFFENSE),
+				C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
+				C.pass_action(),
 			]),
 		],
-		[] # Strategic-layer materiel refund on unit destruction (skipped in combat-only sim)
+		[C.fx(E.PRIME_MATERIEL_REFUND_MINUS_ONE, TGT.SELF)]
 	)

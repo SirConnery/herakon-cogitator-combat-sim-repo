@@ -92,13 +92,15 @@ static func destroy_unit(unit: Array, role_or_name: String, on_event: Callable) 
 		on_event.call("unit_destroyed", [role_or_name, unit[U.NAME], pre_death_hp, pre_death_routed])
 
 
-static func retreat_unit(unit: Array, role_or_name: String, on_event: Callable) -> void:
+static func retreat_unit(unit: Array, role_or_name: String, on_event: Callable, side: Array = []) -> void:
 	var pre_death_hp: int = unit[U.HP]
 	var pre_death_routed: bool = unit[U.ROUTED]
 
 	unit[U.HP] = 0
 	unit[U.ROUTED] = true
 	unit[U.RETREATED] = true
+	if not side.is_empty():
+		side[S.UNITS_RETREATED_THIS_ROUND] = true
 
 	if on_event.is_valid():
 		on_event.call("unit_retreated", [role_or_name, unit[U.NAME], pre_death_hp, pre_death_routed])
@@ -130,6 +132,8 @@ static func spawn_returned_copy(side: Array, original_unit: Array, start_routed:
 		)
 	new_unit[U.MATERIEL_COST] = original_unit[U.MATERIEL_COST]
 	new_unit[U.ROUTED] = start_routed
+	if side[S.ROUND_HP_CAP] > 0:
+		new_unit[U.HP] = mini(new_unit[U.HP], side[S.ROUND_HP_CAP])
 	side[S.UNITS].append(new_unit)
 
 
@@ -138,15 +142,16 @@ static func calculate_destroyed_materiel(side: Array) -> int:
 	for unit in side[S.UNITS]:
 		if unit[U.HP] <= 0 and not unit[U.RETREATED] and not unit[U.RETURNED]:
 			total += unit[U.MATERIEL_COST]
-	return total
+	return maxi(0, total - int(side[S.MATERIEL_REFUNDED]))
 
 
 # ==============================================================================
 # UNIT TARGET SEARCHERS (Return flat unit Array directly, or [] if none)
 # ==============================================================================
 
-static func find_perfect_absorption_target(units: Array, total_damage: int, restrict_to_unrouted: bool, routing_is_lethal: bool) -> Array:
+static func find_perfect_absorption_target(units: Array, total_damage: int, restrict_to_unrouted: bool, routing_is_lethal: bool, side: Array = []) -> Array:
 	var perfect_target: Array = []
+	var best_prot: bool = false
 	var smallest_surviving_hp: int = 9999
 
 	for unit in units:
@@ -157,16 +162,24 @@ static func find_perfect_absorption_target(units: Array, total_damage: int, rest
 		var is_routed: bool = unit[U.ROUTED]
 		if restrict_to_unrouted and is_routed:
 			continue
+		var is_rout_prot: bool = (not is_routed) and (not side.is_empty()) and is_unit_rout_protected(side, unit)
 		if routing_is_lethal and not is_routed:
-			continue
+			var safe_from_ambush: bool = is_rout_prot or ((not side.is_empty()) and is_unit_ability_destroy_protected(side, unit))
+			if not safe_from_ambush:
+				continue
 
 		if total_damage < hp_left:
-			if hp_left < smallest_surviving_hp:
+			if is_rout_prot and not best_prot:
+				best_prot = true
 				smallest_surviving_hp = hp_left
 				perfect_target = unit
-			elif hp_left == smallest_surviving_hp and not perfect_target.is_empty() and is_routed == perfect_target[U.ROUTED]:
-				if (not is_routed and unit[U.MATERIEL_COST] > perfect_target[U.MATERIEL_COST]) or (is_routed and unit[U.MATERIEL_COST] < perfect_target[U.MATERIEL_COST]):
+			elif is_rout_prot == best_prot:
+				if hp_left < smallest_surviving_hp:
+					smallest_surviving_hp = hp_left
 					perfect_target = unit
+				elif hp_left == smallest_surviving_hp and not perfect_target.is_empty() and is_routed == perfect_target[U.ROUTED]:
+					if (not is_routed and unit[U.MATERIEL_COST] > perfect_target[U.MATERIEL_COST]) or (is_routed and unit[U.MATERIEL_COST] < perfect_target[U.MATERIEL_COST]):
+						perfect_target = unit
 
 	return perfect_target
 
@@ -431,6 +444,48 @@ static func count_tier_0_units(side: Array) -> int:
 	return count
 
 
+static func count_unrouted_tier_0_units(side: Array) -> int:
+	var count: int = 0
+	for unit in side[S.UNITS]:
+		if unit[U.TIER] == 0 and unit[U.HP] > 0 and not unit[U.ROUTED]:
+			count += 1
+	return count
+
+
+static func count_routed_units(side: Array) -> int:
+	var count: int = 0
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and unit[U.ROUTED]:
+			count += 1
+	return count
+
+
+static func has_destroyable_routed_unit_up_to_tier(side: Array, max_tier: int) -> bool:
+	if side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return false
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and unit[U.ROUTED] and unit[U.TIER] <= max_tier and not is_unit_ability_destroy_protected(side, unit):
+			return true
+	return false
+
+
+static func has_destroyable_unit_of_tier(side: Array, tier_value: int) -> bool:
+	if side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return false
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and unit[U.TIER] == tier_value and not is_unit_ability_destroy_protected(side, unit):
+			return true
+	return false
+
+
+static func has_unrouted_unit_of_tier(side: Array, tier_value: int) -> bool:
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and not unit[U.ROUTED]:
+			if tier_value < 0 or unit[U.TIER] == tier_value:
+				return true
+	return false
+
+
 static func calculate_current_morale_from_units(side: Array) -> int:
 	var total: int = 0
 	for unit in side[S.UNITS]:
@@ -472,6 +527,43 @@ static func has_any_unrouted_units(side: Array) -> bool:
 		if unit[U.HP] > 0 and not unit[U.ROUTED]:
 			return true
 	return false
+
+
+static func has_any_routable_units(side: Array) -> bool:
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and not unit[U.ROUTED] and not is_unit_rout_protected(side, unit):
+			return true
+	return false
+
+
+static func has_any_destroyable_routed_units(side: Array) -> bool:
+	if side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return false
+	for unit in side[S.UNITS]:
+		if unit[U.HP] > 0 and unit[U.ROUTED] and not is_unit_ability_destroy_protected(side, unit):
+			return true
+	return false
+
+
+static func find_highest_tier_destroyable_unit(side: Array) -> Array:
+	if side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return []
+	var target: Array = []
+	var max_tier: int = -1
+	for unit in side[S.UNITS]:
+		if unit[U.HP] <= 0 or is_unit_ability_destroy_protected(side, unit):
+			continue
+		var t: int = unit[U.TIER]
+		if t > max_tier:
+			max_tier = t
+			target = unit
+		elif t == max_tier and not target.is_empty():
+			# Within the same tier, prefer unrouted threats, then higher materiel value
+			if not unit[U.ROUTED] and target[U.ROUTED]:
+				target = unit
+			elif unit[U.ROUTED] == target[U.ROUTED] and unit[U.MATERIEL_COST] > target[U.MATERIEL_COST]:
+				target = unit
+	return target
 
 
 static func has_routed_unit_of_specific_tier(side: Array, tier_value: int) -> bool:
@@ -570,22 +662,65 @@ static func is_unit_ability_destroy_protected(side: Array, unit: Array) -> bool:
 	return protected_unit != null and is_same(unit, protected_unit)
 
 
-static func is_routing_lethal(my_side: Array, opp_side: Array) -> bool:
+static func is_unit_retreat_protected(side: Array, unit: Array) -> bool:
+	if side.is_empty() or not side[S.NO_ROUT_UNIT_BLOCKS_RETREAT]:
+		return false
+	var protected_unit = side[S.NO_ROUT_OR_RETREAT_UNIT]
+	return protected_unit != null and is_same(unit, protected_unit)
+
+
+static func has_any_retreatable_routed_unit(side: Array) -> bool:
+	if side.is_empty():
+		return false
+	for u in side[S.UNITS]:
+		if u[U.HP] > 0 and u[U.ROUTED] and not is_unit_retreat_protected(side, u):
+			return true
+	return false
+
+
+static func is_ambush_routing_lethal(my_side: Array, opp_side: Array) -> bool:
 	var fx = opp_side[S.ROUT_DESTRUCTION_FX]
-	if fx == null:
+	if fx == null or my_side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
 		return false
 
 	var ransom_cost: int = fx[Fx.VALUE]
 	var source_pool_type: int = fx[Fx.POOL]
 	var target_stat_key: int = CombatSchema.STAT_BY_POOL.get(source_pool_type, -1)
 
-	if target_stat_key != -1 and my_side[target_stat_key] < ransom_cost:
+	if target_stat_key == -1:
+		return false
+	if target_stat_key == Stat.MORALE and my_side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
 		return true
-	return false
+	return my_side[target_stat_key] < ransom_cost
+
+
+static func is_stalker_routing_lethal(my_side: Array, opp_side: Array) -> bool:
+	var stalker_fx = opp_side[S.SPEND_DICE_TO_DESTROY_ROUTED_FX]
+	if stalker_fx == null or my_side[S.ALL_UNITS_NO_ABILITY_DESTROY]:
+		return false
+	var st_cost: int = int(stalker_fx[0])
+	var st_stat: int = int(stalker_fx[1])
+	if st_stat < 0:
+		return false
+	if st_stat == Stat.MORALE and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE]:
+		return false
+	return opp_side[st_stat] >= st_cost
+
+
+static func is_routing_lethal(my_side: Array, opp_side: Array) -> bool:
+	return is_ambush_routing_lethal(my_side, opp_side) or is_stalker_routing_lethal(my_side, opp_side)
 
 
 static func is_rout_destruction_active(opp_side: Array) -> bool:
-	return opp_side[S.ROUT_DESTRUCTION_FX] != null
+	if opp_side[S.ROUT_DESTRUCTION_FX] != null:
+		return true
+	var stalker_fx = opp_side[S.SPEND_DICE_TO_DESTROY_ROUTED_FX]
+	if stalker_fx != null:
+		var st_cost: int = int(stalker_fx[0])
+		var st_stat: int = int(stalker_fx[1])
+		if st_stat >= 0 and not (st_stat == Stat.MORALE and opp_side[S.CANNOT_GAIN_OR_SPEND_MORALE]) and opp_side[st_stat] >= st_cost:
+			return true
+	return false
 
 
 static func get_current_combat_round_index(side: Array) -> int:
@@ -698,7 +833,7 @@ static func validate_token_type(token_type: int) -> int:
 	return token_type
 
 
-static func gain_or_lose_tokens(token_pools: Array, side_id: int, token_type: int, amount: int, is_opponent: bool = false, state: Variant = null) -> void:
+static func gain_or_lose_tokens(token_pools: Array, side_id: int, token_type: int, amount: int, is_opponent: bool = false, state: Variant = null, allow_weirdboyz_mirror: bool = true, on_event: Callable = Callable()) -> void:
 	var verified_type: int = validate_token_type(token_type)
 	var subject_id: int = (1 - side_id) if is_opponent else side_id
 
@@ -714,12 +849,40 @@ static func gain_or_lose_tokens(token_pools: Array, side_id: int, token_type: in
 	if token_idx >= 0 and token_idx < token_pools.size():
 		token_pools[token_idx] = max(0, token_pools[token_idx] + amount)
 
+	# Ork Weirdboyz (3010) passive aura: each unlocked faceup copy mirrors every opponent token gain
+	if amount > 0 and allow_weirdboyz_mirror and state != null:
+		var opp_id: int = 1 - subject_id
+		var opp_side: Array = state[opp_id]
+		var opp_play_area: Array = opp_side[S.PLAY_AREA]
+		var opp_unlocked: Array = opp_side[S.UNIT_ABILITIES_UNLOCKED]
+		var active_copies: int = 0
+		for i in range(opp_play_area.size()):
+			if opp_play_area[i] == 3010:
+				if i < opp_unlocked.size():
+					if opp_unlocked[i]:
+						active_copies += 1
+				else:
+					active_copies += 1
+		if active_copies > 0:
+			var mirrored_amount: int = amount * active_copies
+			var opp_idx: int = opp_id * 2 + offset
+			var before_opp: int = int(token_pools[opp_idx]) if (opp_idx >= 0 and opp_idx < token_pools.size()) else 0
+			gain_or_lose_tokens(token_pools, opp_id, verified_type, mirrored_amount, false, state, false, on_event)
+			var actual_gained: int = (int(token_pools[opp_idx]) - before_opp) if (opp_idx >= 0 and opp_idx < token_pools.size()) else 0
+			if actual_gained > 0 and on_event.is_valid():
+				var tok_sym: String = "⚔️" if verified_type == CardData.CombatTokenType.OFFENSE else "🛡️"
+				var opp_base: int = opp_id * 2
+				on_event.call("ability_triggered", [3010, " Weirdboyz (Aura): Mirrored opponent token gain! Gained +%d %s token(s)." % [actual_gained, tok_sym], "crystal_ball_icon"])
+				on_event.call("tokens_updated", [CombatSchema.ROLE_NAMES[opp_id], token_pools[opp_base], token_pools[opp_base + 1]])
 
-static func get_live_card_icons(side: Array, card_db: Dictionary, _up_to_round: int) -> Array[int]:
+
+static func get_live_card_icons(side: Array, card_db: Dictionary, _up_to_round: int, exclude_slot: int = -1) -> Array[int]:
 	var totals: Array[int] = [0, 0, 0]
 	var play_area: Array = side[S.PLAY_AREA]
 
 	for i in range(play_area.size()):
+		if i == exclude_slot:
+			continue
 		var card_id: int = play_area[i]
 		if card_id != 0 and card_db.has(card_id):
 			var card_entry: Array = card_db[card_id]

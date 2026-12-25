@@ -1,6 +1,8 @@
 class_name SimDataCompressor
 extends RefCounted
 
+const BASELINES_DIR := "res://export/baselines"
+
 
 ## Single authoritative builder for the DiagnosticsView summary schema (scales dynamically to any faction count).
 static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
@@ -44,6 +46,7 @@ static func create_empty_summary_package(faction_ids: Array = []) -> Dictionary:
 		"head_to_head_matrix": head_to_head_matrix,
 		"card_stats_cache": card_stats_cache,
 		"card_matchup_cache": card_matchup_cache,
+		"meta": {},
 	}
 
 
@@ -151,3 +154,155 @@ static func save_summary_package(summary_package: Dictionary, destination_path: 
 	var byte_size: int = write_file.get_position()
 	write_file.close()
 	print(">>> Summary Compilation Complete! Saved %.1f KB -> %s" % [float(byte_size) / 1024.0, destination_path])
+
+
+static func load_summary_package(source_path: String) -> Dictionary:
+	var file := FileAccess.open(source_path, FileAccess.READ)
+	if file == null:
+		return {}
+	var data = file.get_var()
+	file.close()
+	if data is Dictionary:
+		return data
+	return {}
+
+
+static func compute_total_matches(summary_package: Dictionary) -> int:
+	var meta = summary_package.get("meta", {})
+	if meta is Dictionary and int(meta.get("total_matches", 0)) > 0:
+		return int(meta["total_matches"])
+	var global_stage: Dictionary = summary_package.get("matrix_cache", {}).get(-1, {})
+	var total_atk_games: int = 0
+	for f_id in global_stage:
+		total_atk_games += int(global_stage[f_id].get("atk_games", 0))
+	return total_atk_games
+
+
+static func format_int_commas(value: int) -> String:
+	var neg: bool = value < 0
+	var s: String = str(absi(value))
+	var out: String = ""
+	var cnt: int = 0
+	for i in range(s.length() - 1, -1, -1):
+		if cnt > 0 and cnt % 3 == 0:
+			out = "," + out
+		out = s[i] + out
+		cnt += 1
+	return ("-" + out) if neg else out
+
+
+static func format_summary_meta(summary_package: Dictionary) -> String:
+	if summary_package.is_empty():
+		return "No data"
+	var matches: int = compute_total_matches(summary_package)
+	var factions: Array = summary_package.get("factions_simulated", [])
+	var f_count: int = factions.size() if not factions.is_empty() else summary_package.get("matrix_cache", {}).get(-1, {}).size()
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append("%s matches" % format_int_commas(matches))
+	parts.append("%d factions" % f_count)
+	var meta = summary_package.get("meta", {})
+	if meta is Dictionary:
+		var ai_lbl: String = str(meta.get("ai_label", ""))
+		if not ai_lbl.is_empty():
+			parts.append(ai_lbl)
+		var ts: String = str(meta.get("timestamp", ""))
+		if not ts.is_empty():
+			parts.append(ts)
+	return " • ".join(parts)
+
+
+static func _sanitize_slug(raw_label: String) -> String:
+	var trimmed: String = raw_label.strip_edges().to_lower()
+	var out: String = ""
+	var last_sep: bool = false
+	for i in range(trimmed.length()):
+		var ch: String = trimmed[i]
+		var code: int = ch.unicode_at(0)
+		var is_alnum: bool = (code >= 48 and code <= 57) or (code >= 97 and code <= 122)
+		if is_alnum:
+			out += ch
+			last_sep = false
+		elif (ch == " " or ch == "-" or ch == "_" or ch == ".") and not last_sep and not out.is_empty():
+			out += "_"
+			last_sep = true
+	out = out.trim_suffix("_")
+	if out.length() > 42:
+		out = out.substr(0, 42).trim_suffix("_")
+	return out if not out.is_empty() else "baseline"
+
+
+static func save_baseline(summary_package: Dictionary, label: String) -> Dictionary:
+	if summary_package.is_empty():
+		return {"ok": false, "path": "", "error": "No current summary data loaded."}
+	if OS.has_feature("web"):
+		return {"ok": false, "path": "", "error": "Saving baselines is only supported on local desktop builds."}
+
+	var copy_pkg: Dictionary = summary_package.duplicate(false)
+	var existing_meta = summary_package.get("meta", {})
+	var meta_copy: Dictionary = existing_meta.duplicate(true) if existing_meta is Dictionary else {}
+	var clean_label: String = label.strip_edges()
+	var ts_display: String = Time.get_datetime_string_from_system(false, true)
+	if clean_label.is_empty():
+		var ai_lbl: String = str(meta_copy.get("ai_label", "Sim"))
+		clean_label = "%s (%s)" % [ai_lbl, ts_display]
+	meta_copy["baseline_label"] = clean_label
+	meta_copy["saved_at"] = ts_display
+	if not meta_copy.has("total_matches"):
+		meta_copy["total_matches"] = compute_total_matches(summary_package)
+	copy_pkg["meta"] = meta_copy
+
+	var ts_slug: String = ts_display.replace("-", "").replace(":", "").replace(" ", "_")
+	var fname: String = "%s_%s.dat" % [ts_slug, _sanitize_slug(clean_label)]
+	var dest_path: String = BASELINES_DIR + "/" + fname
+	save_summary_package(copy_pkg, dest_path)
+
+	if not FileAccess.file_exists(dest_path):
+		return {"ok": false, "path": dest_path, "error": "Failed to write baseline file."}
+	return {"ok": true, "path": dest_path, "label": clean_label, "error": ""}
+
+
+static func list_baselines() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var dir_path: String = ProjectSettings.globalize_path(BASELINES_DIR)
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return entries
+	var dir := DirAccess.open(BASELINES_DIR)
+	if dir == null:
+		return entries
+
+	dir.list_dir_begin()
+	var fname: String = dir.get_next()
+	while not fname.is_empty():
+		if not dir.current_is_dir() and fname.ends_with(".dat"):
+			var full_path: String = BASELINES_DIR + "/" + fname
+			var pkg: Dictionary = load_summary_package(full_path)
+			var meta = pkg.get("meta", {})
+			var label: String = fname.get_basename()
+			if meta is Dictionary and not str(meta.get("baseline_label", "")).is_empty():
+				label = str(meta["baseline_label"])
+			var mtime: int = int(FileAccess.get_modified_time(full_path))
+			entries.append({
+				"label": label,
+				"filename": fname,
+				"path": full_path,
+				"mtime": mtime,
+				"meta_summary": format_summary_meta(pkg),
+			})
+		fname = dir.get_next()
+	dir.list_dir_end()
+
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["mtime"] != b["mtime"]:
+			return a["mtime"] > b["mtime"]
+		return str(a["filename"]) > str(b["filename"])
+	)
+	return entries
+
+
+static func delete_baseline(baseline_path: String) -> bool:
+	if OS.has_feature("web"):
+		return false
+	if not baseline_path.begins_with(BASELINES_DIR + "/") or not baseline_path.ends_with(".dat"):
+		return false
+	var abs_path: String = ProjectSettings.globalize_path(baseline_path)
+	return DirAccess.remove_absolute(abs_path) == OK

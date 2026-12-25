@@ -52,19 +52,33 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.TS_EMBRACE_THE_CHAOS, "Embrace the Chaos", T.STARTER, [0, 0, 1], [U.TZAANGORS, U.RUBRICIAN_FRIGATES],
 		[
 			C.gain_dice(TGT.SELF, 1),
-			C.reroll(TGT.SELF, 2),
+			C.choice([
+				C.reroll(TGT.SELF, 2, DICE.OFFENSE),
+				C.reroll(TGT.SELF, 2, DICE.DEFENSE),
+				C.reroll(TGT.SELF, 2, DICE.MORALE),
+				C.pass_action(),
+			]),
 		],
-		[C.fx(E.EMBRACE_THE_CHAOS_UNIT_ABILITY, TGT.SELF)]
+		[
+			C.when(COND.HAS_AT_LEAST_2_UNITS, [
+				C.when(COND.HAS_ROUTED_UNITS, [
+					C.optional([C.fx(E.EMBRACE_THE_CHAOS_SELF_RETREAT, TGT.SELF)]),
+				]),
+			]),
+			C.when(COND.OPPONENT_HAS_NO_ROUTED_UNITS, [
+				C.fx(E.EMBRACE_THE_CHAOS_OPP_PENALTY, TGT.OPPONENT),
+			]),
+		]
 	)
 
 	# --- 15004: Replace Casualties ---
 	C.card(db, ID.TS_REPLACE_CASUALTIES, "Replace Casualties", T.STARTER, [0, 1, 1], [U.TZAANGORS, U.RUBRICIAN_FRIGATES],
-		[C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE)],
+		[C.optional([C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE)])],
 		[C.fx(E.PRIME_REPLACE_CASUALTIES, TGT.SELF, 0)]
 	)
 
-	# --- 15005: Riddled By Dust ---
-	C.card(db, ID.TS_RIDDLED_BY_DUST, "Riddled By Dust", T.STARTER, [1, 0, 0], [U.TZAANGORS, U.RUBRIC_MARINES, U.RUBRICIAN_FRIGATES],
+	# --- 15005: Riddled by Dust ---
+	C.card(db, ID.TS_RIDDLED_BY_DUST, "Riddled by Dust", T.STARTER, [1, 0, 0], [U.TZAANGORS, U.RUBRIC_MARINES, U.RUBRICIAN_FRIGATES],
 		[C.fx(E.RIDDLED_BY_DUST_GENERAL_ABILITY, TGT.OPPONENT)],
 		[C.tokens(TGT.SELF, 2, TOK.OFFENSE)]
 	)
@@ -83,10 +97,12 @@ static func register(db: Dictionary) -> void:
 				C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
 				C.gain_specific_dice(TGT.SELF, 1, DICE.MORALE),
 			]),
-			C.when(COND.OPPONENT_HAS_UNROUTED_UNITS, [
-				C.when(COND.HAS_MORALE_DICE, [
-					C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
-					C.rout_lowest(TGT.OPPONENT),
+			C.when(COND.OPPONENT_HAS_ROUTABLE_UNITS, [
+				C.when(COND.HAS_SPENDABLE_MORALE_DICE, [
+					C.optional([
+						C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
+						C.rout_lowest(TGT.OPPONENT),
+					]),
 				]),
 			]),
 		],
@@ -120,8 +136,8 @@ static func register(db: Dictionary) -> void:
 			# Optional strategic teleport-out to friendly world skipped in combat-only sim
 		],
 		[
-			C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE),
-			C.spend_dice_for_tokens(DICE.DEFENSE, TOK.DEFENSE, 2, 1),
+			C.optional([C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.MORALE)]),
+			C.optional([C.spend_dice_for_tokens(DICE.DEFENSE, TOK.DEFENSE, 2, 1)]),
 		]
 	)
 
@@ -134,7 +150,7 @@ static func register(db: Dictionary) -> void:
 		[
 			C.fx(E.INCREASE_UNITS_HEALTH_FOR_THIS_ROUND, TGT.SELF, 1, 0, {"gain_per_unit_type": [U.RUBRIC_MARINES]}),
 			C.delay_end([C.fx(E.RESTORE_UNITS_HEALTH_MODIFIER, TGT.SELF)]),
-			C.when(COND.HAS_UNITS, [
+			C.optional([
 				C.destroy_lowest(TGT.SELF, 1),
 				C.spawn_reinforcement(2),
 			]),
@@ -163,13 +179,19 @@ static func register(db: Dictionary) -> void:
 	# --- 15012: Dark Influence (CL2) ---
 	C.card(db, ID.TS_DARK_INFLUENCE, "Dark Influence", T.TIER_2, [0, 2, 0], [U.EXALTED_SORCERERS, U.SILVER_TOWERS],
 		[
-			C.when(COND.OPPONENT_HAS_UNROUTED_UNITS, [
-				C.when(COND.HAS_MORALE_DICE, [
-					C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
-					C.rout_lowest(TGT.OPPONENT),
+			C.when(COND.OPPONENT_HAS_ROUTABLE_UNITS, [
+				C.when(COND.HAS_SPENDABLE_MORALE_DICE, [
+					C.optional([
+						C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
+						C.rout_lowest(TGT.OPPONENT),
+					]),
 				]),
 			]),
-			C.convert_dice(TGT.OPPONENT, 1, DICE.RANDOM, DICE.MORALE),
+			C.choice([
+				C.convert_dice(TGT.OPPONENT, 1, DICE.OFFENSE, DICE.MORALE),
+				C.convert_dice(TGT.OPPONENT, 1, DICE.DEFENSE, DICE.MORALE),
+				C.pass_action(),
+			]),
 		],
 		[
 			C.fx(E.INCREASE_UNITS_HEALTH_FOR_THIS_ROUND, TGT.SELF, 1, 0, {"gain_per_unit_type": [U.RUBRIC_MARINES]}),
@@ -182,7 +204,12 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.TS_DEADLY_DEMISE, "Deadly Demise", T.TIER_3, [3, 0, 0], [U.LORDS_OF_CHANGE, U.SILVER_TOWERS],
 		[
 			C.gain_dice(TGT.SELF, 1),
-			C.reroll(TGT.SELF, 3),
+			C.choice([
+				C.reroll(TGT.SELF, 3, DICE.OFFENSE),
+				C.reroll(TGT.SELF, 3, DICE.DEFENSE),
+				C.reroll(TGT.SELF, 3, DICE.MORALE),
+				C.pass_action(),
+			]),
 		],
 		[
 			C.tokens(TGT.SELF, 2, TOK.OFFENSE),
@@ -193,5 +220,18 @@ static func register(db: Dictionary) -> void:
 	# --- 15014: Chaotic Future (CL3) ---
 	C.card(db, ID.TS_CHAOTIC_FUTURE, "Chaotic Future", T.TIER_3, [1, 1, 1], [U.LORDS_OF_CHANGE, U.SILVER_TOWERS],
 		[C.tokens(TGT.SELF, 2, TOK.DEFENSE)],
-		[C.fx(E.REROLL_ALL_DICE_AND_GAIN_MATCHING_TOKENS, TGT.SELF)]
+		[
+			C.optional([
+				C.fx(E.REROLL_ALL_DICE_AND_GAIN_MATCHING_TOKENS, TGT.SELF),
+				C.choice([
+					C.reroll_all(TGT.SELF, DICE.OFFENSE),
+					C.reroll_all(TGT.SELF, DICE.DEFENSE),
+					C.reroll_all(TGT.SELF, DICE.MORALE),
+					C.fx(E.REROLL_ALL_TWO_POOLS, TGT.SELF, 0, DICE.OFFENSE, {"gain_dice_type": DICE.DEFENSE}),
+					C.fx(E.REROLL_ALL_TWO_POOLS, TGT.SELF, 0, DICE.OFFENSE, {"gain_dice_type": DICE.MORALE}),
+					C.fx(E.REROLL_ALL_TWO_POOLS, TGT.SELF, 0, DICE.DEFENSE, {"gain_dice_type": DICE.MORALE}),
+					C.pass_action(),
+				]),
+			]),
+		]
 	)

@@ -30,8 +30,8 @@ static func register(db: Dictionary) -> void:
 		[]
 	)
 
-	# --- 1003: Fury of the Ultramar ---
-	C.card(db, ID.SM_FURY_OF_THE_ULTRAMAR, "Fury of the Ultramar", T.STARTER, [1, 0, 0], [U.SPACE_MARINES, U.STRIKE_CRUISERS],
+	# --- 1003: Fury of Ultramar ---
+	C.card(db, ID.SM_FURY_OF_THE_ULTRAMAR, "Fury of Ultramar", T.STARTER, [1, 0, 0], [U.SPACE_MARINES, U.STRIKE_CRUISERS],
 		[
 			C.reroll(TGT.OPPONENT, 1, DICE.DEFENSE),
 			C.choice([
@@ -39,17 +39,29 @@ static func register(db: Dictionary) -> void:
 				C.pass_action(),
 			]),
 		],
-		[C.when(COND.OPPONENT_HAS_TWO_OR_MORE_DEFENSE_TOKENS, [C.tokens(TGT.OPPONENT, -2, TOK.DEFENSE)], [C.lose_specific_dice(TGT.OPPONENT, 1, DICE.DEFENSE)])]
+		[
+			C.choice([
+				C.tokens(TGT.OPPONENT, -2, TOK.DEFENSE),
+				C.lose_specific_dice(TGT.OPPONENT, 1, DICE.DEFENSE),
+			]),
+		]
 	)
 
 	# --- 1004: Blessed Power Armour ---
 	C.card(db, ID.SM_BLESSED_POWER_ARMOUR, "Blessed Power Armour", T.STARTER, [0, 1, 0], [U.SPACE_MARINES, U.STRIKE_CRUISERS],
 		[C.tokens(TGT.SELF, 2, TOK.DEFENSE)],
-		[C.convert_dice(TGT.SELF, 2, DICE.RANDOM, DICE.DEFENSE)]
+		[
+			C.choice([
+				C.convert_dice(TGT.SELF, 2, DICE.OFFENSE, DICE.DEFENSE),
+				C.convert_dice(TGT.SELF, 2, DICE.MORALE, DICE.DEFENSE),
+				C.convert_dice(TGT.SELF, 2, DICE.RANDOM, DICE.DEFENSE),
+				C.pass_action(),
+			]),
+		]
 	)
 
-	# --- 1005: Faith In the Emperor ---
-	C.card(db, ID.SM_COMBAT_FAITH_IN_EMPEROR, "Faith In the Emperor", T.STARTER, [0, 0, 1], [U.SCOUTS],
+	# --- 1005: Faith in the Emperor ---
+	C.card(db, ID.SM_COMBAT_FAITH_IN_EMPEROR, "Faith in the Emperor", T.STARTER, [0, 0, 1], [U.SCOUTS, U.SPACE_MARINES, U.STRIKE_CRUISERS],
 		[C.gain_dice(TGT.SELF, 1)],
 		[
 			C.choice([
@@ -95,7 +107,13 @@ static func register(db: Dictionary) -> void:
 
 	# --- 1009: Veteran Scouts ---
 	C.card(db, ID.SM_VETERAN_SCOUTS, "Veteran Scouts", T.TIER_0, [1, 1, 1], [U.SCOUTS, U.STRIKE_CRUISERS],
-		[C.fx(E.GAIN_TOKEN_PER_SPECIFIC_DICE, TGT.SELF, 1, DICE.MORALE, {"max_spend": 0})],
+		[
+			C.choice([
+				C.fx(E.GAIN_TOKEN_PER_SPECIFIC_DICE, TGT.SELF, 1, DICE.MORALE, {"max_spend": TOK.OFFENSE}),
+				C.fx(E.GAIN_TOKEN_PER_SPECIFIC_DICE, TGT.SELF, 1, DICE.MORALE, {"max_spend": TOK.DEFENSE}),
+				C.fx(E.GAIN_TOKEN_PER_SPECIFIC_DICE, TGT.SELF, 1, DICE.MORALE, {"max_spend": 0}),
+			]),
+		],
 		[]
 	)
 
@@ -103,7 +121,7 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.SM_SHOW_NO_FEAR, "Show No Fear", T.TIER_2, [0, 2, 1], [U.SPACE_MARINES, U.STRIKE_CRUISERS],
 		[C.fx(E.PREVENT_ROUTING_THIS_ROUND, TGT.SELF)],
 		[
-			C.when(COND.HAS_MORALE_DICE, [
+			C.when(COND.HAS_MORALE_AND_RALLYABLE_UNITS, [
 				C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
 				C.rally_all(),
 			]),
@@ -112,7 +130,16 @@ static func register(db: Dictionary) -> void:
 
 	# --- 1011: Break the Line ---
 	C.card(db, ID.SM_BREAK_THE_LINE, "Break the Line", T.TIER_2, [1, 2, 0], [U.LAND_RAIDERS, U.BATTLE_BARGES],
-		[C.convert_dice_random(TGT.SELF, 3, DICE.MORALE)],
+		[
+			C.when(COND.HAS_SPENDABLE_MORALE_DICE, [
+				C.choice([
+					C.convert_dice(TGT.SELF, 3, DICE.MORALE, DICE.OFFENSE),
+					C.convert_dice(TGT.SELF, 3, DICE.MORALE, DICE.DEFENSE),
+					C.convert_dice_random(TGT.SELF, 3, DICE.MORALE),
+					C.pass_action(),
+				]),
+			]),
+		],
 		[C.fx(E.DISCARD_WORST_FACEUP_CARD, TGT.OPPONENT, 1)]
 	)
 
@@ -125,14 +152,24 @@ static func register(db: Dictionary) -> void:
 	# --- 1013: Emperor's Might ---
 	C.card(db, ID.SM_EMPERORS_MIGHT, "Emperor's Might", T.TIER_3, [3, 0, 0], [U.WARLORD_TITANS, U.BATTLE_BARGES],
 		[C.gain_dice(TGT.SELF, 2)],
-		[C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 2)]
+		[
+			C.choice([
+				C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 2),
+				C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 2, 1),
+				C.pass_action(),
+			]),
+		]
 	)
 
 	# --- 1014: Emperor's Glory ---
-	C.card(db, ID.SM_EMPERORS_GLORY, "Emperor's Glory", T.TIER_3, [2, 2, 0], [U.WARLORD_TITANS, U.BATTLE_BARGES],
+	C.card(db, ID.SM_EMPERORS_GLORY, "Emperor's Glory", T.TIER_3, [0, 2, 2], [U.WARLORD_TITANS, U.BATTLE_BARGES],
 		[C.gain_dice(TGT.SELF, 2)],
 		[
 			C.rally_all(),
-			C.fx(E.CONVERT_SAFE_DICE_TO_MORALE, TGT.SELF),
+			C.choice([
+				C.fx(E.CONVERT_SAFE_DICE_TO_MORALE, TGT.SELF, 0),
+				C.fx(E.CONVERT_SAFE_DICE_TO_MORALE, TGT.SELF, 1),
+				C.pass_action(),
+			]),
 		]
 	)

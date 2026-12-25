@@ -54,6 +54,9 @@ const CARDS_ALL_FACTIONS_TOP_TEN = preload("uid://4jdu0mca08bf")
 # -- MATERIEL LOST TAB ---
 @onready var materiel_lost_tab: MaterielLostTab = %MaterielLost
 
+# -- COMPARE TAB ---
+@onready var compare_tab: CompareTab = %Compare
+
 
 # --- CONTROLLER REFS ---
 @onready var ui: UI = owner
@@ -178,6 +181,9 @@ func populate_diagnostics_dashboard() -> void:
 
 	if materiel_lost_tab != null:
 		materiel_lost_tab.populate_materiel_dashboard(matrix_cache, head_to_head_matrix)
+
+	if compare_tab != null:
+		compare_tab.populate_compare_dashboard(summary_package)
 
 	# DEPLOY TARGETED MATCHUP FEEDS TO ALL STAGE SUBSYSTEMS
 	_render_matchup_stage_group(head_to_head_matrix[-1], matchups_overall_values, "overall_rate", "overall_wins", active_factions)

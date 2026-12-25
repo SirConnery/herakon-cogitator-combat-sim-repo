@@ -215,7 +215,7 @@ func _execute_simulation_heavy_lifting() -> void:
 				rng.randomize()
 				var ai_scratch_rngs: Array = []
 				if atk_ai_worlds > 0 or def_ai_worlds > 0:
-					ai_scratch_rngs = [RandomNumberGenerator.new(), RandomNumberGenerator.new()]
+					ai_scratch_rngs = [RandomNumberGenerator.new(), RandomNumberGenerator.new(), CombatSchema.create_rollout_scratch()]
 
 				for i in range(iterations_per_matchup):
 					var att_count: int = rng.randi_range(1, 5)
@@ -253,6 +253,7 @@ func _execute_simulation_heavy_lifting() -> void:
 					var atk_side: Array = CombatSchema.create_side("", job_atk_id, _build_match_units(attacker_blueprint["selected_units"]), atk_deck, atk_hand)
 					var def_side: Array = CombatSchema.create_side("", job_def_id, _build_match_units(defender_blueprint["selected_units"]), def_deck, def_hand)
 					var match_state: Array = CombatSchema.create_match_state(atk_side, def_side, flat_card_db, is_ground, rng)
+					match_state[CombatSchema.M.GAME_STAGE] = job_stage
 
 					var attacker_won: bool = SimCombatEngine.run_full_match(match_state, flat_card_db, empty_callback, atk_ai_worlds, def_ai_worlds, ai_scratch_rngs, atk_ai_mode, def_ai_mode)
 					atk_materiel_lost += CombatUnitOps.calculate_destroyed_materiel(atk_side)
@@ -299,6 +300,18 @@ func _execute_simulation_heavy_lifting() -> void:
 				SimDataCompressor.merge_chunk_summary(summary_package, chunk_summary)
 
 		chunk_summaries.clear()
+		summary_package["meta"] = {
+			"timestamp": Time.get_datetime_string_from_system(false, true),
+			"iterations_per_matchup": iterations_per_matchup,
+			"atk_ai_mode": atk_ai_mode,
+			"atk_ai_worlds": atk_ai_worlds,
+			"def_ai_mode": def_ai_mode,
+			"def_ai_worlds": def_ai_worlds,
+			"ai_label": _describe_ai_mode(atk_ai_mode, atk_ai_worlds, def_ai_mode, def_ai_worlds),
+			"is_ground": active_ground_combat,
+			"total_matches": queue_size * iterations_per_matchup,
+			"elapsed_sec": float(Time.get_ticks_msec() - start_ms) / 1000.0,
+		}
 		SimDataCompressor.save_summary_package(summary_package, summary_path)
 
 	var elapsed_sec: float = float(Time.get_ticks_msec() - start_ms) / 1000.0
@@ -306,6 +319,20 @@ func _execute_simulation_heavy_lifting() -> void:
 	print("\n============ THREADED MATRIX SIMULATION COMPLETE ============")
 	print("Simulated %d matches in %.2fs (%.0f matches/sec)" % [total_matches_simulated, elapsed_sec, matches_per_sec])
 	call_deferred("_on_mass_sim_worker_finished")
+
+
+static func _describe_ai_mode(atk_mode: int, atk_worlds: int, def_mode: int, def_worlds: int) -> String:
+	var atk_on: bool = (atk_mode != SimCombatEngine.CardAIMode.RANDOM and atk_worlds > 0)
+	var def_on: bool = (def_mode != SimCombatEngine.CardAIMode.RANDOM and def_worlds > 0)
+	if not atk_on and not def_on:
+		return "Fast, No selection AI"
+	if atk_on and def_on:
+		if atk_mode == SimCombatEngine.CardAIMode.TIER2_NASH and def_mode == SimCombatEngine.CardAIMode.TIER2_NASH:
+			return "Tier 3 Nash AI (%dw)" % atk_worlds
+		return "Smart AI (%dw/%dw)" % [atk_worlds, def_worlds]
+	if atk_on:
+		return "Benchmark: ATK Tier 3 Nash AI (%dw) vs DEF No selection AI" % atk_worlds
+	return "ATK No selection AI vs DEF Tier 3 Nash AI (%dw)" % def_worlds
 
 #endregion
 
@@ -404,6 +431,7 @@ func run_single_logged_combat(config: Dictionary) -> void:
 		active_ground_combat,
 		true
 	)
+	match_state[CombatSchema.M.GAME_STAGE] = int(current_stage)
 
 	var atk_side: Array = match_state[CombatSchema.M.ATTACKER]
 	var def_side: Array = match_state[CombatSchema.M.DEFENDER]

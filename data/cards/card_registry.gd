@@ -97,23 +97,62 @@ static func _validate_effect(card: CardData, fx: CardEffect) -> void:
 		CardData.EffectType.GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT:
 			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
 				"CardRegistry Error: '%s' (ID %d) GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT missing valid DicePoolType!" % [card.card_name, card.card_id])
-			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+			assert(fx.gain_token_type in [0, CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) GAIN_TOKENS_FOR_SPECIFIC_DICE_IN_EXCESS_TO_OPPONENT missing valid gain_token_type!" % [card.card_name, card.card_id])
 		CardData.EffectType.GAIN_OR_LOSE_COMBAT_TOKENS, \
 		CardData.EffectType.GAIN_TOKEN_PER_UNROUTED_UNIT, \
 		CardData.EffectType.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS, \
-		CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS, \
-		CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT, \
 		CardData.EffectType.GAIN_TOKENS_FOR_OPPONENT_UNROUTED_UNITS_IN_EXCESS, \
 		CardData.EffectType.GAIN_TOKENS_EQUAL_TO_HIGHEST_UNIT_MORALE:
 			assert(fx.pool_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) token effect has invalid CombatTokenType (%d)!" % [card.card_name, card.card_id, fx.pool_type])
-		CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS, \
+		CardData.EffectType.GAIN_TOKEN_PER_DIFFERENT_TIER_UNROUTED_UNITS, \
+		CardData.EffectType.GAIN_TOKENS_FOR_UNROUTED_UNITS_IN_EXCESS_TO_OPPONENT:
+			assert(fx.pool_type in [0, CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) splittable token effect has invalid pool_type (%d)!" % [card.card_name, card.card_id, fx.pool_type])
+		CardData.EffectType.DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS:
+			assert(fx.specific_unit_tier >= -1,
+				"CardRegistry Error: '%s' (ID %d) DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS has invalid specific_unit_tier!" % [card.card_name, card.card_id])
+			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) DESTROY_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS missing valid gain_token_type!" % [card.card_name, card.card_id])
 		CardData.EffectType.ROUT_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS:
 			assert(fx.specific_unit_tier >= 0,
 				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing specific_unit_tier!" % [card.card_name, card.card_id])
 			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
 				"CardRegistry Error: '%s' (ID %d) tier-unit-to-tokens effect missing valid gain_token_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.REROLL_SPLIT_TWO_POOLS:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) REROLL_SPLIT_TWO_POOLS missing valid pool_type!" % [card.card_name, card.card_id])
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) REROLL_SPLIT_TWO_POOLS missing valid gain_dice_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.SPEND_ANY_DICE_FOR_TOKENS:
+			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) SPEND_ANY_DICE_FOR_TOKENS missing valid gain_token_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.TRIARCH_PRAETORIANS_UNIT_ABILITY:
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) TRIARCH_PRAETORIANS_UNIT_ABILITY missing valid gain_dice_type!" % [card.card_name, card.card_id])
+			assert(not fx.gain_per_unit_type.is_empty(),
+				"CardRegistry Error: '%s' (ID %d) TRIARCH_PRAETORIANS_UNIT_ABILITY missing gain_per_unit_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.STEAL_SPECIFIC_DICE:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) STEAL_SPECIFIC_DICE missing valid DicePoolType!" % [card.card_name, card.card_id])
+		CardData.EffectType.ECSTATIC_CARNAGE_SPEND_FOR_DIE_AND_TOKEN:
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) ECSTATIC_CARNAGE_SPEND_FOR_DIE_AND_TOKEN missing valid gain_dice_type!" % [card.card_name, card.card_id])
+			assert(fx.gain_token_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) ECSTATIC_CARNAGE_SPEND_FOR_DIE_AND_TOKEN missing valid gain_token_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.SWIFT_APPROACH_ABILITY:
+			assert(fx.pool_type in [0, CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) SWIFT_APPROACH_ABILITY missing valid pool_type!" % [card.card_name, card.card_id])
+		CardData.EffectType.ANCESTORS_ARE_WATCHING_SPAWN, \
+		CardData.EffectType.DISCARD_HAND_CARD_FOR_TOKENS:
+			assert(fx.pool_type in [CardData.CombatTokenType.OFFENSE, CardData.CombatTokenType.DEFENSE],
+				"CardRegistry Error: '%s' (ID %d) token effect missing valid CombatTokenType!" % [card.card_name, card.card_id])
+		CardData.EffectType.REROLL_ALL_TWO_POOLS:
+			assert(fx.pool_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) REROLL_ALL_TWO_POOLS missing valid pool_type!" % [card.card_name, card.card_id])
+			assert(fx.gain_dice_type in [CardData.DicePoolType.OFFENSE, CardData.DicePoolType.DEFENSE, CardData.DicePoolType.MORALE],
+				"CardRegistry Error: '%s' (ID %d) REROLL_ALL_TWO_POOLS missing valid gain_dice_type!" % [card.card_name, card.card_id])
 		CardData.EffectType.RALLY_SPECIFIC_UNIT_TYPE, \
 		CardData.EffectType.GAIN_DICE_PER_SPECIFIC_UNROUTED_UNITS:
 			assert(fx.value > 0,

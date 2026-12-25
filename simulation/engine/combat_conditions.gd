@@ -14,7 +14,7 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 		CardData.ConditionType.HAS_MORE_UNROUTED_UNITS_THAN_ENEMY:
 			return CombatUnitOps.has_more_unrouted_units_than_opponent(side, opp_side)
 		CardData.ConditionType.HAS_LESS_LIVING_UNITS_THAN_ENEMY:
-			return not CombatUnitOps.has_more_living_units_than_opponent(side, opp_side)
+			return CombatUnitOps.count_living_units(side) < CombatUnitOps.count_living_units(opp_side)
 
 		# --- PLAYER DICE POOL CHECKS ---
 		CardData.ConditionType.HAS_8_DICE:
@@ -121,7 +121,7 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 		CardData.ConditionType.ALL_UNITS_HAVE_DAMAGE_IMMUNITY:
 			return CombatUnitOps.is_damage_immunity_active(side)
 		CardData.ConditionType.HAS_MORE_TIER_0_UNITS_THAN_OPPONENT:
-			return CombatUnitOps.has_more_tier_0_units_than_opponent(side, opp_side)
+			return CombatUnitOps.count_unrouted_tier_0_units(side) > CombatUnitOps.count_unrouted_tier_0_units(opp_side)
 		CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS:
 			return CombatUnitOps.has_routed_unit_of_specific_tier(opp_side, 0)
 		CardData.ConditionType.OPPONENT_HAS_ROUTED_TIER_0_UNITS_OR_ROUTED_TIER_1_UNITS:
@@ -133,7 +133,7 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 		CardData.ConditionType.HAS_8_DICE_AND_HAS_ROUTED_UNITS:
 			return CombatUnitOps.has_reached_max_dice(side) and CombatUnitOps.has_any_routed_units(side)
 		CardData.ConditionType.HAS_DEFENCE_DICE_AND_HAS_ROUTED_UNITS:
-			return CombatUnitOps.has_specific_dice(side, 2, 1) and CombatUnitOps.has_any_routed_units(side)
+			return CombatUnitOps.has_specific_dice(side, 2, 1) and not side[CombatSchema.S.CANNOT_RALLY_OR_REINFORCE] and CombatUnitOps.has_any_routed_units(side)
 		CardData.ConditionType.OPPONENT_HAS_MORE_UNROUTED_UNITS:
 			return CombatUnitOps.has_more_unrouted_units_than_opponent(opp_side, side)
 		CardData.ConditionType.OPPONENT_HAS_UNROUTED_NON_TIER_0_UNIT:
@@ -144,5 +144,33 @@ static func evaluate(condition_rule: int, token_pools: Array, side: Array, opp_s
 			return CombatUnitOps.has_at_least_2_units(opp_side)
 		CardData.ConditionType.ALWAYS:
 			return true
+		CardData.ConditionType.OPPONENT_HAS_ROUTABLE_UNITS:
+			return CombatUnitOps.has_any_routable_units(opp_side)
+		CardData.ConditionType.OPPONENT_HAS_DESTROYABLE_ROUTED_UNITS:
+			return CombatUnitOps.has_any_destroyable_routed_units(opp_side)
+		CardData.ConditionType.HAS_MORALE_AND_RALLYABLE_UNITS:
+			return CombatUnitOps.has_specific_dice(side, 3, 1) and not side[CombatSchema.S.CANNOT_GAIN_OR_SPEND_MORALE] and not side[CombatSchema.S.CANNOT_RALLY_OR_REINFORCE] and CombatUnitOps.has_any_routed_units(side)
+		CardData.ConditionType.HAS_SPENDABLE_MORALE_DICE:
+			return CombatUnitOps.has_specific_dice(side, 3, 1) and not side[CombatSchema.S.CANNOT_GAIN_OR_SPEND_MORALE]
+		CardData.ConditionType.CAN_GAIN_DEFENSE_TOKENS_AND_NOT_IMMUNE:
+			return not CombatUnitOps.is_cannot_gain_defense_tokens_active(side) and not CombatUnitOps.is_damage_immunity_active(side)
+		CardData.ConditionType.HAS_ROUTABLE_UNITS:
+			return CombatUnitOps.has_any_routable_units(side)
+		CardData.ConditionType.HAS_RALLYABLE_UNITS:
+			return not side[CombatSchema.S.CANNOT_RALLY_OR_REINFORCE] and CombatUnitOps.has_any_routed_units(side)
+		CardData.ConditionType.HAS_AT_LEAST_2_DEFENCE_DICE:
+			return CombatUnitOps.has_specific_dice(side, 2, 2)
+		CardData.ConditionType.NO_FRIENDLY_UNIT_RETREATED_THIS_ROUND:
+			return not side[CombatSchema.S.UNITS_RETREATED_THIS_ROUND]
+		CardData.ConditionType.OPPONENT_HAS_DESTROYABLE_ROUTED_TIER_0_OR_1:
+			return CombatUnitOps.has_destroyable_routed_unit_up_to_tier(opp_side, 1)
+		CardData.ConditionType.HAS_ACTIVE_SOB_HIGH_TIER:
+			return CombatUnitOps.has_active_unit_type(side, [CardData.UnitType.EXORCIST_TANKS, CardData.UnitType.APOCALYPSE_CLASS_BATTLESHIPS])
+		CardData.ConditionType.HAS_ACTIVE_SOB_LOW_TIER:
+			return CombatUnitOps.has_active_unit_type(side, [CardData.UnitType.BATTLE_SISTERS, CardData.UnitType.SOB_ENDURANCE_LIGHT_CRUISERS])
+		CardData.ConditionType.CAN_GAIN_DEFENSE_TOKENS:
+			return not CombatUnitOps.is_cannot_gain_defense_tokens_active(side)
+		CardData.ConditionType.HAS_HEADROOM_AND_CAN_GAIN_MORALE:
+			return CombatUnitOps.get_dice_headroom(side) > 0 and not side[CombatSchema.S.CANNOT_GAIN_OR_SPEND_MORALE]
 		_:
 			return true

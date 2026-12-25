@@ -35,7 +35,7 @@ static func register(db: Dictionary) -> void:
 		],
 		[
 			C.when(COND.HAS_MORE_MORALE_THAN_OPPONENT, [
-				C.fx(E.ROUT_LOWEST_TIER_OR_SPEND_DICE, TGT.OPPONENT, 1, DICE.RANDOM),
+				C.fx(E.ROUT_OR_SPEND_EITHER_CHOICE, TGT.OPPONENT, 1, DICE.RANDOM),
 			]),
 		]
 	)
@@ -90,7 +90,7 @@ static func register(db: Dictionary) -> void:
 		[C.tokens(TGT.SELF, 2, TOK.DEFENSE)],
 		[
 			C.when(COND.IS_ATTACKING, [C.rally(1)]),
-			C.spend_dice_for_tokens(DICE.DEFENSE, TOK.OFFENSE, 2, 1),
+			C.optional([C.spend_dice_for_tokens(DICE.DEFENSE, TOK.OFFENSE, 2, 1)]),
 		]
 	)
 
@@ -111,9 +111,11 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.INQ_LIDLESS_STARE, "Lidless Stare", T.TIER_2, [2, 0, 1], [U.DEATHWATCH, U.BLACK_SHIPS],
 		[C.gain_dice(TGT.SELF, 1)],
 		[
-			C.fx(E.LOSE_DICE_MORALE_FIRST, TGT.OPPONENT, 3),
-			C.fx(E.LOSE_DICE_MORALE_FIRST, TGT.SELF, 3),
-			C.gain_dice(TGT.SELF, 1),
+			C.optional([
+				C.fx(E.LOSE_DICE_MORALE_FIRST, TGT.OPPONENT, 3),
+				C.fx(E.LOSE_DICE_MORALE_FIRST, TGT.SELF, 3),
+				C.gain_dice(TGT.SELF, 1),
+			]),
 		]
 	)
 
@@ -140,7 +142,11 @@ static func register(db: Dictionary) -> void:
 					C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
 				]),
 			], [
-				C.tokens(TGT.SELF, 2, TOK.DEFENSE),
+				C.when(COND.CAN_GAIN_DEFENSE_TOKENS, [
+					C.tokens(TGT.SELF, 2, TOK.DEFENSE),
+				], [
+					C.gain_specific_dice(TGT.SELF, 1, DICE.DEFENSE),
+				]),
 			]),
 		],
 		[C.fx(E.INCREASE_UNITS_HEALTH_FOR_COMBAT, TGT.SELF, 1)]

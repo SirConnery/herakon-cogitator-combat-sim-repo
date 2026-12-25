@@ -68,9 +68,9 @@ func _populate_iteration_presets() -> void:
 
 func _populate_card_ai_presets() -> void:
 	card_ai_select_btn.clear()
-	card_ai_select_btn.add_item("Fast (Random)", CardAIPreset.RANDOM_FAST)
-	card_ai_select_btn.add_item("Tier 3 — Both Sides Fast (Nash + Choices)", CardAIPreset.TIER3_BOTH_FAST)
-	card_ai_select_btn.add_item("Benchmark: Tier 3 Atk vs Random Def", CardAIPreset.BENCH_TIER3_VS_RANDOM)
+	card_ai_select_btn.add_item("Fast, No selection AI", CardAIPreset.RANDOM_FAST)
+	card_ai_select_btn.add_item("Tier 3 Nash AI", CardAIPreset.TIER3_BOTH_FAST)
+	card_ai_select_btn.add_item("Benchmark: ATK Tier 3 Nash AI vs DEF No selection AI", CardAIPreset.BENCH_TIER3_VS_RANDOM)
 	card_ai_select_btn.select(1)
 
 

@@ -23,8 +23,10 @@ static func register(db: Dictionary) -> void:
 			C.reroll(TGT.OPPONENT, 1),
 		],
 		[
-			C.when(COND.HAS_ROUTED_UNITS, [C.destroy_lowest(TGT.SELF, 1, DESTROY.ROUTED)], [C.destroy_lowest(TGT.SELF, 1)]),
-			C.when(COND.OPPONENT_HAS_ROUTED_UNITS, [C.destroy_lowest(TGT.OPPONENT, 1, DESTROY.ROUTED)], [C.destroy_lowest(TGT.OPPONENT, 1)]),
+			C.optional([
+				C.destroy_lowest(TGT.SELF, 1),
+				C.destroy_lowest(TGT.OPPONENT, 1),
+			]),
 		]
 	)
 
@@ -85,8 +87,8 @@ static func register(db: Dictionary) -> void:
 	# --- 3010: Weirdboyz ---
 	C.card(db, ID.ORKS_WEIRDBOYZ, "Weirdboyz", T.TIER_2, [1, 1, 1], [U.ORK_BOYZ, U.ONSLAUGHTS],
 		[
-			C.reroll(TGT.SELF, 8),
-			C.reroll(TGT.OPPONENT, 8),
+			C.reroll_all(TGT.SELF, DICE.RANDOM),
+			C.reroll_all(TGT.OPPONENT, DICE.RANDOM),
 		],
 		[C.fx(E.MIRROR_OPPONENT_TOKEN_GAINS, TGT.SELF)]
 	)

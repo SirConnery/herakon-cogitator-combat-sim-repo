@@ -15,7 +15,12 @@ const U = CardData.UnitType
 static func register(db: Dictionary) -> void:
 	# --- 11001: Prey on the Weak ---
 	C.card(db, ID.DE_PREY_ON_THE_WEAK, "Prey on the Weak", T.STARTER, [1, 0, 0], [U.KABALITE_WARRIORS, U.VENOM_BLADE_FRIGATES],
-		[C.fx(E.PREY_ON_THE_WEAK_GENERAL_ABILITY, TGT.SELF)],
+		[
+			C.choice([
+				C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
+				C.fx(E.SPEND_ANY_DIE_TO_RALLY, TGT.SELF, 1),
+			]),
+		],
 		[C.gain_dice(TGT.SELF, 1)]
 	)
 
@@ -26,9 +31,9 @@ static func register(db: Dictionary) -> void:
 		[C.spawn_reinforcement(1)]
 	)
 
-	# --- 11003: Hunt From the Shadows ---
+	# --- 11003: Hunt from the Shadows ---
 	# Optional retreats (opponent & self) skipped in combat-only sim
-	C.card(db, ID.DE_HUNT_FROM_THE_SHADOWS, "Hunt From the Shadows", T.STARTER, [1, 0, 0], [U.KABALITE_WARRIORS, U.VENOM_BLADE_FRIGATES],
+	C.card(db, ID.DE_HUNT_FROM_THE_SHADOWS, "Hunt from the Shadows", T.STARTER, [1, 0, 0], [U.KABALITE_WARRIORS, U.VENOM_BLADE_FRIGATES],
 		[],
 		[C.fx(E.GAIN_TOKEN_PER_SPECIFIC_UNROUTED_UNITS, TGT.SELF, 1, TOK.OFFENSE, {"gain_per_unit_type": [U.KABALITE_WARRIORS, U.VENOM_BLADE_FRIGATES]})]
 	)
@@ -37,22 +42,31 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.DE_FUELLED_BY_HATRED, "Fuelled by Hatred", T.STARTER, [1, 0, 0], [U.KABALITE_WARRIORS, U.WYCHES, U.VENOM_BLADE_FRIGATES],
 		[
 			C.tokens(TGT.SELF, 1, TOK.OFFENSE),
-			C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
+			C.optional([C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE)]),
 		],
 		[
 			C.tokens(TGT.SELF, 1, TOK.DEFENSE),
-			C.reroll(TGT.OPPONENT, 1),
+			C.choice([
+				C.reroll(TGT.OPPONENT, 1, DICE.OFFENSE),
+				C.reroll(TGT.OPPONENT, 1, DICE.DEFENSE),
+				C.reroll(TGT.OPPONENT, 1, DICE.MORALE),
+				C.pass_action(),
+			]),
 		]
 	)
 
 	# --- 11005: Winged Strike ---
 	C.card(db, ID.DE_WINGED_STRIKE, "Winged Strike", T.STARTER, [0, 0, 1], [U.WYCHES, U.VENOM_BLADE_FRIGATES],
-		[C.fx(E.WINGED_STRIKE_GENERAL_ABILITY, TGT.SELF)],
 		[
-			C.when(COND.HAS_CARDS_IN_HAND, [
-				C.fx(E.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES, TGT.SELF),
-			], [
+			C.choice([
+				C.tokens(TGT.SELF, 1, TOK.OFFENSE),
+				C.fx(E.DRAW_COMBAT_CARDS, TGT.SELF, 1),
+			]),
+		],
+		[
+			C.choice([
 				C.tokens(TGT.SELF, 2, TOK.DEFENSE),
+				C.fx(E.PLAY_RANDOM_CARD_DO_NOT_RESOLVE_ABILITIES, TGT.SELF, 1),
 			]),
 		]
 	)
@@ -60,15 +74,21 @@ static func register(db: Dictionary) -> void:
 	# --- 11006: Ecstatic Carnage ---
 	C.card(db, ID.DE_ECSTATIC_CARNAGE, "Ecstatic Carnage", T.TIER_0, [2, 0, 0], [U.WYCHES, U.VENOM_BLADE_FRIGATES],
 		[C.fx(E.GAIN_TOKENS_UNLESS_OPPONENT_SPENDS_DICE, TGT.SELF, 2, DICE.DEFENSE, {"gain_token_type": TOK.OFFENSE, "max_spend": 1})],
-		[C.fx(E.ECSTATIC_CARNAGE_UNIT_ABILITY, TGT.SELF)]
+		[
+			C.choice([
+				C.fx(E.ECSTATIC_CARNAGE_SPEND_FOR_DIE_AND_TOKEN, TGT.SELF, 1, 0, {"gain_dice_type": DICE.OFFENSE, "gain_token_type": TOK.DEFENSE}),
+				C.fx(E.ECSTATIC_CARNAGE_SPEND_FOR_DIE_AND_TOKEN, TGT.SELF, 1, 0, {"gain_dice_type": DICE.DEFENSE, "gain_token_type": TOK.OFFENSE}),
+				C.pass_action(),
+			]),
+		]
 	)
 
 	# --- 11007: Raider Tactics ---
-	# Attacking optional retreat-instead-of-destroy skipped in combat-only sim
 	C.card(db, ID.DE_RAIDER_TACTICS, "Raider Tactics", T.TIER_0, [1, 1, 0], [],
 		[
 			C.when(COND.IS_ATTACKING, [
 				C.tokens(TGT.SELF, 2, TOK.OFFENSE),
+				C.fx(E.PRIME_RETREAT_ON_DAMAGE_DESTROY, TGT.SELF, 1),
 			], [
 				C.tokens(TGT.SELF, 2, TOK.DEFENSE),
 				C.fx(E.DESTROY_ON_ROUT_OR_SPEND, TGT.OPPONENT, 1, DICE.MORALE),
@@ -99,7 +119,7 @@ static func register(db: Dictionary) -> void:
 				C.tokens(TGT.OPPONENT, -2, TOK.OFFENSE),
 			]),
 		],
-		[C.fx(E.SPEND_SPECIFIC_DICE_TO_SPAWN_REINFORCEMENT, TGT.SELF, 1, DICE.MORALE)]
+		[C.optional([C.fx(E.SPEND_SPECIFIC_DICE_TO_SPAWN_REINFORCEMENT, TGT.SELF, 1, DICE.MORALE)])]
 	)
 
 	# --- 11010: Crucible of Malediction ---

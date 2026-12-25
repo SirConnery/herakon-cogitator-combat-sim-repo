@@ -10,6 +10,7 @@ const DICE = CardData.DicePoolType
 const TOK = CardData.CombatTokenType
 const COND = CardData.ConditionType
 const U = CardData.UnitType
+const DESTROY = CardData.DestructionMode
 
 
 static func register(db: Dictionary) -> void:
@@ -43,10 +44,7 @@ static func register(db: Dictionary) -> void:
 		[
 			C.when(COND.IS_NOT_LAST_COMBAT_ROUND, [
 				C.delay_next_round([
-					C.when(COND.HAS_OFFENCE_DICE, [
-						C.convert_dice(TGT.SELF, 1, DICE.OFFENSE, DICE.DEFENSE),
-						C.tokens(TGT.SELF, 2, TOK.OFFENSE),
-					]),
+					C.fx(E.FIGHT_THROUGH_FIRE_NEXT_ROUND_CONVERT, TGT.SELF),
 				]),
 			]),
 		]
@@ -59,9 +57,11 @@ static func register(db: Dictionary) -> void:
 			C.rally(1),
 		],
 		[
-			C.when(COND.HAS_MORALE_DICE, [
-				C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
-				C.fx(E.PROTECT_UNIT_FROM_ROUT_AND_RETREAT, TGT.SELF),
+			C.when(COND.HAS_SPENDABLE_MORALE_DICE, [
+				C.optional([
+					C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
+					C.fx(E.PROTECT_UNIT_FROM_ROUT_AND_RETREAT, TGT.SELF, 0),
+				]),
 			]),
 		]
 	)
@@ -83,9 +83,11 @@ static func register(db: Dictionary) -> void:
 				C.tokens(TGT.SELF, 1, TOK.OFFENSE),
 				C.tokens(TGT.SELF, 1, TOK.DEFENSE),
 			]),
-			C.when(COND.HAS_MORALE_DICE, [
-				C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
-				C.fx(E.PROTECT_UNIT_FROM_ABILITY_DESTRUCTION, TGT.SELF),
+			C.when(COND.HAS_SPENDABLE_MORALE_DICE, [
+				C.optional([
+					C.lose_specific_dice(TGT.SELF, 1, DICE.MORALE),
+					C.fx(E.PROTECT_UNIT_FROM_ABILITY_DESTRUCTION, TGT.SELF),
+				]),
 			]),
 		]
 	)
@@ -94,7 +96,7 @@ static func register(db: Dictionary) -> void:
 	C.card(db, ID.CUSTODES_BRAVE_CHARGE, "Brave Charge", T.TIER_0, [2, 0, 1], [U.BLADE_CHAMPIONS],
 		[
 			C.gain_specific_dice(TGT.SELF, 1, DICE.OFFENSE),
-			C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
+			C.optional([C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE)]),
 		],
 		[C.fx(E.GAIN_TOKENS_FOR_OPPONENT_UNROUTED_UNITS_IN_EXCESS, TGT.SELF, 1, TOK.OFFENSE)]
 	)
@@ -114,7 +116,10 @@ static func register(db: Dictionary) -> void:
 		[
 			C.choice([
 				C.convert_dice(TGT.SELF, 2, DICE.MORALE, DICE.OFFENSE),
+				C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.OFFENSE),
 				C.convert_dice(TGT.SELF, 2, DICE.MORALE, DICE.DEFENSE),
+				C.convert_dice(TGT.SELF, 1, DICE.MORALE, DICE.DEFENSE),
+				C.pass_action(),
 			]),
 		]
 	)
@@ -133,16 +138,16 @@ static func register(db: Dictionary) -> void:
 				C.fx(E.GAIN_TOKENS_EQUAL_TO_HIGHEST_UNIT_MORALE, TGT.SELF, 1, TOK.DEFENSE),
 			]),
 		],
-		[C.fx(E.PROTECT_UNIT_FROM_ROUT_AND_RETREAT, TGT.SELF, 0, 0, {"gain_per_unit_type": [U.BLADE_CHAMPIONS, U.CLASSIFIED_CRUISERS]})]
+		[C.fx(E.PROTECT_UNIT_FROM_ROUT_AND_RETREAT, TGT.SELF, 1, 0, {"gain_per_unit_type": [U.BLADE_CHAMPIONS, U.CLASSIFIED_CRUISERS]})]
 	)
 
 	# --- 13010: The Golden Death (CL3 / 2nd Upgrade Band) ---
 	C.card(db, ID.CUSTODES_THE_GOLDEN_DEATH, "The Golden Death", T.TIER_2, [3, 0, 1], [U.CONTEMPTOR_GALATUS_DREADNOUGHTS],
 		[
 			C.gain_dice(TGT.SELF, 1),
-			C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 3, 1), # Optional opponent retreat skipped
+			C.optional([C.spend_dice_for_tokens(DICE.OFFENSE, TOK.OFFENSE, 3, 1)]), # Optional opponent retreat skipped
 		],
-		[C.fx(E.ROUT_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS, TGT.SELF, 3, 0, {"specific_unit_tier": 3, "gain_token_type": TOK.OFFENSE})]
+		[C.optional([C.fx(E.ROUT_SPECIFIC_TIER_UNIT_TO_GAIN_TOKENS, TGT.SELF, 3, 0, {"specific_unit_tier": 3, "gain_token_type": TOK.OFFENSE})])]
 	)
 
 	# --- 13011: Immovable Sentinel (CL3 / 2nd Upgrade Band) ---
@@ -160,8 +165,8 @@ static func register(db: Dictionary) -> void:
 		]
 	)
 
-	# --- 13012: Moved By Honour (CL3 / 2nd Upgrade Band) ---
-	C.card(db, ID.CUSTODES_MOVED_BY_HONOUR, "Moved By Honour", T.TIER_2, [2, 1, 1], [U.CONTEMPTOR_GALATUS_DREADNOUGHTS, U.MOIRAIDEIS],
+	# --- 13012: Moved by Honour (CL3 / 2nd Upgrade Band) ---
+	C.card(db, ID.CUSTODES_MOVED_BY_HONOUR, "Moved by Honour", T.TIER_2, [2, 1, 1], [U.CONTEMPTOR_GALATUS_DREADNOUGHTS, U.MOIRAIDEIS],
 		[
 			C.gain_dice(TGT.SELF, 1),
 			C.choice([
@@ -170,7 +175,16 @@ static func register(db: Dictionary) -> void:
 			]),
 			C.rally(1),
 		],
-		[] # Optional self-retreat ("if you do...") skipped in combat-only sim
+		[
+			C.when(COND.HAS_AT_LEAST_2_UNITS, [
+				C.when(COND.HAS_ROUTED_UNITS, [
+					C.optional([
+						C.fx(E.RETREAT_LOWEST_TIER, TGT.SELF, 1, 0, {"destruction_mode": DESTROY.ROUTED}),
+						C.tokens(TGT.SELF, 2, TOK.OFFENSE),
+					]),
+				]),
+			]),
+		]
 	)
 
 	# --- 13013: Praise to the Emperor! (CL4 / 3rd Upgrade Band) ---
