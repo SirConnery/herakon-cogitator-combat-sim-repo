@@ -150,21 +150,25 @@ func _ensure_layout_built() -> void:
 	_delete_baseline_btn.text = "Delete"
 	_delete_baseline_btn.tooltip_text = "Delete the currently selected baseline snapshot from export/baselines/"
 	_delete_baseline_btn.disabled = true
+	_delete_baseline_btn.visible = not _is_web
 	_delete_baseline_btn.pressed.connect(_on_delete_baseline_pressed)
 	row1.add_child(_delete_baseline_btn)
 
 	var vsep := VSeparator.new()
+	vsep.visible = not _is_web
 	row1.add_child(vsep)
 
 	_baseline_name_input = LineEdit.new()
 	_baseline_name_input.placeholder_text = "Label (e.g. Pre-SoB Buff)..."
 	_baseline_name_input.custom_minimum_size = Vector2(230, 0)
 	_baseline_name_input.editable = not _is_web
+	_baseline_name_input.visible = not _is_web
 	row1.add_child(_baseline_name_input)
 
 	_save_baseline_btn = Button.new()
 	_save_baseline_btn.text = "Save Current as Baseline"
 	_save_baseline_btn.disabled = _is_web
+	_save_baseline_btn.visible = not _is_web
 	if _is_web:
 		_save_baseline_btn.tooltip_text = "Saving baselines is only supported on local desktop builds."
 	else:
@@ -778,8 +782,12 @@ func _refresh_comparison() -> void:
 
 	var curr_meta_str: String = SimDataCompressor.format_summary_meta(_current_summary)
 	if _baseline_summary.is_empty():
-		_meta_banner.text = "Current: %s\nNo baseline selected — click 'Save Current as Baseline' above before editing balance, then run a new simulation to see deltas." % curr_meta_str
-		_clear_all_tables("Save a baseline snapshot first to compare before/after balance changes.")
+		if _is_web:
+			_meta_banner.text = "Current: %s\nNo baseline snapshots are bundled in this web build." % curr_meta_str
+			_clear_all_tables("No baseline snapshots bundled in this web build.")
+		else:
+			_meta_banner.text = "Current: %s\nNo baseline selected — click 'Save Current as Baseline' above before editing balance, then run a new simulation to see deltas." % curr_meta_str
+			_clear_all_tables("Save a baseline snapshot first to compare before/after balance changes.")
 		return
 
 	var base_label: String = "Baseline"

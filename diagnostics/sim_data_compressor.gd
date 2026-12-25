@@ -2,6 +2,7 @@ class_name SimDataCompressor
 extends RefCounted
 
 const BASELINES_DIR := "res://export/baselines"
+const BASELINES_INDEX_PATH := "res://export/baselines/index.json"
 
 
 ## Single authoritative builder for the DiagnosticsView summary schema (scales dynamically to any faction count).
@@ -258,38 +259,88 @@ static func save_baseline(summary_package: Dictionary, label: String) -> Diction
 
 	if not FileAccess.file_exists(dest_path):
 		return {"ok": false, "path": dest_path, "error": "Failed to write baseline file."}
+	_write_baselines_index()
 	return {"ok": true, "path": dest_path, "label": clean_label, "error": ""}
 
 
-static func list_baselines() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	var dir_path: String = ProjectSettings.globalize_path(BASELINES_DIR)
-	if not DirAccess.dir_exists_absolute(dir_path):
-		return entries
+static func _write_baselines_index() -> void:
+	if OS.has_feature("web"):
+		return
 	var dir := DirAccess.open(BASELINES_DIR)
 	if dir == null:
-		return entries
-
+		return
+	var files: Array[String] = []
 	dir.list_dir_begin()
 	var fname: String = dir.get_next()
 	while not fname.is_empty():
 		if not dir.current_is_dir() and fname.ends_with(".dat"):
-			var full_path: String = BASELINES_DIR + "/" + fname
-			var pkg: Dictionary = load_summary_package(full_path)
-			var meta = pkg.get("meta", {})
-			var label: String = fname.get_basename()
-			if meta is Dictionary and not str(meta.get("baseline_label", "")).is_empty():
-				label = str(meta["baseline_label"])
-			var mtime: int = int(FileAccess.get_modified_time(full_path))
-			entries.append({
-				"label": label,
-				"filename": fname,
-				"path": full_path,
-				"mtime": mtime,
-				"meta_summary": format_summary_meta(pkg),
-			})
+			files.append(fname)
 		fname = dir.get_next()
 	dir.list_dir_end()
+	files.sort()
+	files.reverse()
+
+	var f := FileAccess.open(BASELINES_INDEX_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(files, "\t"))
+		f.close()
+
+
+static func _read_baselines_index() -> Array[String]:
+	var files: Array[String] = []
+	var f := FileAccess.open(BASELINES_INDEX_PATH, FileAccess.READ)
+	if f == null:
+		return files
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if parsed is Array:
+		for item in parsed:
+			var s: String = str(item)
+			if s.ends_with(".dat"):
+				files.append(s)
+	return files
+
+
+static func list_baselines() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	var seen_files: Dictionary = {}
+	var filenames: Array[String] = []
+
+	# 1. Enumerate res://export/baselines directly (avoid DirAccess.dir_exists_absolute, which returns false inside .pck Web bundles)
+	var dir := DirAccess.open(BASELINES_DIR)
+	if dir != null:
+		dir.list_dir_begin()
+		var fname: String = dir.get_next()
+		while not fname.is_empty():
+			if not dir.current_is_dir() and fname.ends_with(".dat"):
+				seen_files[fname] = true
+				filenames.append(fname)
+			fname = dir.get_next()
+		dir.list_dir_end()
+
+	# 2. Fallback / Web .pck manifest: guarantees bundled baselines load via FileAccess.open() even if DirAccess cannot list virtual .pck subfolders
+	for idx_fname in _read_baselines_index():
+		if not seen_files.has(idx_fname):
+			seen_files[idx_fname] = true
+			filenames.append(idx_fname)
+
+	for fname in filenames:
+		var full_path: String = BASELINES_DIR + "/" + fname
+		var pkg: Dictionary = load_summary_package(full_path)
+		if pkg.is_empty():
+			continue
+		var meta = pkg.get("meta", {})
+		var label: String = fname.get_basename()
+		if meta is Dictionary and not str(meta.get("baseline_label", "")).is_empty():
+			label = str(meta["baseline_label"])
+		var mtime: int = 0 if OS.has_feature("web") else int(FileAccess.get_modified_time(full_path))
+		entries.append({
+			"label": label,
+			"filename": fname,
+			"path": full_path,
+			"mtime": mtime,
+			"meta_summary": format_summary_meta(pkg),
+		})
 
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a["mtime"] != b["mtime"]:
@@ -305,4 +356,7 @@ static func delete_baseline(baseline_path: String) -> bool:
 	if not baseline_path.begins_with(BASELINES_DIR + "/") or not baseline_path.ends_with(".dat"):
 		return false
 	var abs_path: String = ProjectSettings.globalize_path(baseline_path)
-	return DirAccess.remove_absolute(abs_path) == OK
+	var ok: bool = DirAccess.remove_absolute(abs_path) == OK
+	if ok:
+		_write_baselines_index()
+	return ok

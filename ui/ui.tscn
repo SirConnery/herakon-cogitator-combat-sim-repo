@@ -64,199 +64,158 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_font_sizes/normal_font_size = 24
 bbcode_enabled = true
-text = "
-Foreword:
-This is documentation on how the combat sim works. You should be familiar with the game’s rules since they won’t be explained here.
--- 
-The data for diagnostics has been made with 5k iterations per matchup. So Faction (attacker) vs faction (defender) 10k times. Since each faction plays against each other as both attacker and defender total matches between them will be 10k.
+text = "[b]Foreword[/b]
+This is documentation on how the combat simulator works. You should already be familiar with the rules of Forbidden Stars, as base game rules are not explained here.
 
-Below is how each match is constructed.
+The simulator covers all 16 factions across the Base Game, Galaxy in Flames, Shadow of War, and The Dying Light. In Mass Combat simulations, every selected pair of factions fights in both directions (Faction A attacking vs. Faction B defending, and vice versa) across Early, Mid, and Late game stages (and Void if enabled). Iteration counts are configurable per matchup direction (100 to 20,000 — for example, 5,000 per direction equals 10,000 total matches per faction pair per stage). Check the Diagnostics / Compare tab for the exact iteration count and AI mode used in the loaded dataset.
 
 
+[b]Match Construction[/b]
+Each side starts with 1 to 5 units (uniform random), bounded by each unit type's physical box plastic count and any faction deployment cap. Unit tiers and deck upgrades are rolled using the stage tables below.
 
 1. Unit Tier Selection Odds
 =======================================================
 Game Stage   |  Tier 0  |  Tier 1  |  Tier 2  |  Tier 3
 -------------------------------------------------------
-Early Game   |   65%   |   30%    |    5%    |    0%
+Early Game   |   65%    |   30%    |    5%    |    0%
 Mid Game     |   35%    |   40%    |   25%    |    0%
 Late Game    |   15%    |   25%    |   35%    |   25%
 -------------------------------------------------------
-
+• Void combat uses only Tier 0 and Tier 2 weights, re-normalized (Early: 92.9% / 7.1%, Mid: 58.3% / 41.7%, Late: 30.0% / 70.0%).
+• Adeptus Custodes uses a +1 tier offset so their Command Level 1–4 ground units (and CL 1 / CL 3 ships) map cleanly onto the Tier 0–3 probability slots.
 
 2. Card Upgrade Quantity Odds
 ===================================================================
 Game Stage   | 1 Card  | 2 Cards | 3 Cards | 4 Cards | 5 Cards
 -------------------------------------------------------------------
-Early Game   |   30% |   50%   |   20%   |    0%    |    0%
-Mid Game     |    0%   |    0%     |   50%   |   50%  |    0%
-Late Game    |    0%   |    0%     |    0%    |   80%  |   20%
+Early Game   |   30%   |   50%   |   20%   |    0%   |    0%
+Mid Game     |    0%   |    0%   |   50%   |   50%   |    0%
+Late Game    |    0%   |    0%   |    0%   |   80%   |   20%
 -------------------------------------------------------------------
-
 
 3. Card Upgrade Quality Tiers
 ==================================================
 Game Stage   |  Tier 0   |  Tier 2   |  Tier 3
 --------------------------------------------------
-Early Game   |  100.0%   |   0.0%      |   0.0%
-Mid Game      |   57.1%     |  42.9%    |   0.0%
-Late Game    |   23.8%     |  47.6%    |  28.6%
-
-Faction specific additions:
--	IG and Tyranids get 1 extra tier 0 unit to start with
--	Necron units are maxed at 3 units to start with
-
-Current possible weaknesses of the engine:
--	Unit odds are equal among all factions. So swarmer factions will on average still have the same amount of units in combat as all others.
+Early Game   |  100.0%   |    0.0%   |    0.0%
+Mid Game     |   57.1%   |   42.9%   |    0.0%
+Late Game    |   23.8%   |   47.6%   |   28.6%
+--------------------------------------------------
 
 
-How damage is selected:
-When a side (attacker or defender) needs to allocate damage to their units the following is how the selection operates.
-
-Step 1: The \"Perfect Absorption\" Strategy (Zero Casualties)
-The AI scans all squads looking for a single, perfect target that can absorb the entire remaining damage pool in a single hit without dying.
-To choose this target, the engine checks if you have steady, unrouted units left on the field. It then applies a strict tactical hierarchy:
-•	Scenario A: The Front Line Holds (Unrouted Units Exist) If you have steady troops standing, already routed units are completely locked out and cannot take damage. The engine is forced to choose a healthy, unrouted unit with enough current Hit Points (HP) to survive the full damage pool.
-•	Scenario B: Complete Front-Line Collapse (No Unrouted Units Left) If every unit on your side of the battlefield is already routed the incoming damage hits an already routed unit that has enough HP to absorb the blow.
-If a perfect target is found in either scenario, it absorbs 100% of the damage pool, and the engine stops searching.
+[b]Faction-Specific Starting Accommodations[/b]
+To approximate strategy-layer realities in standalone combat:
+• Imperial Guard, Tyranids, and Genestealer Cults: +1 extra Tier 0 unit at the start of Ground combat.
+• Necrons: Starting force is capped at a maximum of 3 units.
+• Adeptus Custodes: Starting force is capped at a maximum of 2 units, starts with +1 bonus die (approximating their faction ability), and uses +1 tier scaling.
 
 
-
-Step 2: The \"Lethal Sacrifice\" Fallback (Casualty Management)
-If the damage pool is too large to be cleanly absorbed by a single unit in Step 1, the engine is forced to start killing units to chip away at the total damage. It looks for a Sacrifice Target to take a lethal blow.
-•	Damage Reduction: The engine selects a unit, records its remaining HP, and subtracts that exact amount from the incoming total_damage pool.
-•	Unit Destruction: The chosen unit's figure is completely destroyed and wiped from the battlefield.
-•	The \"Forced Overkill\" Rule (is_routing_lethal): If your game rules dictate that a panic/rout state is instantly fatal (is_routing_lethal = true), the engine will aggressively execute a healthy unit even if the remaining damage wouldn't normally kill it. It forces an overkill scenario because a partial hit would cause a panic state, which is treated as death anyway.
-Once the unit is sacrificed and the damage pool is reduced, the loop resets back to Step 1 with whatever damage is left over. It repeats this process until the damage pool hits 0 or all units are wiped out.
+[b]Known Limitations & Combat-Only Approximations[/b]
+• Aside from the accommodations above, base starting unit count (1–5) is rolled equally across factions; economy, board control, and strategy-layer army sizes are outside the combat layer.
+• Mid-combat unit spawns from cards (such as Drop Pod Assault, Chaos United, or Foretelling Cryptek) do not enforce global box plastic limits.
+• Purely strategic abilities (moving or spawning units in other systems, placing Bastions, or manipulating strategy tokens) are omitted or approximated as noted below.
+• Materiel Lost / Destroyed Diagnostics: Free reinforcement tokens count as 0 materiel. Units that evade, retreat, or are rescued/revived out of combat (T'au Evasion and Fire and Movement, Dark Eldar Raider Tactics, Thousand Sons All Is Dust / Embrace the Chaos / Renewal of Death, Sisters Beacon of Faith / The Living Saint) do not inflate Materiel Lost, and Votann Return to Ancestors applies its (cost - 1) materiel refund.
 
 
-CARDS:
-General principles:
-All cards are currently played with pure random choice from hand
-Always rally, rout and spawn units instead of gaining dice or tokens first.
-Always spend dice to rally, rout or destroy. Or to avoid being routed or destroyed.
-All choosing dice are just a random roll between them.
-When spending dice, Morale is always chosen first to spend.
-Always spend dice to gain tokens.
+[b]Selection AI Modes: Fast vs. Tier 3 Nash AI[/b]
+Mass Combat simulations support three AI presets:
 
-Special checks:
-Eldar Spiritseer’s Guidance damage immunity cancels spending dice to gain any tokens.
-Eldar Fire Dragon’s Vengeance cancels spending dice to gain defence tokens.
+1. Fast, No Selection AI
+• Plays combat cards from hand uniformly at random with no lookahead.
+• When a card has explicit choices or optional abilities, illegal, suppressed, damage-immune, or obviously suicidal branches are filtered out, and one of the remaining valid options is chosen uniformly at random.
+• Uses lightweight heuristics for a few tactical checks: opponent \"unless you spend 1 die\" prompts, Round 3 Morale preservation, forced-first damage targeting (Mont'ka / Armoured Spearhead), rout-destruction trap checks on Spiritseer's Guidance, and Round 3 Unquestionable Wisdom.
+• Best suited for high-volume runs (5,000–20,000 matches per matchup) and rapid balance sweeps.
 
-Abilities ignored:
-Retreat choices are completely ignored unless forced by opponent (currently 0 cards).
-Abilities that reveal information about opponent cards in hand are ignored.
-Abilities that spawn units on other areas or move units to other areas are ignored.
+2. Tier 3 Nash AI (Both Sides)
+• Simultaneous Card Selection (Bayesian Game + CFR+): Before each round, each side samples plausible opponent hands from the opponent's unseen card pool (remaining deck + hidden hand, with zero hidden-hand peeking). Every (my card vs. opponent card) pairing is evaluated via fast Common Random Numbers (CRN) rollouts optimizing Win Rate + 0.01 x Materiel Trade (opponent materiel destroyed minus own materiel lost). The resulting payoff matrix is solved with Counterfactual Regret Minimization (CFR+) to play an approximate mixed Nash Equilibrium, naturally capturing counter-play and bluffing.
+• Mid-Round Tactical Decisions: All live card choices and optional abilities, extra hand-card plays or swaps (Command of the Autarch, Pathfinder Teams, Guided Retribution, Hive Tyrant, Change of Plans, Holofield Emitter), and forced-first damage targets (Mont'ka, Armoured Spearhead) are evaluated via mid-round CRN rollouts against sampled opponent continuations.
+• Strict Information Integrity: When the Attacker makes mid-round decisions before the Defender's card is revealed, the Defender's facedown card is hidden and resampled from the unseen pool — unless the Attacker legitimately unlocked peek knowledge that round via Reconnaissance (Space Marines), Sentinel Reconnaissance (Imperial Guard), Sicarian Infiltrators (Adeptus Mechanicus), or Riddled by Dust (Thousand Sons).
+• Significantly slower than Fast mode; 250–500 matches per matchup is recommended for comparing intelligent play against Fast baselines.
 
-Special Card abilities clarifications
-SM
-Ambush
-Unit: If opponent has morale dice it is spent. Else the unit is destroyed. Only triggers at the assess damage step when taking damage. 
+3. Benchmark: ATK Tier 3 Nash AI vs DEF No Selection AI
+• Runs the Attacker with Tier 3 Nash AI against a Fast (No Selection AI) Defender to measure how much win rate and tactical leverage each faction and card gains from intelligent play.
 
-Fury of the Ultramar 
-General: Opponent rerolls 1 defence. Then 50/50 whether you also roll defence.
 
-Drop Pod Assault
-Unit: Spend 1 Morale and place 1 Space Marine here
+[b]How Damage Is Allocated[/b]
+When a side allocates incoming damage to its units, the engine uses a two-step casualty-management loop:
 
-Break the Line
-Unit: Opponent chooses lowest value card. Prioritized 1st tier, 2nd amount of icons on the card, 3rd random.
+Step 1: \"Perfect Absorption\" (Zero Casualties)
+The engine searches for a single surviving unit that can absorb the entire remaining damage pool without dying.
+• Scenario A — Front Line Holds (Unrouted Units Exist): Already-routed units cannot absorb damage while steady units remain (exception: Adeptus Mechanicus Skitarii Vanguard allows routed units to absorb first).
+• Scenario B — Complete Collapse (All Units Routed): An already-routed unit with enough HP absorbs the remaining pool.
+• Target Priority: Prefers rout-protected units first, then the smallest surviving HP that absorbs the full hit. On ties, prefers real units over 0-materiel reinforcement tokens so reinforcement tokens remain unrouted and available as cheap lethal sacrifices later.
+If a valid target is found, it absorbs 100% of the damage pool and allocation ends.
 
-Emperor’s Glory
-In rounds 1-2 ignore unit ability. In round 3 convert all safe dice to Morale. Calculated with opponent known combined attack vs self combined defence. Rest of the dice are turned into morale.
+Step 2: \"Lethal Sacrifice\" Fallback (Casualty Management)
+If no single unit can cleanly absorb the remaining damage, the engine sacrifices a unit, subtracts its remaining HP from the damage pool, removes the unit, and loops back to Step 1 until damage hits 0 or all units are wiped out.
+• Rounds 1–2: Sacrifices the lowest-tier unit if the overflow will not kill the highest-HP unit; otherwise sacrifices the highest-HP unit to reduce cascading casualties.
+• Round 3: Minimizes Morale / Max HP lost to protect post-combat tiebreaker morale.
+• Tiebreaks: Already-routed units are sacrificed before unrouted units, and 0-materiel reinforcement tokens are sacrificed before real units.
+• Lethal Routing (\"Forced Overkill\"): When an active rout-destruction trap applies (such as Ambush, Doomsday Phalanx, or Raider Tactics when the die ransom is not paid), routing a unit is treated as fatal, so the engine executes a sacrifice rather than losing a healthy unit to a partial hit. Under Genestealer Cults Purestrain Stalker, the defender avoids feeding healthy high-tier units while routed units wait for the post-damage window so GSC must pay Morale.
+• Special Damage Modifiers: Sisters Angelic Descent (1-at-a-time non-accumulating damage), Tyranids Glory of the Swarm (Maximize Casualties), T'au Mont'ka and IG Armoured Spearhead (intelligent forced-first target), Inquisition Deep Strike (normal HP consumption plus leftover damage destroying another unit, respecting Custodes destroy immunity), Sisters Martyrdom (stops excess damage on kill), and T'au Fire and Movement / Dark Eldar Raider Tactics (retreat instead of destroy).
 
-Chaos
-Mark of Nurgle
-Unit: Always gain 4 shield tokens if opponent has routed unit.
 
-Inhuman Strength
-Unit: If you have a tier 0 unit, destroy it and gain 4 offence tokens.
+[b]General Card & Resolution Principles[/b]
+• Round & Tiebreaker Timing: Combat lasts up to 3 execution rounds. Round-scoped icons and modifiers expire at the end of each execution round; the Morale tiebreaker takes place strictly after all 3 rounds complete.
+• Suppression & Immunity: Ability suppression (Inquisition Blinding Salvo, Faith Guidance; Custodes Crucible of Honour), damage immunity (Eldar Spiritseer's Guidance), and token locks (Eldar Fire Dragon's Vengeance) dynamically suppress affected abilities and prevent wasted die spends.
+• Default Die Spending: When an effect spends \"any die\" without an explicit choice, Morale is spent first in Rounds 1–2 while Round 3 heuristics preserve Morale for tiebreakers.
+• Retreats & Peeks: Strategic retreat options are ignored unless explicitly modeled as an in-combat effect (e.g., T'au Evasion, Feigned Retreat, Fire and Movement; Dark Eldar Raider Tactics; Thousand Sons Embrace the Chaos). Facedown-peek abilities feed real card knowledge directly into Tier 3 Nash AI.
 
-Chaos United
-Unit: Spawns highest allowed tier unit.
+
+[b]Selected Card Implementation Clarifications[/b]
+
+Space Marines
+• Ambush: Triggers on any rout this round (including Gate-1 card-effect routs, not only Assess Damage). Opponent chooses whether to spend 1 Morale die or have the unit destroyed.
+• Fury of Ultramar: Both the friendly Defense reroll (General) and enemy Defense reduction (Unit) are explicit choices rather than fixed rolls.
+• Drop Pod Assault: Unit spends 1 Morale die in Ground combat to place 1 Space Marine.
+• Break the Line: Unit discards the opponent's lowest-value face-up card (prioritizing tier, then total printed icons, then random).
+• Emperor's Glory: Unit rallies all friendly units, then offers a choice to convert safe dice to Morale (based on incoming damage vs. defense) or pass.
+
+Chaos Space Marines
+• Mark of Nurgle: General offers a choice to spend Morale or Defense for 3 Defense tokens (or pass); Unit grants +2 Defense tokens.
+• Inhuman Strength: Unit is an optional sacrifice of your lowest-tier unit for +4 Offense tokens.
+• Chaos United: Unit spawns the highest allowed tier unit matching unrouted Chaos units present.
 
 Orks
-Gretchin 
-Unit: Always destroy.
+• Gretchin: Unit is an optional mutual sacrifice of lowest-tier units (evaluated by AI rather than always destroying).
 
 Eldar
-Commands of the Autarch
-Chance to play double Commands of the Autarch gaining 0 icons for the round,
-
-Spiritseer’s Guidance
-Checks first whether routing destruction (Ambush unit ability) is active. Then routs a unit if it’s not active.
-Psychic Lance
-Unit: Always gain 4 tokens unless it is the 1st combat round and you are attacking.
-
+• Command of the Autarch & Holofield Emitter: Play an additional card from hand for icons only; Tier 3 Nash AI chooses the optimal card from hand instead of picking randomly.
+• Spiritseer's Guidance: Always gains 1 Morale die, then offers an optional self-rout for full round damage immunity (checking for active rout-destruction traps first).
+• Psychic Lance: Unit grants 4 Offense tokens unless the opponent discards a face-up card.
 
 Imperial Guard
-Armoured Spearhead
-Unit: This ability is ignored since I can’t think of a configuration that would always be helpful.
+• Armoured Spearhead: General offers a choice to sacrifice 2, 1, or 0 unrouted Guardsmen in Ground combat (or 1/0 Cruiser in Void), skipping sacrifice if the opponent has fewer than 2 dice. Unit forces the opponent to allocate damage first to an intelligently chosen CL2+ unit.
 
-Tyranid
-Burrowing Organisms
-Always gain a reinforcement instead of placing a bastion.
+Tyranids
+• Burrowing Organisms: Grants +2 Defense tokens when attacking; always spawns a reinforcement token when defending (Bastion placement is omitted).
+• Rain of Spores: Currently left blank (strategy-layer ability).
+• Self-Sacrifice Cards (Hormagaunt Brood, Winged Horror, Warrior Brood, Scything Talons, Crushing Claws, Overwhelming Presence): Require at least 2 friendly units and are all optional or choice-based rather than mandatory destroys. Overwhelming Presence Unit lets the opponent decide whether to lose dice or suffer the alternative.
+• Termagant Brood: Choice between Offense tokens per unrouted Gaunt/Devourer or spawning a reinforcement token, plus an end-of-round reinforcement if a friendly unit was destroyed.
+• Glory of the Swarm: Choice for converting Morale dice; Unit rallies all friendly units and activates Maximize Casualties targeting.
 
-Rain of Spores
-Whole ability is ignored.
+Necrons
+• Foretelling Cryptek: Choice of which die type to gain, plus an optional 1 Morale die spend in Ground combat to spawn 1 Immortal.
+• Lychguard, Overlord's Will, Triarch Praetorians, and Shard of the Nightbringer: All use explicit choices/optionals evaluated by Tier 3 Nash AI rather than fixed always-trigger rules.
 
-Winged Horror
-If you have at least 2 units and a CL0 unit, destroy that unit.
-Always allow extra 2 damage in the next round.
+T'au Empire
+• Pathfinder Teams: Implemented as its printed Unit ability (play and resolve an extra card from hand), with smart hand-card selection under Tier 3 Nash AI.
+• Mont'ka: General optionally locks an intelligently chosen opponent unit to take damage first while granting +2 Offense tokens (any excess damage beyond that unit is lost), or passes. Unit offers a choice to spend 2, 1, or 0 dice for Offense tokens.
+• Kauyon: When defending, the end-of-round reinforcement triggers 50% of the time as a stage-scaled real unit (Early CL0, Mid CL1, Late CL2) to approximate strategic board prerequisites.
+• Regroup: Choice to spend 2 dice per unit to rally 1, rally all, or pass.
+• Evasion & Fire and Movement: Retreated/evaded units leave combat cleanly and are excluded from Materiel Lost.
 
-Termagant Brood
-If you have 3 or more gaunts take offence tokens, else take a reinforcement.
+Shadow of War (Sisters of Battle, Adeptus Mechanicus, Dark Eldar, Inquisition)
+• Sisters of Battle: Guided Retribution uses its printed Unit ability with Tier 3 smart hand selection; Beacon of Faith unit replacements and The Living Saint revivals do not count as Materiel Lost.
+• Adeptus Mechanicus: Sicarian Infiltrators grants Attacker facedown-card peek under Tier 3 Nash AI; Skitarii Vanguard allows routed units to absorb damage first; opponent die-spend prompts only spend when tactically beneficial.
+• Dark Eldar: Raider Tactics retreats units instead of destroying them (excluded from Materiel Lost); Pick Them Apart, Harrowing Embrace, and Malicious Frenzy follow exact card timing and target restrictions.
+• Inquisition: Deep Strike allocates normal HP damage and uses any leftover damage to destroy another unit (respecting Custodes destroy immunity); Unquestionable Wisdom bonus icons expire at the end of the execution round and do not count toward the post-round-3 tiebreaker.
 
-Warrior Brood
-If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
-
-Scything Talons
-If you have at least 2 units, destroy a Carnifex.
-
-Crushing Claws
-If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
-
-Glory of the Swarm
-Spend all available Morale, gain offence or defence (random)
-
-Overwhelming Presence
-If you have at least 2 units and an unrouted CL0 unit, destroy that unit.
-Opponent always chooses to lose dice, if they have 0 dice they still choose to lose dice.
-
-Necron
-Foretelling Cryptek
-If you have no morale dice gain 1 morale dice, else gain random dice. Always spend 1 Morale to gain 1 tier 1 unit in ground combat
-
-Lychguard
-If you have unrouted units and opponent has no routed units, then always choose to rout.
-
-Overlord’s Will
-Always reroll.
-
-Triarch Praetorians
-If you have routed units always rally.
-Always reroll.
-
-Shard of the Nightbringer
-Prioritize destruction. 
-Prioritize CL1 first.
-
-TAU
-Pathfinder Teams
-Changed to a general ability so another card is always played.
-
-Mont’ka
-Skipped general ability since there is no generic way I can make this good.
-Unit ability prioritizes spending 2 morale first, if not 2 morale, then spends 2 defence.
-
-Known Issues:
--	Sim does not respect unit limits for spawning higher tier units with cards like Drop Pod Assault, Chaos United and Foretelling Cryptek
-
-Kauyon
-Skipped second general ability since there are so many out of combat prerequisites.
-Regroup
-A middle ground solution for this card. If you have 8 dice and routed units, spend 2 random dice to rally 1 unit.
-
+The Dying Light (Adeptus Custodes, Genestealer Cults, Thousand Sons, Leagues of Votann)
+• Adeptus Custodes: Starts with max 2 units, +1 bonus die, and +1 tier scaling; unit damage/destroy immunities are respected across all direct-destroy and overflow effects.
+• Genestealer Cults: Starts with +1 Tier 0 ground unit; Purestrain Stalker resolves routed-unit Morale-pay destruction in the post-damage window.
+• Thousand Sons: Riddled by Dust reveals the Defender's forced card publicly (giving the Attacker peek knowledge under Tier 3 Nash AI); Embrace the Chaos can retreat a friendly routed unit for +1 die and can retreat an enemy unit even when no enemy units are routed; All Is Dust and Renewal of Death rescued units are excluded from Materiel Lost.
+• Leagues of Votann: Ancestors Are Watching triggers 50% of the time as a stage-scaled real unit replacement; Return to Ancestors credits a (cost - 1) materiel refund in diagnostics; Armour of the Forge resolves 1-for-1.
 "
 
 [node name="SingleCombatView" parent="MainTabs" unique_id=1865234252 instance=ExtResource("2_ks8t7")]
